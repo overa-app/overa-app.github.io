@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Overa · volver a la app</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    font: 17px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+    background: linear-gradient(180deg, #E9EEFF, #F5F6FA); color: #1C1C1E; }
+  @media (prefers-color-scheme: dark) { body { background: #000; color: #F2F2F7; } .gris { color: #8E8E93 !important; } }
+  .caja { width: min(360px, 88vw); text-align: center; }
+  .ok, .error { width: 64px; height: 64px; border-radius: 50%; margin: 0 auto 18px; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 34px; font-weight: 700; }
+  .ok { background: #34C759; } .error { background: #FF9F0A; }
+  .ok svg { width: 34px; height: 34px; }
+  h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: -.4px; }
+  .gris { color: #6E6E73; font-size: 15px; margin: 0 0 26px; }
+  .boton { display: block; width: 100%; box-sizing: border-box; padding: 15px; border-radius: 14px; border: 0;
+    background: #0A84FF; color: #fff; font: 600 17px -apple-system, sans-serif; text-decoration: none; }
+  .sec { margin-top: 12px; background: none; color: #0A84FF; font-weight: 500; }
+  .nota { font-size: 13px; margin-top: 22px; }
+</style>
+</head>
+<body>
+<div class="caja" id="caja"></div>
+<script>
+// Página de vuelta de Overa (scripts «Gastos»). El banco (vía Enable Banking) trae aquí al usuario con ?code=…&state=… (o ?error=…&state=…).
+// No guarda ni envía nada a ningún sitio: solo pasa esos datos a la app de Scriptable de este mismo iPhone.
+// Seguridad:
+// - El script de destino sale del «state» (<instancia>.<uuid>, p. ej. «gastos-prueba.5f0c…»), pero SOLO de esta lista blanca;
+//   cualquier otro valor va a «Gastos», que lo ignora porque no es el de su conexión pendiente. Nunca se abre otro script.
+// - Solo se pasan code, state, error y error_description, comprobados y recodificados: nada más de la dirección llega a
+//   Scriptable (p. ej. un «openEditor» colado). La página se monta con textContent, sin HTML de la dirección (sin inyección).
+// - Sin recursos externos ni Referer (CSP y no-referrer). El code no sirve sin la clave privada, que solo está en el llavero
+//   del iPhone; además caduca enseguida y se usa una sola vez. El state aleatorio hace que la app ignore vueltas ajenas.
+(function () {
+  var SCRIPTS = {"gastos": "Gastos", "gastos-prueba": "Gastos Prueba"};   // lista blanca: prefijo del state → script de Scriptable
+  var POR_DEFECTO = "Gastos";
+  var en = /^en/i.test(navigator.language || "");
+  var T = en ? {
+    ok: "Bank authorised", okSub: "Back to {app} to finish.", abrir: "Back to {app}", copiar: "Copy link",
+    copiado: "Copied ✓ Now open {app} and tap “Paste link”.", mal: "Not connected", malSub: "The bank didn't authorise access. You can try again from {app}.",
+    nada: "Nothing to do here", nadaSub: "This page is only used when coming back from your bank.",
+    nota: "This page stores nothing. It only passes the bank's answer to {app} on this iPhone."
+  } : {
+    ok: "Banco autorizado", okSub: "Vuelve a {app} para terminar.", abrir: "Volver a {app}", copiar: "Copiar enlace",
+    copiado: "Copiado ✓ Ahora abre {app} y toca «Pegar enlace».", mal: "No se ha conectado", malSub: "El banco no ha dado permiso. Puedes volver a intentarlo desde {app}.",
+    nada: "Nada que hacer aquí", nadaSub: "Esta página solo se usa al volver de tu banco.",
+    nota: "Esta página no guarda nada. Solo pasa la respuesta del banco a {app} en este iPhone."
+  };
+  // los parámetros, de la búsqueda o (algunos bancos) tras «#»; solo los cuatro conocidos y con un formato razonable
+  var crudo = new URLSearchParams(location.search.replace(/^\?/, "") || location.hash.replace(/^#/, ""));
+  var VALIDO = {
+    code: /^[A-Za-z0-9._~\-]{1,2048}$/,
+    state: /^[A-Za-z0-9._\-]{1,128}$/,
+    error: /^[A-Za-z0-9_.\-]{1,64}$/,
+    error_description: /^[^\u0000-\u001f<>]{1,200}$/
+  };
+  var p = {};
+  ["code", "state", "error", "error_description"].forEach(function (k) { var v = crudo.get(k); if (v != null && VALIDO[k].test(v)) p[k] = v; });
+  var m = /^([a-z0-9\-]{1,32})\.[0-9a-f\-]{8,64}$/.exec(p.state || "");
+  var script = m && Object.prototype.hasOwnProperty.call(SCRIPTS, m[1]) ? SCRIPTS[m[1]] : POR_DEFECTO;
+  var hayVuelta = !!p.state && !!(p.code || p.error);
+  var qs = Object.keys(p).map(function (k) { return k + "=" + encodeURIComponent(p[k]); }).join("&");
+  var destino = "scriptable:///run/" + encodeURIComponent(script) + "?" + qs;
+  var t = function (k) { return T[k].split("{app}").join(script); };
+
+  var caja = document.getElementById("caja");
+  var el = function (tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  var error = !p.code || !!p.error;
+  if (!hayVuelta) {
+    caja.append(el("h1", null, t("nada")), el("p", "gris", t("nadaSub")));
+    return;
+  }
+  var icono = el("div", error ? "error" : "ok", error ? "!" : null);
+  if (!error) {
+    var ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg"), pa = document.createElementNS(ns, "path");
+    svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("fill", "none"); svg.setAttribute("stroke", "#fff"); svg.setAttribute("stroke-width", "3");
+    svg.setAttribute("stroke-linecap", "round"); svg.setAttribute("stroke-linejoin", "round"); pa.setAttribute("d", "M5 12.5l4.5 4.5L19 7.5"); svg.append(pa); icono.append(svg);
+  }
+  var abrir = el("a", "boton", t("abrir")); abrir.href = destino;
+  var copiar = el("button", "boton sec", t("copiar"));
+  var nota = el("p", "gris nota", t("nota"));
+  caja.append(icono, el("h1", null, t(error ? "mal" : "ok")), el("p", "gris", t(error ? "malSub" : "okSub")), abrir, copiar, nota);
+  // plan B: copia una dirección limpia (solo los cuatro parámetros) para «Pegar enlace» en la app
+  copiar.onclick = function () {
+    var txt = location.origin + location.pathname + "?" + qs;
+    var hecho = function () { nota.textContent = t("copiado"); };
+    var aMano = function () { var a = document.createElement("textarea"); a.value = txt; document.body.append(a); a.select(); try { document.execCommand("copy"); } catch (e) {} a.remove(); hecho(); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(hecho, aMano); else aMano();
+  };
+  setTimeout(function () { location.replace(destino); }, 400);   // vuelve sola a la app (iOS pregunta «¿Abrir en Scriptable?»)
+})();
+</script>
+</body>
+</html>

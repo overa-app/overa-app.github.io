@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Overa · Todos tus bancos, revisados en un solo sitio</title>
+<meta name="description" content="Overa reúne tus bancos en modo solo lectura y te ayuda a revisar cada gasto.">
+<link rel="icon" href="img/icono.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<meta name="theme-color" content="#E9EEFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0B0E1A" media="(prefers-color-scheme: dark)">
+<style>
+:root{--bg1:#E9EEFF;--bg2:#F5F6FA;--tx:#1C1C1E;--mu:#6E6E73;--card:#fff;--ln:#E5E5EA;--ac:#007AFF}
+@media (prefers-color-scheme: dark){:root{--bg1:#1C2547;--bg2:#0B0E1A;--tx:#F2F2F7;--mu:#98989F;--card:#1C1C1E;--ln:#38383A;--ac:#0A84FF}}
+body{margin:0;min-height:100vh;font:17px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif;background:linear-gradient(180deg,var(--bg1),var(--bg2) 420px);color:var(--tx);-webkit-font-smoothing:antialiased}
+.c{width:min(560px,88vw);margin:0 auto;padding:72px 0 48px}
+.hero{text-align:center}
+.ico{width:104px;height:104px;border-radius:23px;display:block;margin:0 auto 18px}
+@media (prefers-color-scheme: dark){.ico.cl{display:none}}@media (prefers-color-scheme: light){.ico.os{display:none}}
+h1{font-size:40px;letter-spacing:-.5px;margin:0 0 6px}
+.f{font-size:21px;margin:0 0 10px}
+.l{color:var(--mu);margin:0 auto;max-width:460px}
+.lang{margin-top:18px;font-size:15px}.lang a{color:var(--ac);text-decoration:none}
+h2{font-size:20px;margin:44px 0 10px}
+.card{background:var(--card);border-radius:14px;padding:4px 18px}
+.row{padding:13px 0;border-bottom:.5px solid var(--ln)}.row:last-child{border:0}
+.row b{display:block;font-weight:600}.row span{color:var(--mu);font-size:15px}
+footer{color:var(--mu);font-size:13px;text-align:center;margin-top:40px}
+[lang-en]{display:none}html[lang=en] [lang-es]{display:none}html[lang=en] [lang-en]{display:revert}
+</style></head>
+<body><div class="c">
+<div class="hero">
+<img class="ico cl" src="img/icono.svg" alt="Overa">
+<img class="ico os" src="img/icono-oscuro.svg" alt="Overa">
+<h1>Overa</h1>
+<p class="f" lang-es>Todos tus bancos, revisados en un solo sitio.</p>
+<p class="f" lang-en>All your banks, reviewed in one place.</p>
+<p class="l" lang-es>Overa reúne tus bancos en modo solo lectura y te ayuda a revisar cada gasto: el mes entero en una lista, tu presupuesto, el ritmo diario y la cuenta conjunta a medias.</p>
+<p class="l" lang-en>Overa brings all your banks together, read-only, and helps you review every expense: the whole month in one list, your budget, your daily pace and a shared account split in half.</p>
+<p class="lang"><a href="#" onclick="document.documentElement.lang=document.documentElement.lang==='en'?'es':'en';return false"><span lang-es>English</span><span lang-en>Español</span></a></p>
+</div>
+
+<h2 id="privacidad"><span lang-es>Privacidad</span><span lang-en>Privacy</span></h2>
+<div class="card">
+<div class="row"><b lang-es>Tus datos se quedan en tu iPhone</b><b lang-en>Your data stays on your iPhone</b>
+<span lang-es>Los movimientos y ajustes se guardan en tu iPhone y en tu iCloud. Overa no tiene servidores que guarden tus datos.</span>
+<span lang-en>Transactions and settings are stored on your iPhone and in your iCloud. Overa has no servers that store your data.</span></div>
+<div class="row"><b lang-es>Solo lectura</b><b lang-en>Read-only</b>
+<span lang-es>La conexión con el banco se hace a través de Enable Banking y solo permite leer saldos y movimientos. No puede mover dinero.</span>
+<span lang-en>The bank connection goes through Enable Banking and only allows reading balances and transactions. It cannot move money.</span></div>
+<div class="row"><b lang-es>Esta web no guarda nada</b><b lang-en>This website stores nothing</b>
+<span lang-es>La página de vuelta del banco solo pasa su respuesta a la app de tu iPhone. No usa cookies ni analítica.</span>
+<span lang-en>The bank return page only passes the bank's response to the app on your iPhone. No cookies or analytics.</span></div>
+</div>
+
+<h2 id="condiciones"><span lang-es>Condiciones</span><span lang-en>Terms</span></h2>
+<div class="card">
+<div class="row"><b lang-es>Versión de prueba</b><b lang-en>Test version</b>
+<span lang-es>Overa está en pruebas con un grupo pequeño de personas. Se ofrece tal cual, sin garantías.</span>
+<span lang-en>Overa is being tested with a small group of people. It is provided as is, without warranties.</span></div>
+<div class="row"><b lang-es>No es asesoramiento financiero</b><b lang-en>Not financial advice</b>
+<span lang-es>Las cifras y sugerencias son orientativas. Revisa siempre los datos con tu banco.</span>
+<span lang-en>Figures and suggestions are for guidance only. Always check with your bank.</span></div>
+</div>
+
+<footer>© 2026 Overa</footer>
+</div>
+<script>if((navigator.language||"").slice(0,2)!=="es")document.documentElement.lang="en";</script>
+</body></html>
