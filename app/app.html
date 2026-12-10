@@ -528,7 +528,7 @@ function alEvento(id, d) {
 // datos de ejemplo: entrar (desde Ajustes o la bienvenida) y salir. Van aparte (Gastos/demo/): tus datos no se tocan
 function entrarDemo(conj) { clearTimeout(tG); hostEnviar("gastos://demo?conjunta=" + (conj ? 1 : 0) + "&idioma=" + (AJ.idioma === "en" ? "en" : "es") + "&moneda=" + MON); }
 function salirDemo() { hostEnviar("gastos://salirdemo"); }
-const VERSION = "Overa 2026.12.10-10";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
+const VERSION = "Overa 2026.12.10-11";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
 // Orden dentro de un mismo día (el banco solo manda la fecha): 1) la hora, si la hay; 2) en Revolut, su identificador,
 // que crece con el tiempo (comprobado: nunca contradice las fechas); 3) cuándo apareció al actualizar («visto»):
 // si refrescas y salen 2 nuevos, esos van por encima de los que ya estaban.
@@ -2603,17 +2603,6 @@ function cajaFijos(mm) {
         colsNum(miles(rF[i]), null, true))),
       h("div", {class: "tot", style: "cursor:pointer", onclick: () => verMes("Fijos", (m2) => (m) => mesDe(m) === m2 && clas(m) === "fijo")}, h("span", {}, "Total fijos"), colsNum(miles(tot), null, true, "font-size:16px;font-weight:700")))];
 }
-// r18 · Mes › Ingresos: una fila por categoría de ingreso (de más a menos), en verde con «+»; tocar = sus movimientos
-function cajaIngresos(mm) {
-  const ms = MOVS.filter((m) => mesDe(m) === mm && clas(m) === "ingreso"); if (!ms.length) return null;
-  const f = (m) => m.eur * (m.grupo === "conjunta" ? 0.5 : 1), por = {};
-  for (const m of ms) { const k = catIngreso(m); por[k] = (por[k] || 0) + f(m); }
-  const filas = Object.entries(por).sort((a, b) => (a[0] === "Otros ingresos") - (b[0] === "Otros ingresos") || b[1] - a[1]), tot = filas.reduce((a, [, v]) => a + v, 0);
-  return [h("div", {class: "sec"}, h("span", {}, "Ingresos"), h("span", {}, "por categoría")),
-    h("div", {class: "card", style: "padding:0 14px"}, filas.map(([k, v]) => h("div", {class: "cm2", onclick: () => verMes(k, (m2) => (m) => mesDe(m) === m2 && clas(m) === "ingreso" && catIngreso(m) === k)},
-        h("span", {class: "ic"}, ICO_ING[k] || "💶"), h("div", {class: "cb"}, h("div", {class: "l1"}, h("span", {class: "nm"}, k), colsNum("+" + miles(v), null, true, "color:var(--verde)"))))),
-      h("div", {class: "tot", style: "cursor:pointer", onclick: () => verMes("Ingresos", (m2) => (m) => mesDe(m) === m2 && clas(m) === "ingreso")}, h("span", {}, "Total ingresos"), colsNum("+" + miles(tot), null, true, "font-size:16px;font-weight:700;color:var(--verde)")))];
-}
 // barra contra la media (AC1): escala común de la tabla; el gris es tu media; por debajo, relleno verde (o gris si ≈ media);
 // si te pasas, hasta la media en rojo claro y, tras una muesca, lo que te pasas en rojo intenso
 // lista de movimientos de un total (variables, fijos, una cuenta…)
@@ -2737,7 +2726,6 @@ function vMes() {
           h("div", {class: "tot", style: "cursor:pointer", onclick: () => verMes("Variables", (mm) => (m) => mesDe(m) === mm && esVariable(m))}, h("span", {}, "Total variable", h("span", {class: "te", style: "font-size:12px;font-weight:400;margin-left:6px"}, "en " + MS)), colsNum(miles(varFijDisp(mes).v), capsula(tv, mtv), true, "font-size:16px;font-weight:700"))]; })()));
   }
   const fj = cajaFijos(mes); if (fj) out.push(...fj);   // los fijos, aparte
-  const ci = cajaIngresos(mes); if (ci) out.push(...ci);   // r18 · los ingresos del mes, por categoría
   // al final, la lista completa del mes (con buscador, y se puede cambiar de mes con las flechas o deslizando)
   const nM = MOVS.filter((m) => mesDe(m) === mes).length;
   if (nM) out.push(h("div", {class: "card", style: "padding:0 14px"}, h("div", {class: "row", style: "color:var(--ac)", onclick: () => verMes("Movimientos", (mm) => (m) => mesDe(m) === mm)},
@@ -7292,7 +7280,7 @@ EN_RE.unshift([/^Saldos y movimientos: (\d+) descuadres$/, "Balances and transac
 // ================= r18 · categorías de ingresos (la lista y los textos en inglés; lo demás va en el núcleo y en r8_tipo) =================
 Object.assign(EN, {"Nómina": "Salary", "Trabajo por cuenta propia": "Self-employment", "Prestaciones y ayudas": "Benefits and grants", "Inversiones": "Investments",
   "Alquileres": "Rental income", "Devoluciones de Hacienda": "Tax refunds", "Regalos y familia": "Gifts and family", "Ventas": "Sales", "Otros ingresos": "Other income",
-  "por categoría": "by category", "Total ingresos": "Total income", "Otras": "Other"});
+  "Otras": "Other"});
 EN_RE.unshift([/^Nómina · (.+)$/, (m, f) => "Salary · " + trad(f)], [/^(Trabajo por cuenta propia|Prestaciones y ayudas|Inversiones|Alquileres|Devoluciones de Hacienda|Regalos y familia|Ventas|Otros ingresos) · (.+)$/, (m, c, f) => trad(c) + " · " + trad(f)]);
 EN_RE.unshift([/^Otras \((\d+)\)$/, "Other ($1)"]);
 //FIN-R7-JS
