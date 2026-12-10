@@ -528,7 +528,7 @@ function alEvento(id, d) {
 // datos de ejemplo: entrar (desde Ajustes o la bienvenida) y salir. Van aparte (Gastos/demo/): tus datos no se tocan
 function entrarDemo(conj) { clearTimeout(tG); hostEnviar("gastos://demo?conjunta=" + (conj ? 1 : 0) + "&idioma=" + (AJ.idioma === "en" ? "en" : "es") + "&moneda=" + MON); }
 function salirDemo() { hostEnviar("gastos://salirdemo"); }
-const VERSION = "Overa 2026.12.10-4";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
+const VERSION = "Overa 2026.12.10-5";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
 // Orden dentro de un mismo día (el banco solo manda la fecha): 1) la hora, si la hay; 2) en Revolut, su identificador,
 // que crece con el tiempo (comprobado: nunca contradice las fechas); 3) cuándo apareció al actualizar («visto»):
 // si refrescas y salen 2 nuevos, esos van por encima de los que ya estaban.
@@ -7012,10 +7012,10 @@ function colorCuentaG(c) { const o = temaOscuro();
 // PY-2: «Con tu media de 3 meses: 7.220 € en agosto 2027» (una línea); en inglés «3-month average: €7,220 by August 2027»
 EN_RE.unshift([/^Con tu media de 3 meses: ([−\d.,]+)[  ](\S+) en (.+)$/, (m, v, s, x) => "3-month average: " + (v.startsWith("−") ? "−" : "") + s + v.replace("−", "") + " by " + trad(x)]);
 // ================= r16 · «Desglose por meses» (Evolución): una cuenta, dos tablas, meses en columnas (estilo de la tabla r15 I-2) =================
-// Tabla 1 «Como en el banco»: con las fechas reales, todo lo que entra (Ingresos) y todo lo que sale (Gastos) de la cuenta, y el Neto.
-// Tabla 2 «Sin devoluciones»: las devoluciones (neteo y abonos de grupos de reembolso) no son ingresos: restan de los gastos de ESA cuenta.
-// En las dos, «Ajuste de fechas» y «Neto ajustado» solo si algún movimiento de la cuenta cuenta en otro mes (movido a mano, o una
-// devolución agrupada que cuenta en el mes de su gasto). Cifras en la moneda de la app al cambio de hoy.
+// r16c · Tabla 1 «Como lo ve <Banco>» (fechas reales): como en la app del banco. Sin los traspasos y cambios entre cuentas del mismo banco
+// ni la inversión (bloque «Entre tus cuentas de <Banco>», debajo, fuera del Neto); lo de/para otro banco sí cuenta; la devolución del comercio
+// a la tarjeta resta de Gastos (y se señala); el dinero de personas es Ingreso. Tabla 2 «Como lo ve Overa»: todas las devoluciones restan
+// de Gastos. En las dos, «Ajuste de fechas» y «Neto ajustado» solo si algún movimiento de la cuenta cuenta en otro mes. Al cambio de hoy.
 // (a) decidido: en la tabla 2, los traspasos y cambios de divisa DENTRO DEL MISMO BANCO no cuentan (van a un bloque aparte, abajo);
 //     los traspasos con OTRO banco sí cuentan como ingreso o gasto. El banco de las dos puntas sale de parejasInt (cuenta.banco).
 const DESG_T2_MISMO_BANCO_APARTE = true;
@@ -7041,32 +7041,40 @@ function cuentasDesglose() { return Object.values(CUENTAS).filter((c) => MOVS.so
 // r16b: la inversión (to investment account, huchas, redondeos de Revpoints «Spare Change») no es gasto ni cuenta en el Neto: fila gris aparte
 // (solo por el concepto: el «motivo» de los cambios de Revolut dice «cambio, recarga o hucha» y no es inversión)
 const esInversion = (m) => clas(m) === "fuera" && (esAhorroRevolut(m) || /spare change|invest|inversi[oó]n|hucha|savings? (?:vault|pot)|stocks?|crypto/i.test(m.concepto || ""));
+// r16c: devolución del propio comercio a la tarjeta (motivo «devolución de una compra»): el banco la resta de los gastos
+const nomDevC = (m) => { const t = String(m.concepto || "").split("|")[0].replace(/^\s*(refund|devoluci[oó]n|reembolso|abono)\s+(from|de|del)\s+/i, "").replace(/[.\s]+$/, "").trim() || nombreMov(m);
+  return t.charAt(0).toUpperCase() + t.slice(1); };
+const esDevComercio = (m) => m.signo === "C" && /devoluci[oó]n de una compra/i.test(m.motivo || "");
 function datosDesglose(cid, ms) {
   const c = CUENTAS[cid] || {}, f = c.conjunta && DESG_CONJ_MITAD ? 0.5 : 1;
   const val = (m) => Math.abs(m.importe) * (CAMBIO[m.divisa] || ratio(m)) * f;   // al cambio de hoy
   const sg = (m) => (m.signo === "C" ? 1 : -1) * val(m);
   const enGrupo = new Set(Object.values(AJ.grupos_reemb || {}).flatMap((g) => g.ids));
-  const esDev = (m) => m.signo === "C" && (clas(m) === "neteo" || enGrupo.has(m.id));
+  const esDev = (m) => m.signo === "C" && (esDevComercio(m) || clas(m) === "neteo" || enGrupo.has(m.id));   // todas: de comercio y de personas
   const ms0 = MOVS.filter((m) => m.cid === cid), par = parejasInt(MOVS.filter((m) => clas(m) === "fuera"));
   const dentro = (m) => { const t = traspasoDentro(m, par); return !!(t && t.mismo); };
   const banco = c.banco || c.nombre || "";
-  const tabla = (dos) => {   // dos = tabla 2 («Sin devoluciones»)
-    const F = {ing: {}, gas: {}, aj: {}, te: {}, ts: {}, inv: {}}, I = {ing: {}, gas: {}, neto: {}, aj: {}, te: {}, ts: {}, inv: {}};
+  // dos = false → tabla 1 «Como lo ve <Banco>»; true → tabla 2 «Como lo ve Overa». En las dos quedan fuera los traspasos y cambios
+  // dentro del mismo banco y la inversión (se ven en el bloque «Entre tus cuentas de <Banco>», debajo de la tabla 1)
+  const tabla = (dos) => {
+    const F = {ing: {}, gas: {}, aj: {}, te: {}, ts: {}, inv: {}}, I = {ing: {}, gas: {}, neto: {}, aj: {}, te: {}, ts: {}, inv: {}}, devC = {};
     const add = (k, mm, v, m) => { F[k][mm] = (F[k][mm] || 0) + v; (I[k][mm] = I[k][mm] || []).push(m.id); };
     for (const m of ms0) { const mr = mesReal(m), mc = mesDe(m);
       if (esInversion(m)) { if (ms.includes(mr)) add("inv", mr, -sg(m), m); continue; }   // lo que pones en inversión (+) o sacas de ella (−)
-      if (dos && DESG_T2_MISMO_BANCO_APARTE && dentro(m)) { if (ms.includes(mr)) add(m.signo === "C" ? "te" : "ts", mr, val(m), m); continue; }   // fuera del neto
+      if (dentro(m)) { if (ms.includes(mr)) add(m.signo === "C" ? "te" : "ts", mr, val(m), m); continue; }
+      const resta = dos ? esDev(m) : esDevComercio(m);   // tabla 1: solo la devolución del comercio resta de Gastos; tabla 2: todas
       if (ms.includes(mr)) { (I.neto[mr] = I.neto[mr] || []).push(m.id);
-        if (dos && esDev(m)) add("gas", mr, -val(m), m); else if (m.signo === "C") add("ing", mr, val(m), m); else add("gas", mr, val(m), m); }
+        if (resta) { add("gas", mr, -val(m), m); if (!dos && esDevComercio(m)) { const k = mr + "|" + nomDevC(m); devC[k] = (devC[k] || 0) + val(m); } }
+        else if (m.signo === "C") add("ing", mr, val(m), m); else add("gas", mr, val(m), m); }
       if (mr !== mc) { if (ms.includes(mc)) add("aj", mc, sg(m), m); if (ms.includes(mr)) add("aj", mr, -sg(m), m); } }
-    const hay = (k) => ms.some((mm) => Math.abs(F[k][mm] || 0) >= 0.5);   // r16b: una fila en 0 en todos los meses visibles no sale
+    const hay = (k) => ms.some((mm) => Math.abs(F[k][mm] || 0) >= 0.5);   // una fila en 0 en todos los meses visibles no sale
     const g = (k) => (mm) => F[k][mm] || 0, neto = (mm) => (F.ing[mm] || 0) - (F.gas[mm] || 0);
     const filas = [["Ingresos", "ing", g("ing")], ["Gastos", "gas", g("gas")], ["Neto", "neto", neto]];
     if (hay("aj")) filas.push(["Ajuste de fechas", "aj", g("aj")], ["Neto ajustado", "netoaj", (mm) => neto(mm) + (F.aj[mm] || 0)]);
-    const fuera = [hay("inv") ? ["Inversión", "inv", g("inv")] : null, dos && hay("ts") ? ["Dentro de " + banco + " · sale", "ts", g("ts")] : null,
-      dos && hay("te") ? ["Dentro de " + banco + " · entra", "te", g("te")] : null].filter(Boolean);
-    return {filas, I, bloque: fuera, titBloque: dos && fuera.length ? "Fuera del neto" : null,
-      v: {neto, inv: g("inv"), tn: (mm) => (F.te[mm] || 0) - (F.ts[mm] || 0), real: (mm) => neto(mm) - (F.inv[mm] || 0) + (F.te[mm] || 0) - (F.ts[mm] || 0)}};
+    const bloque = dos ? [] : [hay("ts") ? ["Sale", "ts", g("ts")] : null, hay("te") ? ["Entra", "te", g("te")] : null, hay("inv") ? ["Inversión", "inv", g("inv")] : null].filter(Boolean);
+    return {filas, I, bloque, titBloque: bloque.length ? "Entre tus cuentas de " + banco : null,
+      devC: Object.entries(devC).sort().map(([k, v]) => { const [mm, n] = k.split("|"); return {mm, n, v}; }),
+      v: {neto, inv: g("inv"), tn: (mm) => (F.te[mm] || 0) - (F.ts[mm] || 0)}};
   };
   return {t1: tabla(false), t2: tabla(true), conj: !!c.conjunta && DESG_CONJ_MITAD, banco,
     real: (mm) => ms0.filter((m) => mesReal(m) === mm).reduce((a, m) => a + sg(m), 0)};   // movimiento real de la cuenta en el mes
@@ -7104,13 +7112,14 @@ function vDesglose(v) {
       const ids = k === "netoaj" ? [...new Set([...(T.I.neto[mm] || []), ...(T.I.aj[mm] || [])])] : T.I[k][mm] || [];
       const nom = (T.filas.concat(T.bloque).find((f) => f[1] === k) || [""])[0];
       abrir({t: "lista", titulo: nom + " · " + nomMes(mm).toLowerCase(), ids}); });
-    return [h("div", {class: "sec"}, h("span", {}, titulo)), card, nota ? h("div", {class: "xs mu", style: "margin:6px 6px 0;line-height:1.4"}, nota) : null];
+    return [h("div", {class: "sec"}, h("span", {}, titulo)), card, nota ? h("div", {class: "xs mu", style: "margin:6px 6px 0;line-height:1.4"}, ...[nota].flat()) : null];
   };
   const pie = ["Fechas reales.", D.t1.filas.length > 3 ? "«Ajuste de fechas»: lo que la app cuenta en otro mes (lo moviste, o es una devolución agrupada que va al mes de su gasto)." : null,
     D.conj ? "De la conjunta, tu mitad." : null, MS === "€" ? "Cifras en euros al cambio de hoy." : "Cifras en " + MS + " al cambio de hoy."].filter(Boolean).flatMap((x, i) => i ? [" ", h("span", {}, x)] : [h("span", {}, x)]);
   return [h("div", {class: "sm mu", style: "margin:-4px 4px 10px"}, "Toca una cifra para ver sus movimientos."), cab,
-    ...tabla(D.t1, "Como en el banco", "Todo lo que entra y todo lo que sale de la cuenta. La inversión no es gasto: va aparte, debajo del Neto."),
-    ...tabla(D.t2, "Sin devoluciones", "Las devoluciones no cuentan como ingresos: restan de los gastos de esta cuenta. Los traspasos con otro banco cuentan; los de dentro de " + D.banco + ", los cambios de divisa y la inversión van aparte, abajo, y no entran en el Neto.", D.banco),
+    ...tabla(D.t1, "Como lo ve " + D.banco, [h("span", {}, "Como en tu banco: la devolución de un comercio a la tarjeta resta de Gastos y el dinero de personas es Ingreso. Lo de entre tus cuentas de " + D.banco + " y la inversión va aparte y no cuenta en el Neto."),
+      ...D.t1.devC.map((x) => h("div", {style: "margin-top:3px"}, "Gastos de " + corto(x.mm) + " ya restada la devolución de " + x.n + " (−" + dec(x.v) + ")"))]),
+    ...tabla(D.t2, "Como lo ve " + (typeof NOMBRE_APP === "string" ? NOMBRE_APP : "Overa"), "Todas las devoluciones (de comercios y de personas) restan de los Gastos de esta cuenta y no cuentan como Ingresos.", D.banco),
     h("div", {class: "xs mu", style: "margin:12px 6px 0;line-height:1.4"}, ...pie)];
 }
 (function () { const st = document.createElement("style"); st.textContent = `
@@ -7140,6 +7149,12 @@ EN_RE.unshift([/^Cifras en (\S+) al cambio de hoy\.$/, (m, s) => "Amounts in " +
   [/^Las devoluciones no cuentan como ingresos: restan de los gastos de esta cuenta\. Los traspasos con otro banco cuentan; los de dentro de (.+), los cambios de divisa y la inversión van aparte, abajo, y no entran en el Neto\.$/,
     (m, b) => "Refunds don't count as income: they reduce this account's spending. Transfers with other banks count; those within " + b + ", currency exchanges and investments are shown apart, below, and aren't part of Net."],
   [/^Dentro de (.+) · (sale|entra)$/, (m, b, x) => "Within " + b + " · " + (x === "sale" ? "out" : "in")]);
+// r16c
+Object.assign(EN, {"Como lo ve Overa": "As Overa sees it", "Todas las devoluciones (de comercios y de personas) restan de los Gastos de esta cuenta y no cuentan como Ingresos.": "All refunds (from shops and from people) reduce this account's spending and don't count as income."});
+EN_RE.unshift([/^Como lo ve (.+)$/, (m, b) => "As " + b + " sees it"], [/^Entre tus cuentas de (.+)$/, (m, b) => "Between your " + b + " accounts"],
+  [/^Gastos de (\S+) ya restada la devolución de (.+) \(−([\d.,]+)\)$/, (m, mm, n, v) => "Spending in " + trad(mm) + " already net of the refund from " + n + " (−" + v + ")"],
+  [/^Como en tu banco: la devolución de un comercio a la tarjeta resta de Gastos y el dinero de personas es Ingreso\. Lo de entre tus cuentas de (.+) y la inversión va aparte y no cuenta en el Neto\.$/,
+    (m, b) => "As in your bank: a shop's refund to your card reduces Spending, and money from people is Income. Moves between your " + b + " accounts and investments are shown apart and aren't part of Net."]);
 //FIN-R7-JS
 if (ONB) BIENVENIDA.iniciar(); else { if (window.ONB_EVENTO) inicioBancoAj(); pintar(); }
 </script>
