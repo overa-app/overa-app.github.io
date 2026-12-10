@@ -38,7 +38,7 @@
 // - Sin recursos externos ni Referer (CSP y no-referrer). El code no sirve sin la clave privada, que solo está en el llavero
 //   del iPhone; además caduca enseguida y se usa una sola vez. El state aleatorio hace que la app ignore vueltas ajenas.
 (function () {
-  var SCRIPTS = {"gastos": "Gastos", "gastos-prueba": "Gastos Prueba"};   // lista blanca: prefijo del state → script de Scriptable
+  var SCRIPTS = {"gastos": "Gastos", "gastos-prueba": "Gastos Prueba", "overa": "Overa"};   // lista blanca: prefijo del state → script de Scriptable
   var POR_DEFECTO = "Gastos";
   var en = /^en/i.test(navigator.language || "");
   var T = en ? {

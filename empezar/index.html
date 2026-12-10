@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Empezar con Overa</title><meta name="robots" content="noindex"><link rel="icon" href="../img/icono.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="../img/apple-touch-icon.png">
+<style>:root{--bg1:#E9EEFF;--bg2:#F5F6FA;--tx:#1C1C1E;--mu:#6E6E73;--card:#fff;--ln:#E5E5EA;--ac:#007AFF}
+@media (prefers-color-scheme: dark){:root{--bg1:#1C2547;--bg2:#0B0E1A;--tx:#F2F2F7;--mu:#98989F;--card:#1C1C1E;--ln:#38383A;--ac:#0A84FF}}
+body{margin:0;min-height:100vh;font:17px/1.45 -apple-system,BlinkMacSystemFont,sans-serif;background:linear-gradient(180deg,var(--bg1),var(--bg2) 420px);color:var(--tx)}
+.c{width:min(560px,88vw);margin:0 auto;padding:56px 0 48px}img{width:84px;height:84px;border-radius:19px;display:block;margin:0 auto 14px}
+h1{text-align:center;font-size:32px;margin:0 0 8px}p.i{text-align:center;color:var(--mu);margin:0 0 24px}.card{background:var(--card);border-radius:14px;padding:4px 18px}
+.row{display:flex;gap:14px;padding:14px 0;border-bottom:.5px solid var(--ln)}.row:last-child{border:0}.n{color:var(--mu);font-weight:600;min-width:18px}
+.row>div:last-child{flex:1;min-width:0}.row span{color:var(--mu);font-size:15px;display:block}.b{box-sizing:border-box}.row a.b,.row button.b{display:block;text-align:center;background:var(--ac);color:#fff;text-decoration:none;font:600 16px -apple-system,sans-serif;border:0;border-radius:12px;padding:11px;margin:10px 0 2px;width:100%}
+.row a.l{color:var(--ac);font-size:15px;text-decoration:none}p.s{color:var(--mu);font-size:14px;text-align:center;margin-top:18px}#ok{display:none;color:#34C759;font-size:15px}</style></head>
+<body><div class="c"><img src="../img/overa-180.png" alt="Overa"><h1>Empezar con Overa</h1>
+<p class="i">Tus bancos y tu presupuesto, de un vistazo. Se actualiza sola.</p>
+<div class="card">
+<div class="row"><div class="n">1</div><div>Instala <b>Scriptable</b> (gratis).<span>Overa funciona dentro de Scriptable.</span>
+  <a class="b" href="https://apps.apple.com/app/scriptable/id1405459188">Abrir el App Store</a></div></div>
+<div class="row"><div class="n">2</div><div>Añade Overa a Scriptable.<span>Toca el botón y elige «Abrir en Scriptable». Es un solo script; lo demás se baja solo.</span>
+  <a class="b" href="Overa.scriptable" download>Añadir Overa a Scriptable</a>
+  <span>¿No se abre? <a class="l" href="#" id="copiar">Copia el código</a>, y en Scriptable toca «+», pega y ponle de nombre <b>Overa</b>.</span><span id="ok">Copiado ✓</span></div></div>
+<div class="row"><div class="n">3</div><div>Pon el icono de Overa en tu pantalla de inicio.<span>Toca el botón y ve a Ajustes › Perfil descargado › Instalar.</span>
+  <a class="b" href="Overa.mobileconfig">Añadir el icono</a></div></div>
+<div class="row"><div class="n">4</div><div>Abre Overa y sigue la bienvenida.<span>Te guía para conectar tus bancos. La primera vez necesita internet.</span></div></div>
+<div class="row"><div class="n">5</div><div>Si quieres el widget: mantén pulsada la pantalla de inicio › + › Scriptable, y en el widget elige el script <b>Overa</b>.</div></div>
+</div>
+<p class="s">Tus datos se quedan en tu iPhone (iCloud Drive › Scriptable › Overa). Las actualizaciones solo cambian el código, nunca tus datos. El perfil solo añade el icono y lo puedes quitar en Ajustes › General › VPN y gestión de dispositivos.</p>
+</div>
+<script>document.getElementById("copiar").addEventListener("click", async (e) => { e.preventDefault();
+  try { const t = await (await fetch("Overa.js", {cache: "no-store"})).text(); await navigator.clipboard.writeText(t); document.getElementById("ok").style.display = "block"; }
+  catch (x) { location.href = "Overa.js"; } });</script>
+</body></html>

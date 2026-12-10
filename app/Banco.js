@@ -1,0 +1,1476 @@
+// Variables used by Scriptable.
+// These must be at the very top of the file. Do not edit.
+// icon-color: red; icon-glyph: sf:wand.and.stars;
+// Banco.js — módulo para Scriptable (iPhone). Descarga los movimientos y saldos de tus bancos
+// (Enable Banking), los clasifica y deja preparados movimientos.json (para la app Gastos) y
+// presupuesto.json (para el widget).
+//
+// Todo lo que es de cada persona (sus cuentas, sus reglas, su pareja, sus presupuestos…) vive en
+// Gastos/banco/config.json, nunca en este código. Ver «config.json» más abajo.
+//
+// Lo usan Gastos.js (botón «Actualizar») y Presupuesto.js (el widget, unas 3 veces al día).
+// Los datos viven en iCloud Drive > Scriptable > Gastos > banco. La clave privada está en el
+// llavero del iPhone (Keychain «enablebanking_clave»), nunca en un archivo.
+//
+// INSTANCIA: el mismo código sirve para la app de verdad («Gastos») y para una copia de prueba aislada («Gastos Prueba»:
+// otra carpeta, otra entrada del llavero, otro widget y otros nombres de script). prueba/generar.js crea los scripts de
+// prueba cambiando SOLO el bloque de abajo (igual en Gastos.js, Banco.js y Presupuesto.js). No lo edites a mano.
+// >>> INSTANCIA
+const INST = {nombre: "Overa", carpeta: "Overa", modulo: "OveraApp/actual/Banco", widgetScript: "Overa", llavero: "overa_clave", widget: "Overa/presupuesto.json", slug: "overa", prueba: false};
+// <<< INSTANCIA
+
+// ================= bytes, base64 y UTF-8 =================
+const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+function b64dec(s) {
+  s = s.replace(/[^A-Za-z0-9+/]/g, "");
+  const out = [];
+  let buf = 0, bits = 0;
+  for (const ch of s) {
+    buf = (buf << 6) | B64.indexOf(ch); bits += 6;
+    if (bits >= 8) { bits -= 8; out.push((buf >> bits) & 255); }
+  }
+  return Uint8Array.from(out);
+}
+function b64url(bytes) {
+  let s = "", i = 0;
+  for (; i + 2 < bytes.length; i += 3) {
+    const n = (bytes[i] << 16) | (bytes[i + 1] << 8) | bytes[i + 2];
+    s += B64[n >> 18 & 63] + B64[n >> 12 & 63] + B64[n >> 6 & 63] + B64[n & 63];
+  }
+  if (i < bytes.length) {
+    const n = (bytes[i] << 16) | ((bytes[i + 1] || 0) << 8);
+    s += B64[n >> 18 & 63] + B64[n >> 12 & 63] + (i + 1 < bytes.length ? B64[n >> 6 & 63] : "");
+  }
+  return s.replace(/\+/g, "-").replace(/\//g, "_");
+}
+function utf8(str) {
+  const out = [];
+  for (const ch of str) {
+    let c = ch.codePointAt(0);
+    if (c < 0x80) out.push(c);
+    else if (c < 0x800) out.push(0xc0 | c >> 6, 0x80 | c & 63);
+    else if (c < 0x10000) out.push(0xe0 | c >> 12, 0x80 | c >> 6 & 63, 0x80 | c & 63);
+    else out.push(0xf0 | c >> 18, 0x80 | c >> 12 & 63, 0x80 | c >> 6 & 63, 0x80 | c & 63);
+  }
+  return Uint8Array.from(out);
+}
+const hex = (b) => Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+
+// ================= SHA-256 =================
+const K = [0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01,
+  0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f,
+  0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70,
+  0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a,
+  0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2];
+function sha256(msg) {
+  const l = msg.length, nb = ((l + 9 + 63) >> 6) << 6, m = new Uint8Array(nb);
+  m.set(msg); m[l] = 0x80;
+  const bitsHi = Math.floor(l / 0x20000000), bitsLo = (l << 3) >>> 0;
+  m[nb - 8] = bitsHi >>> 24; m[nb - 7] = bitsHi >>> 16 & 255; m[nb - 6] = bitsHi >>> 8 & 255; m[nb - 5] = bitsHi & 255;
+  m[nb - 4] = bitsLo >>> 24; m[nb - 3] = bitsLo >>> 16 & 255; m[nb - 2] = bitsLo >>> 8 & 255; m[nb - 1] = bitsLo & 255;
+  const H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19], w = new Array(64);
+  const r = (x, n) => (x >>> n) | (x << (32 - n));
+  for (let o = 0; o < nb; o += 64) {
+    for (let i = 0; i < 16; i++) w[i] = (m[o + 4 * i] << 24 | m[o + 4 * i + 1] << 16 | m[o + 4 * i + 2] << 8 | m[o + 4 * i + 3]) >>> 0;
+    for (let i = 16; i < 64; i++) {
+      const s0 = r(w[i - 15], 7) ^ r(w[i - 15], 18) ^ (w[i - 15] >>> 3), s1 = r(w[i - 2], 17) ^ r(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+    }
+    let [a, b, c, d, e, f, g, h] = H;
+    for (let i = 0; i < 64; i++) {
+      const t1 = (h + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) >>> 0;
+      const t2 = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;
+      h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0; H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0;
+    H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0; H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;
+  }
+  const out = new Uint8Array(32);
+  H.forEach((x, i) => { out[4 * i] = x >>> 24; out[4 * i + 1] = x >>> 16 & 255; out[4 * i + 2] = x >>> 8 & 255; out[4 * i + 3] = x & 255; });
+  return out;
+}
+
+// ================= clave RSA (PEM PKCS#8 o PKCS#1) y firma RS256 =================
+function leerDER(b, pos) {   // -> {tag, ini, fin, sig}
+  const tag = b[pos];
+  let len = b[pos + 1], p = pos + 2;
+  if (len & 0x80) { const n = len & 0x7f; len = 0; for (let i = 0; i < n; i++) len = len * 256 + b[p++]; }
+  return {tag, ini: p, fin: p + len};
+}
+const aBig = (b) => b.length ? BigInt("0x" + hex(b)) : 0n;
+function claveRSA(pem) {
+  let der = b64dec(pem.replace(/-----[^-]+-----/g, ""));
+  let s = leerDER(der, 0), p = s.ini;
+  let v = leerDER(der, p); p = v.fin;   // versión
+  const sig = leerDER(der, p);
+  if (sig.tag === 0x30) {   // PKCS#8: AlgorithmIdentifier y luego OCTET STRING con la clave PKCS#1
+    const oct = leerDER(der, sig.fin);
+    der = der.slice(oct.ini, oct.fin);
+    s = leerDER(der, 0); p = s.ini; v = leerDER(der, p); p = v.fin;
+  }
+  const nums = [];
+  while (p < s.fin && nums.length < 8) { const x = leerDER(der, p); nums.push(aBig(der.slice(x.ini, x.fin))); p = x.fin; }
+  const [n, e, d, P, Q, dp, dq, qi] = nums;
+  return {n, e, d, p: P, q: Q, dp, dq, qi, k: Math.ceil(n.toString(16).length / 2)};
+}
+function modPow(b, e, m) {
+  let r = 1n; b %= m;
+  while (e > 0n) { if (e & 1n) r = r * b % m; e >>= 1n; b = b * b % m; }
+  return r;
+}
+const DIGEST_SHA256 = "3031300d060960864801650304020105000420";
+function firmar(clave, datos) {   // RSASSA-PKCS1-v1_5 con SHA-256
+  const h = hex(sha256(datos)), t = DIGEST_SHA256 + h;
+  const relleno = "ff".repeat(clave.k - 3 - t.length / 2);
+  const m = BigInt("0x0001" + relleno + "00" + t);
+  // CRT: mucho más rápido que m^d mod n
+  const m1 = modPow(m, clave.dp, clave.p), m2 = modPow(m, clave.dq, clave.q);
+  let hh = (clave.qi * (m1 - m2)) % clave.p; if (hh < 0n) hh += clave.p;
+  const s = (m2 + hh * clave.q).toString(16).padStart(clave.k * 2, "0");
+  return Uint8Array.from(s.match(/../g).map((x) => parseInt(x, 16)));
+}
+function tokenJWT(clave, appId, ahoraSeg) {
+  const cab = b64url(utf8(JSON.stringify({typ: "JWT", alg: "RS256", kid: appId})));
+  const cue = b64url(utf8(JSON.stringify({iss: "enablebanking.com", aud: "api.enablebanking.com", iat: ahoraSeg, exp: ahoraSeg + 3600})));
+  return cab + "." + cue + "." + b64url(firmar(clave, utf8(cab + "." + cue)));
+}
+
+// ================= config.json (lo de cada persona) =================
+// Gastos/banco/config.json. Todo es opcional salvo app_id:
+//   app_id, pais                       Enable Banking
+//   nombres_propios: ["NOMBRE APELLIDO"] cómo escriben los bancos tu nombre (traspasos entre tus cuentas)
+//   pareja: {nombre, nombre_largo, en_banco: ["NOMBRE APELLIDO"], restar}   quien comparte contigo la conjunta
+//           (se acepta también el antiguo nombres_pareja)
+//   cuentas: {"<4 últimos del IBAN>": {nombre, corto, dinero}}   nombre y grupo de dinero de cada cuenta
+//   reglas_categoria: [[categoría, "patrón|patrón", n?]]  tus comercios; se añaden a la regla de esa categoría
+//           (n: si la categoría sale varias veces en las reglas de abajo, en cuál; por defecto, la primera)
+//   reglas_fijas: [{cuenta, signo, importe, margen, tipo, motivo}]   p. ej. un ingreso fijo en una cuenta
+//   bancos_con_historico: ["Banco"]     bancos cuyo pasado ya está en historico.json (no se pide historial)
+//   frecuencia: {"Banco": horas}        cada cuánto lo actualiza el widget solo (8 h por defecto)
+//   presupuestos: {personal, conjunta}  por defecto, si en la app no has puesto ninguno
+//   inicio_bancos, excluir_siempre, ingresos, umbrales_color
+const INGRESOS_POR_DEFECTO = {
+  restan: ["Bizum", "Transfer from", "Payment from", "Transferencia de", "Refund", "Devolución", "Devolucion", "Reembolso",
+    "Abono compra", "Anulación", "Anulacion"],
+  ignorar: ["Nómina", "Nomina", "Salario", "Intereses", "Interest", "AEAT", "Hacienda", "Beca", "Cashback", "Dividend", "Dividendo"],
+  resto: "ignorar", amigos: [],
+};
+const SIMBOLO = {EUR: "€", GBP: "£", USD: "$"};
+const ORDEN_SALDO = ["ITBD", "CLBD", "XPCD", "ITAV", "CLAV", "OTHR"];
+// Reglas de categoría genéricas: cadenas y palabras que valen para cualquiera. Las de cada persona
+// (sus caseros, su universidad, sus viajes…) van en config.json › reglas_categoria y se suman a estas.
+const REGLAS_CAT = [
+  ["Vivienda", ""],
+  ["Suministros y casa", "Zara Home|e\\.on next|Thames Water|Hyperoptic|Dry Cleaner|Tintoreria|Home Needs|IKEA|Pound ?[Ss]hop|Poundland|Robert Dyas|Ferreter|Leyland|Verdecora|Bazar|Clarel|Flying Tiger"],
+  ["Educación", ""],
+  ["Golf y deporte", "golf|Padel|Decathlon|Tennis|Club Deportivo|Leisure"],
+  ["Viajes", "Divers|Diving|Fast Boat|Iberia|British Airways|EasyJet|Ryanair|Vueling|eDreams|Booking|Hotel|Resort|Holafly|Immigration|Helicopter|Ski|Trip\\.com|CarTrawler|Green Motion|Car - Hire|Airport|Aeropuerto|Swissport|Gate Gourmet|Immfly|Avolta|World Duty|Villa|Lodge|Spa|Chalet|Avanti|GWR|National Express|Heathrow|Railcard|Airport Bus"],
+  ["Supermercado", "Ocado|^Dia$|Waitrose|Asda|Tesco|Sainsbury|Co-op|ALDI|Lidl|Mercadona|Marks & Spencer|Food & Wine|Food Centre|Supermarket|Nisa|Londis|Costcutter|Alcampo|Merca|Alimentacion|Frutas|Panaderia|Corner Shop|Spar|Tiendas 7x24"],
+  ["Transporte", "Uber Boat|Transport for London|Bolt|Uber$|Lime|Santander Cycles|Taxi|Cab|Curb|Repsol|BP$|Galp|Shell|Esso|Moeve|TotalEnergies|Estación de Servicio|E\\.s\\. |Telpark|Parking|Autopistas|Arriva|Paymeter|Norauto|Autogrill"],
+  ["Suscripciones y apps", "^Apple$|OpenAI|Claude|Canva|Lovable|Amazon Prime"],
+  ["Salud y cuidado personal", "^Dr |Boots|Farmacia|Fcia|Pharmacy|Specsavers|Vision Direct|Peluquer|Barber"],
+  // opción A (13 categorías, dic 2026): comisiones → Facturas («Suministros y casa»); tabaco y eventos → Otros
+  ["Suministros y casa", "RETENCI[OÓ]N FISCAL|CUOTA T\\. VISA|Comisi[oó]n"],
+  ["Otros", "Estanco|Tabac|Le-Vap|Vuse"],
+  ["Compras y ropa", "Amazon|Harrods|El Corte Ingl|Massimo Dutti|UNIQLO|H&M|TK Maxx|Temu|Patagonia|WhSmith|Ryman|dhl"],
+  ["Otros", "Event Tickets|Entradas|Tickets|Vivaticket|Fourvenues|Resident Advisor|Kinepolis|Taquilla"],
+];
+// las genéricas + las tuyas (cada una se suma a su categoría, en el mismo sitio de la lista, así el orden no cambia)
+const _reglas = new WeakMap();
+function reglasCat(cfg) {
+  if (cfg && _reglas.has(cfg)) return _reglas.get(cfg);
+  const pats = REGLAS_CAT.map(([n, p]) => [n, p ? [p] : []]), antes = [];
+  for (const r of (cfg && cfg.reglas_categoria) || []) {
+    const [n, p, k] = Array.isArray(r) ? r : [r.categoria, r.patron, r.n];
+    if (!n || !p) continue;
+    const pos = pats.map(([x], i) => x === n ? i : -1).filter((i) => i >= 0);
+    if (pos.length) pats[pos[Math.min(pos.length, Math.max(1, k || 1)) - 1]][1].push(p); else antes.push([n, [p]]);
+  }
+  const out = [...antes, ...pats].filter(([, ps]) => ps.length).map(([n, ps]) => [n, new RegExp(ps.join("|"), "i")]);
+  if (cfg) _reglas.set(cfg, out);
+  return out;
+}
+const PERSONAS = /Bizum|Transfer to|Transferencia a|SWIFT Transfer/i;
+// las 13 de la app, en su orden (la app ya no rehace la lista con esto, pero así el JSON dice lo mismo)
+const CATEGORIAS = ["Vivienda", "Educación", "Suministros y casa", "Supermercado", "Restaurantes, bares y cafés", "Transporte", "Viajes", "Golf y deporte",
+  "Compras y ropa", "Suscripciones y apps", "Salud y cuidado personal", "Pagos a personas (Bizum/transfer.)", "Otros"];
+// Reglas genéricas para las instalaciones nuevas (config.json › reglas_genericas: true; lo pone la bienvenida). Van por debajo
+// de todo lo demás (REGLAS_CAT, tus reglas y los pagos a personas): solo deciden lo que se quedaría en «Otros». Con la clave
+// ausente o a false (instalaciones de antes de la bienvenida) no se usan y nada cambia.
+// palabras enteras (sin lookbehind, que los iPhone con iOS antiguo no entienden)
+const palabras = (l) => new RegExp("(?:^|[^A-Za-zÀ-ÿ])(?:" + l + ")(?![A-Za-zÀ-ÿ])", "i");
+const REGLAS_GEN = [
+  ["Vivienda", palabras("alquiler(es)?|renta|rent|hipoteca|mortgage|comunidad de propietarios|lettings")],
+  ["Suscripciones y apps", palabras("netflix|spotify|disney\\+?|hbo|prime video|youtube premium|apple icloud|icloud|apple music|dazn|filmin|audible|apple\\.com/bill|anthropic|openai|chatgpt|plan fee")],
+  ["Suministros y casa", palabras("movistar|vodafone|orange|yoigo|m[aá]sm[oó]vil|digi|jazztel|pepephone|lowi|simyo|o2|ee|three mobile|virgin media|sky|bt|bt broadband|iberdrola|endesa|naturgy|holaluz|octopus energy|british gas|edf|ovo energy|thames water|canal de isabel ii")],
+  ["Golf y deporte", palabras("gimnasio|gym|puregym|basic-?fit|david lloyd|anytime fitness|mcfit|holmes place|fitness")],
+  ["Salud y cuidado personal", palabras("dental|dentista|cl[ií]nica|clinic|m[eé]dico|hospital|[oó]ptica|optician|fisioterapia|physio")],
+  ["Transporte", palabras("metro|metro de madrid|renfe|cercan[ií]as|tfl|transport for london|emt|tmb|autob[uú]s|bus|trainline|oyster|alsa|ouigo|iryo")],
+  ["Restaurantes, bares y cafés", palabras("restaurante?s?|bar|caf[eé]|cafeter[ií]a|coffee|pizzer[ií]a|taberna|tasca|sushi|burger|pub|bistro|grill|kitchen|bakery|pret a manger|nando'?s|wagamama|dishoom|franco manca|starbucks|mcdonald'?s|kfc|telepizza|domino'?s|just eat|glovo|deliveroo|uber eats|cervecer[ií]a|asador|kebab|tapas")],
+];
+// recibos que se pagan cada mes (en una instalación nueva, la app los marca «Siempre fijo» una vez; se pueden quitar)
+const RE_RECIBO = palabras("netflix|spotify|disney\\+?|hbo|prime video|youtube premium|apple icloud|icloud|apple music|dazn|filmin|audible|movistar|vodafone|orange|yoigo|m[aá]sm[oó]vil|digi|jazztel|pepephone|lowi|simyo|o2|virgin media|sky|bt broadband|iberdrola|endesa|naturgy|holaluz|octopus energy|british gas|edf|ovo energy|thames water|gimnasio|gym|puregym|basic-?fit|david lloyd|anytime fitness|mcfit|holmes place");
+const RE_VIVIENDA = REGLAS_GEN[0][1];
+function categoria(texto, cfg) {
+  const gen = !!(cfg && cfg.reglas_genericas === true);
+  // instalaciones nuevas: un cambio de divisa, tu hucha o tu inversión no son de ninguna categoría («Exchanged to GBP» no es Transporte)
+  if (gen && internoTexto(texto)) return "Otros";
+  for (const [n, re] of reglasCat(cfg)) if (re.test(texto)) return n;
+  // «Bizum purchase at: COMERCIO» es una compra en un comercio, no un pago a una persona (solo en las instalaciones nuevas)
+  if (PERSONAS.test(texto) && !(gen && /bizum purchase at/i.test(texto))) return "Pagos a personas (Bizum/transfer.)";
+  if (gen) for (const [n, re] of REGLAS_GEN) if (re.test(texto)) return n;
+  return "Otros";
+}
+// ---- Traspasos que reconocen las reglas genéricas (solo instalaciones nuevas: config.json › reglas_genericas: true) ----
+// Lo que Revolut (y cualquier banco) no cuenta como gasto ni como ingreso: cambiar de divisa, mover dinero a tu hucha, a tu
+// ahorro o a tu cuenta de inversión, y enviar o recibir dinero de otra cuenta tuya (también la conjunta). En las instalaciones
+// de antes (sin reglas_genericas) nada de esto corre.
+const RE_CAMBIO_DIV = /(?:^|\|\s*)(?:exchanged (?:to|from)|cambiado (?:a|de)|cambio de divisa|currency exchange)\b/i;
+const RE_AHORRO = /(?:^|\|\s*)(?:to|from|transfer to|transfer from|a|de|hacia|desde)\s+(?:(?:my|your|tu|mi)\s+)?(?:[A-Z]{3}\s+)?(?:investment account|investments?|vault|savings(?: account| vault)?|pocket|instant access savings|flexible (?:cash )?funds?|cuenta de inversi[oó]n|inversi[oó]n|hucha|ahorros?|cuenta de ahorro)\b/i;
+const internoTexto = (texto) => RE_CAMBIO_DIV.test(texto || "") ? "cambio de divisa" : RE_AHORRO.test(texto || "") ? "a tu ahorro o inversión" : null;
+// tu nombre tal como lo da el banco (titular de la cuenta, config.json › nombres_propios): sin tildes ni mayúsculas y en
+// cualquier orden («Ana Pérez Gil» = «GIL ANA PEREZ»); hacen falta al menos dos palabras del nombre y que estén todas
+const sinTildesB = (x) => String(x || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+function nombrePropioEn(texto, nombres) {
+  const t = " " + sinTildesB(texto).replace(/[^a-z0-9]+/g, " ") + " ";
+  return (nombres || []).some((n) => { const ws = sinTildesB(n).split(/[^a-z0-9]+/).filter((w) => w.length > 1);
+    return ws.length >= 2 && ws.every((w) => t.includes(" " + w + " ")); });
+}
+// ¿es un traspaso según las reglas genéricas? texto: la otra parte y el concepto; cargo: sale dinero; conjunta: la cuenta lo es
+function internoGenerico(cfg, texto, cargo, conjunta) {
+  if (!cfg || cfg.reglas_genericas !== true) return null;
+  const i = internoTexto(texto); if (i) return i;
+  // una devolución de Revolut trae tu nombre como «pagador»: no es un traspaso
+  if (!cargo && /(?:^|\|\s*)refund from\s/i.test(texto || "")) return null;
+  if (!nombrePropioEn(texto, cfg.nombres_propios)) return null;
+  if (conjunta) return cargo ? null : "aportación a la conjunta";   // en la conjunta, solo lo que entra de ti es traspaso
+  return "traspaso entre tus cuentas";
+}
+// pareja (config.json › pareja; se acepta también el formato antiguo nombres_pareja)
+const pareja = (cfg) => {
+  const p = (cfg && cfg.pareja) || {};
+  return {nombre: p.nombre || "", largo: p.nombre_largo || p.nombre || "tu pareja", en_banco: p.en_banco || (cfg && cfg.nombres_pareja) || []};
+};
+const cidDe = (uid, c) => (c && c.cid) || uid.slice(0, 8);   // id corto y estable de la cuenta (no cambia al renovar el permiso)
+// conceptos del redondeo / ahorro automático de Revolut (también lo usa la app para los movimientos ya guardados)
+const AHORRO_REVOLUT = ["revpoints", "spare change", "round up", "round-up", "roundup"];
+const REGLAS_EXTRA = [
+  [["TRASPASO PROPIO"], "fuera", "traspaso entre tus cuentas"],
+  [["COND.CUOTA", "CONDONACION CUOTA", "CONDONACIÓN CUOTA"], "neteo", "te devuelven la cuota"],
+];
+
+const contiene = (texto, lista) => { const t = (texto || "").toLowerCase(); return (lista || []).some((x) => t.includes(String(x).toLowerCase())); };
+// Concepto: la otra parte (no tú) y las notas, sin repetir (Revolut repite el nombre recortado: «Uber *» de «Uber *one…»)
+const juntar = (x) => (x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
+function textoMov(t) {
+  const otra = t.credit_debit_indicator === "DBIT" ? t.creditor : t.debtor;
+  const out = [];
+  for (const s of [(otra || {}).name || "", ...(t.remittance_information || [])].map((x) => (x || "").trim()).filter(Boolean)) {
+    const n = juntar(s); if (!n || out.some((o) => juntar(o).includes(n))) continue;
+    for (let i = out.length - 1; i >= 0; i--) if (n.startsWith(juntar(out[i]))) out.splice(i, 1);
+    out.push(s);
+  }
+  return out.join(" | ");
+}
+// Hora y lugar, si el banco los manda (la fecha a veces viene con hora; la dirección, en la del comercio)
+function extrasApi(t) {
+  const o = {};
+  for (const f of [t.transaction_date, t.booking_date, t.value_date]) { const m = /[T ](\d{2}):(\d{2})/.exec(f || ""); if (m && m[0] !== "T00:00") { o.hora = m[1] + ":" + m[2]; break; } }
+  const pa = ((t.credit_debit_indicator === "DBIT" ? t.creditor : t.debtor) || {}).postal_address;
+  if (pa) { const d = [...(pa.address_line || []), [pa.street_name, pa.building_number].filter(Boolean).join(" "), [pa.post_code, pa.town_name].filter(Boolean).join(" "), pa.country].filter(Boolean);
+    if (d.length) o.dir = [...new Set(d)].join(", "); }
+  if (t.merchant_category_code) o.mcc = t.merchant_category_code;
+  return o;
+}
+// ---- Conceptos de Revolut en el histórico ----
+// Los CSV de Revolut no traen la nota que escribe quien te paga o a quien pagas; la API sí (primera línea de
+// remittance_information). Esto busca, para cada movimiento de la API, su gemelo del CSV y le añade la nota.
+const GENERICO = /^(from|to|payment from|payment to|transfer from|transfer to|bizum payment from:?|bizum payment to:?|exchanged to|refund from|money added via|apple pay top-up)(\s|:|$)|^transferencia$/i;
+const notaApi = (t) => (t.remittance_information || []).map((x) => (x || "").trim()).filter((x) => x && !GENERICO.test(x))[0] || null;
+const VACIAS = new Set(["from", "payment", "transfer", "bizum", "money", "added", "via", "refund", "transferencia", "the", "and", "para", "por", "con", "del", "los", "las"]);
+const normaliza = (x) => (x || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9 ]/g, " ");
+// ---- Revolut: la API manda (sustituye a los CSV de sep-nov) ----
+// Cada movimiento de la API se empareja con su fila del CSV (importe, fecha ±2 días, cuenta y, si se puede, nombre)
+// para conservar el id: así tus ajustes (revisados, categorías, notas, mes, repartos…) siguen valiendo. Lo que solo
+// está en la API entra nuevo; lo que solo estaba en el CSV sale (queda en el informe y en la copia de seguridad).
+function migrarRevolut(hist, txs, cfg, cambio, bancos) {
+  const dias = (a, b) => Math.abs((new Date(a) - new Date(b)) / 864e5), usados = new Set();
+  const api = txs.filter(({t}) => t.status !== "RJCT" && t.status !== "CNCL").map(({t, uid, c}) => {
+    const cargo = t.credit_debit_indicator === "DBIT", imp = Math.round(Math.abs(parseFloat(t.transaction_amount.amount)) * 100) / 100;
+    const moneda = t.transaction_amount.currency || c.moneda, fecha = (t.booking_date || t.transaction_date || t.value_date || "").slice(0, 10), ex = extrasApi(t);
+    const [auto, motivo] = clasificar(cfg, c.conjunta, t, "Revolut", bancos);
+    const otra = ((cargo ? t.creditor : t.debtor) || {}).name || (t.remittance_information || []).join(" ");
+    const clave = t.transaction_id || t.entry_reference || hex(sha256(utf8([fecha, imp, moneda, cargo, textoMov(t)].join("|")))).slice(0, 16);
+    return {t, grupo: c.conjunta ? "conjunta" : "personal", tok: normaliza(otra).split(/\s+/).filter((w) => w.length > 2 && !VACIAS.has(w)),
+      m: {id: cidDe(uid, c) + ":" + clave, cid: cidDe(uid, c), fecha, mes: fecha.slice(0, 7),
+        cuenta: `${c.conjunta ? "Conjunta" : "Personal"} ${moneda} · Revolut`, grupo: c.conjunta ? "conjunta" : "personal",
+        concepto: textoMov(t), divisa: moneda, importe: imp, signo: cargo ? "D" : "C",
+        eur: Math.round(imp * (cambio[moneda] || 1) * 100) / 100, parte: c.conjunta ? 0.5 : 1.0,
+        categoria: cargo || auto === "neteo" ? categoria(textoReglas(t), cfg) : null, auto, motivo, ...ex}};
+  }).filter((a) => a.m.fecha && a.m.importe > 0);
+  const candidatos = (a) => hist.filter((h) => !usados.has(h.id) && h.signo === a.m.signo && h.grupo === a.grupo && h.divisa === a.m.divisa && Math.abs(h.importe - a.m.importe) < 0.006 && dias(h.fecha, a.m.fecha) <= 2);
+  const casar = (a, h) => { usados.add(h.id); a.m.id = h.id; if (h.eur) a.m.eur = h.eur; if (h.hora && !a.m.hora) a.m.hora = h.hora; if (h.categoria && (!a.m.categoria || a.m.categoria === "Otros")) a.m.categoria = h.categoria; a.antes = h.concepto; };
+  for (const a of api) { const c = candidatos(a).filter((h) => a.tok.some((w) => normaliza(h.concepto).includes(w))).sort((x, y) => dias(x.fecha, a.m.fecha) - dias(y.fecha, a.m.fecha)); if (c[0]) casar(a, c[0]); }
+  for (const a of api) { if (a.antes != null) continue; const c = candidatos(a).sort((x, y) => dias(x.fecha, a.m.fecha) - dias(y.fecha, a.m.fecha)); if (c.length && (c.length === 1 || dias(c[0].fecha, a.m.fecha) < dias(c[1].fecha, a.m.fecha))) casar(a, c[0]); }
+  const soloCsv = hist.filter((h) => !usados.has(h.id));
+  const informe = {fecha: new Date().toISOString().slice(0, 16), api: api.length, emparejados: api.filter((a) => a.antes != null).length,
+    solo_api: api.filter((a) => a.antes == null).map((a) => [a.m.fecha, a.m.signo, a.m.importe, a.m.divisa, a.m.concepto.slice(0, 60)]),
+    solo_csv: soloCsv.map((h) => [h.fecha, h.signo, h.importe, h.divisa, (h.concepto || "").slice(0, 60)])};
+  return {hist: api.map((a) => a.m).sort((x, y) => x.fecha < y.fecha ? -1 : x.fecha > y.fecha ? 1 : 0), informe};
+}
+function completarHistorico(hist, txs) {   // txs: [{t, grupo}] ; devuelve cuántos ha completado
+  let n = 0; const usados = new Set(), dias = (a, b) => Math.abs((new Date(a) - new Date(b)) / 864e5);
+  const datos = txs.map(({t, grupo}) => {
+    // solo transferencias y Bizum (en pagos con tarjeta la «nota» es el nombre del comercio, que el CSV ya trae)
+    const cod = ((t.bank_transaction_code || {}).code || "").toUpperCase();
+    if (!["TRANSFER", "TOPUP"].includes(cod) && !(t.remittance_information || []).some((x) => GENERICO.test(x || ""))) return null;
+    const nota = notaApi(t); if (!nota) return null;
+    const signo = t.credit_debit_indicator === "DBIT" ? "D" : "C", imp = Math.abs(parseFloat(t.transaction_amount.amount)), div = t.transaction_amount.currency;
+    const f = (t.booking_date || t.transaction_date || t.value_date || "").slice(0, 10); if (!f) return null;
+    const otra = ((signo === "C" ? t.debtor : t.creditor) || {}).name || (t.remittance_information || []).filter((x) => GENERICO.test(x || "")).map((x) => x.replace(/^[^:]*?(from|to):?\s*/i, ""))[0] || "";
+    const tok = normaliza(otra).split(/\s+/).filter((w) => w.length > 2);
+    const cand = hist.filter((h) => h.signo === signo && h.grupo === grupo && h.divisa === div && Math.abs(h.importe - imp) < 0.006 && dias(h.fecha, f) <= 2);
+    return {t, nota, tok, f, cand, otra};
+  }).filter(Boolean);
+  const poner = (d, h, conNombre) => {
+    usados.add(h.id); if ((h.concepto || "").includes(d.nota)) return;
+    // Bizum (el CSV solo dice «Money added via BIZUM») o CSV sin el nombre: se usa el texto completo de la API
+    if (/money added via bizum/i.test(h.concepto || "") || !conNombre) h.concepto = [d.otra && !(d.t.remittance_information || []).some((x) => normaliza(x).includes(normaliza(d.otra))) ? d.otra : null, ...(d.t.remittance_information || [])].filter(Boolean).join(" | ");
+    else h.concepto = h.concepto + " | " + d.nota;
+    n++; };
+  // 1.ª pasada: importe, fecha, cuenta y nombre; 2.ª: si solo queda un candidato libre, aunque el CSV no diga el nombre
+  for (const d of datos) { const c = d.cand.filter((h) => !usados.has(h.id) && d.tok.some((w) => normaliza(h.concepto).includes(w))).sort((a, b) => dias(a.fecha, d.f) - dias(b.fecha, d.f)); if (c[0]) { d.ok = 1; poner(d, c[0], true); } }
+  for (const d of datos) { if (d.ok) continue; const c = d.cand.filter((h) => !usados.has(h.id)); if (c.length === 1) poner(d, c[0], false); }
+  return n;
+}
+function textoReglas(t) {   // solo la otra parte y el concepto (no tu nombre)
+  const cargo = t.credit_debit_indicator === "DBIT", otra = (cargo ? t.creditor : t.debtor) || {};
+  return [otra.name || "", ...(t.remittance_information || [])].filter(Boolean).join(" | ");
+}
+// bancos: los bancos que tienes conectados (para reconocer un traspaso de uno a otro)
+function clasificar(cfg, conjunta, t, banco, bancos) {
+  const txt = textoReglas(t), cargo = t.credit_debit_indicator === "DBIT";
+  if (contiene(txt, cfg.excluir_siempre)) return ["fuera", "cambio, recarga o hucha"];
+  // un movimiento que nombra a otro de tus bancos es un traspaso a ese banco (en Revolut no: sus conceptos son de comercios)
+  if (banco !== "Revolut") for (const b of bancos || []) if (b !== banco && contiene(txt, [b])) return ["fuera", "traspaso a " + b];
+  // lo que Revolut aparta solo (redondeo a RevPoints o a la hucha): es tu dinero, no un gasto
+  if (banco === "Revolut" && contiene(txt, AHORRO_REVOLUT)) return ["fuera", "redondeo a ahorro (Revolut)"];
+  // Revolut (API): las devoluciones de una compra traen tu nombre como «pagador»; no es un traspaso tuyo
+  const rem = (t.remittance_information || []).map((x) => (x || "").trim());
+  if (!cargo && rem.some((x) => /^refund from\s/i.test(x))) return ["neteo", "devolución de una compra"];
+  // instalaciones nuevas: cambios de divisa, hucha/ahorro/inversión y lo que va o viene de otra cuenta tuya (sin tildes ni mayúsculas)
+  const gen = cfg.reglas_genericas === true;
+  if (gen) { const g = internoGenerico(cfg, txt, cargo, conjunta); if (g) return ["fuera", g]; }
+  const pj = pareja(cfg), propio = gen ? nombrePropioEn(txt, cfg.nombres_propios) : contiene(txt, cfg.nombres_propios),
+    dePareja = contiene(txt, pj.en_banco) || (gen && nombrePropioEn(txt, pj.en_banco));
+  if (conjunta) { if (!cargo && (propio || dePareja)) return ["fuera", "aportación a la conjunta"]; }
+  else if (propio) return ["fuera", "traspaso entre tus cuentas"];
+  if (cargo) return ["gasto", "gasto"];
+  const r = Object.assign({}, INGRESOS_POR_DEFECTO, cfg.ingresos || {});
+  if (contiene(txt, r.ignorar)) return ["ingreso", "ingreso real (lista ignorar)"];
+  // lo que te paga tu pareja en tu cuenta personal resta de tu gasto (salvo pareja.restar = false)
+  const restar = r.restar_lo_que_paga_pareja != null ? r.restar_lo_que_paga_pareja : (cfg.pareja || {}).restar != null ? cfg.pareja.restar : true;
+  if (dePareja && !conjunta) return restar ? ["neteo", "te lo paga " + pj.largo] : ["ingreso", pj.largo];
+  if (r.amigos.length && contiene(txt, r.amigos)) return ["neteo", "te lo devuelve un amigo"];
+  if (contiene(txt, r.restan)) return ["neteo", "Bizum, transferencia o devolución"];
+  if (rem.some((x) => /^from\s/i.test(x))) return ["neteo", "transferencia de alguien"];   // Revolut (API): «From NOMBRE S»
+  if (r.resto === "restar") return ["neteo", "resto de ingresos"];
+  return ["ingreso", "ingreso sin regla"];
+}
+function aplicarReglasExtra(m, cfg) {
+  if (!m.id.includes(":")) return;
+  // reglas fijas de config.json (p. ej. «lo que entra en esta cuenta por este importe es tu ingreso mensual»)
+  for (const r of (cfg && cfg.reglas_fijas) || [])
+    if (m.cid === r.cuenta && (!r.signo || m.signo === r.signo) && Math.abs((m.importe || 0) - r.importe) < (r.margen != null ? r.margen : 1)) { m.auto = r.tipo || "ingreso"; m.motivo = r.motivo || "ingreso mensual"; return; }
+  for (const [textos, clas, motivo] of REGLAS_EXTRA) if (contiene(m.concepto, textos)) {
+    m.auto = clas; m.motivo = motivo; if (clas === "neteo" && !m.categoria) m.categoria = "Suministros y casa";   // antes «Comisiones» (ahora dentro de Facturas) return;
+  }
+}
+// siglas de la insignia de cada cuenta: las de los bancos conocidos y, si no, las iniciales del banco
+const SIGLAS = {Revolut: "R", CaixaBank: "CX", BBVA: "BBVA", Santander: "S", Sabadell: "SAB", Bankinter: "BK", ING: "ING", "Openbank": "OB",
+  Monzo: "MZ", "N26": "N26", Wise: "W", Unicaja: "UNI", Abanca: "AB", Ibercaja: "IB", Kutxabank: "KB"};
+const siglas = (b) => SIGLAS[b] || (b || "?").split(/[\s-]+/).map((w) => w[0]).join("").toUpperCase().slice(0, 3);
+function infoCuentas(cfg, estado) {
+  const extra = cfg.cuentas || {}, out = {}, lista = Object.entries((estado || {}).cuentas || {});
+  for (const [uid, c] of lista) {
+    if (c.no_usar) continue;   // r6 · «No usar» (Ajustes › Bancos)
+    const cid = cidDe(uid, c), sim = SIMBOLO[c.moneda] || c.moneda || "", e = extra[(c.iban || "").slice(-4)] || {};
+    const mismoBanco = lista.filter(([, x]) => x.banco === c.banco);
+    // varias monedas en el mismo banco: el símbolo en la insignia («R €», «R £»); con una sola, solo las siglas
+    const variasMon = new Set(mismoBanco.map(([, x]) => x.moneda)).size > 1;
+    const corto = siglas(c.banco) + (c.conjunta ? "C" : "") + (variasMon ? " " + sim : "");
+    // nombre: «Personal €» / «Conjunta £» si el banco tiene varias monedas; con una sola, «Personal» / «Conjunta» (el «£» suelto
+    // quedaba raro: «Joint £»); si hay dos iguales en el mismo banco, «Cuenta 1234»
+    const repe = mismoBanco.filter(([, x]) => x.moneda === c.moneda && !!x.conjunta === !!c.conjunta).length > 1;
+    const nombre = repe ? "Cuenta " + (c.iban || "").slice(-4) : (c.conjunta ? "Conjunta" : "Personal") + (variasMon ? " " + sim : "");
+    out[cid] = {id: cid, banco: c.banco, nombre: e.nombre || nombre, corto: e.corto || corto, divisa: c.moneda, conjunta: c.conjunta, dinero: e.dinero || (c.conjunta ? "conjunta" : "dia")};
+  }
+  return out;
+}
+function asignarCuenta(m, cuentas) {
+  if (m.cid) return;
+  const pref = m.id.split(":")[0];
+  if (cuentas[pref]) { m.cid = pref; return; }
+  for (const c of Object.values(cuentas))
+    if (c.banco === "Revolut" && c.conjunta === (m.grupo === "conjunta") && c.divisa === m.divisa) { m.cid = c.id; return; }
+}
+
+// ---- Renovar el permiso de un banco sin cambiar los ids ----
+// Al renovar, Enable Banking da a cada cuenta un «uid» nuevo. El uid solo sirve para llamar a la API; los ids de los
+// movimientos, los saldos y tus ajustes por cuenta usan el «cid», que se guarda en estado.json y no cambia: la cuenta
+// renovada se reconoce por su identification_hash (o, en las conectadas antes de guardarlo, por IBAN + moneda + conjunta)
+// y conserva el cid que tenía (el de siempre: los 8 primeros caracteres de su primer uid).
+// estado: el de estado.json; banco: nombre del banco; cuentas: [{uid, identification_hash, iban, moneda, conjunta, ...datos}]
+// Devuelve el estado nuevo (las cuentas antiguas de ese banco que no vuelven, fuera; las demás, con su cid de siempre).
+function renovarCuentas(estado, banco, cuentas) {
+  const antes = Object.entries((estado || {}).cuentas || {}), usadas = new Set(), out = {};
+  for (const [uid, c] of antes) if (c.banco !== banco) out[uid] = c;
+  for (const n of cuentas) {
+    const igual = ([u, c]) => !usadas.has(u) && c.banco === banco && (n.identification_hash && c.identification_hash
+      ? n.identification_hash === c.identification_hash
+      : !!n.iban && n.iban === c.iban && n.moneda === c.moneda && !!n.conjunta === !!c.conjunta);
+    const previa = antes.find(igual);
+    const {uid, ...datos} = n;
+    const cid = previa ? cidDe(previa[0], previa[1]) : uid.slice(0, 8);
+    if (previa) usadas.add(previa[0]);
+    out[uid] = Object.assign({}, datos, {banco, cid});
+  }
+  return Object.assign({}, estado, {cuentas: out});
+}
+
+// ================= fechas =================
+const iso = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+const masDias = (s, n) => { const d = new Date(s + "T12:00:00"); d.setDate(d.getDate() + n); return iso(d); };
+
+// ================= actualizar (descarga y prepara todo) =================
+// env: {http(metodo, url, cabeceras) -> {status, texto}, leer(nombre, defecto), escribir(nombre, datos),
+//       pem: texto de la clave, ahora: Date, presente: bool (lo lanzas tú), aviso(texto)}
+async function actualizar(env) {
+  const ahora = env.ahora || new Date(), hoy = iso(ahora);
+  const cfg = env.leer("config.json", null), estado = env.leer("estado.json", null);
+  if (!cfg || !estado) throw new Error("Faltan config.json o estado.json en Gastos/banco");
+  // env.token: solo para el modo demo y el banco simulado (no hay clave ni red de verdad)
+  const tok = env.token || tokenJWT(claveRSA(env.pem), cfg.app_id, Math.floor(ahora.getTime() / 1000));
+  const cab = {Authorization: "Bearer " + tok, Accept: "application/json", "Content-Type": "application/json"};
+  if (env.presente) {
+    try { const r = await env.http("GET", "https://api.ipify.org", {}); if (r.status === 200 && /^[\d.:a-f]+$/i.test(r.texto.trim())) {
+      cab["Psu-Ip-Address"] = r.texto.trim(); cab["Psu-User-Agent"] = "Mozilla/5.0 (iPhone) presupuesto"; } } catch (e) {}
+  }
+  const llamar = async (ruta, params) => {
+    let url = "https://api.enablebanking.com" + ruta;
+    const q = Object.entries(params || {}).filter(([, v]) => v != null).map(([k, v]) => k + "=" + encodeURIComponent(v));
+    if (q.length) url += "?" + q.join("&");
+    const r = await env.http("GET", url, cab);
+    if (r.status >= 400) throw new Error(`Enable Banking respondió ${r.status} en ${ruta}: ${r.texto.slice(0, 200)}`);
+    return JSON.parse(r.texto || "{}");
+  };
+
+  // cambio de divisa (euros por unidad), BCE vía frankfurter.app
+  const cambios = env.leer("cambios.json", {});
+  for (const m of [...new Set(Object.values(estado.cuentas).map((c) => c.moneda))].filter((m) => m && m !== "EUR")) {
+    try { const r = await env.http("GET", `https://api.frankfurter.app/latest?from=${m}&to=EUR`, {}); if (r.status === 200) cambios[m] = JSON.parse(r.texto).rates.EUR; }
+    catch (e) { env.aviso && env.aviso(`No he podido actualizar el cambio ${m}`); }
+  }
+  env.escribir("cambios.json", cambios);
+  const cambio = Object.assign({EUR: 1}, cambios);
+  // cambio de cada día (como Revolut: cada movimiento se pasa a tu moneda principal con el cambio de su día). BCE, euros por unidad
+  try {
+    const hist = env.leer("cambios_dia.json", {}), ks = Object.keys(hist).sort();
+    const desdeH = ks.length ? masDias(ks[ks.length - 1], -7) : masDias(hoy, -800);
+    const mons = [...new Set(["GBP", "USD", ...Object.values(estado.cuentas).map((c) => c.moneda)])].filter((m) => m && m !== "EUR");
+    if (!ks.length || ks[ks.length - 1] < hoy) {
+      const r = await env.http("GET", `https://api.frankfurter.app/${desdeH}..?from=EUR&to=${mons.join(",")}`, {});
+      if (r.status === 200) { for (const [f, rs] of Object.entries(JSON.parse(r.texto).rates || {})) { hist[f] = {}; for (const [m, v] of Object.entries(rs)) if (v) hist[f][m] = Math.round(1e6 / v) / 1e6; } env.escribir("cambios_dia.json", hist); }
+    }
+  } catch (e) { env.aviso && env.aviso("No he podido actualizar el cambio de cada día"); }
+
+  const inicio = cfg.inicio_bancos || null;   // antes de esta fecha no se piden movimientos (si la hay)
+  let desde = hoy.slice(0, 8) + "01";
+  if (ahora.getDate() <= 5) desde = masDias(desde, -1).slice(0, 8) + "01";
+  if (inicio && desde < inicio) desde = inicio;
+  const bancos = [...new Set(Object.values(estado.cuentas).map((c) => c.banco))];
+  const conHistorico = cfg.bancos_con_historico || [];
+  // cuentas que ya tienen su pasado en historico.json (aunque config.json no lo diga): tampoco se les pide historial
+  const cidsHistorico = new Set(env.leer("historico.json", []).map((m) => m.cid).filter(Boolean));
+  let cache = env.leer("cache_bancos.json", {});
+  // «visto»: cuándo apareció cada movimiento por primera vez (el banco solo da la fecha; así los de un refresco
+  // posterior quedan por encima de los que ya estaban ese día)
+  const vistoAhora = iso(ahora) + "T" + [ahora.getHours(), ahora.getMinutes(), ahora.getSeconds()].map((x) => String(x).padStart(2, "0")).join(":");
+  const relleno = env.leer("relleno.json", {});
+  const avisos = [], errores = [], bloqueadas = new Set(), limite = [];
+  let nuevos = 0;
+  // env.bancos: solo estos bancos (p. ej. ["Revolut"]); env.saltar: cuentas que hoy ya dieron «límite»
+  // (desconectada: quitada en Ajustes › Bancos; sus movimientos se quedan, pero ya no se descarga)
+  const toca = (uid, c) => !c.desconectada && (!env.bancos || env.bancos.includes(c.banco)) && !(env.saltar || []).includes(cidDe(uid, c));
+  const muestra = [];
+  for (const [uid, c] of Object.entries(estado.cuentas)) {
+    if (!toca(uid, c)) continue;
+    const caduca = (c.valida_hasta || "").slice(0, 10);
+    if (caduca && caduca <= masDias(hoy, 10)) avisos.push(`Renueva ${c.banco} antes del ${caduca.slice(8, 10)}/${caduca.slice(5, 7)}`);
+    let desdeC = desde;
+    // cuenta nueva (o recién reconectada): se pide todo el historial que el banco quiera dar (hasta 2 años; solo lo dan
+    // en los minutos siguientes a autorizar); si no lo da, los últimos 90 días. No en los bancos cuyo pasado ya está en historico.json
+    const cid = cidDe(uid, c);
+    const nueva = !conHistorico.includes(c.banco) && !cidsHistorico.has(cid) && !relleno[cid];
+    if (nueva) { const d2 = masDias(hoy, -730); if (d2 < desdeC) desdeC = d2; }
+    let lista = [];
+    const bajar = async (dd) => {
+      const vistos = new Set(), l = [];
+      let ck = null;
+      do {
+        const r = await llamar(`/accounts/${uid}/transactions`, {date_from: dd, continuation_key: ck});
+        for (const t of r.transactions || []) {
+          const id = t.transaction_id || t.entry_reference || hex(sha256(utf8(JSON.stringify(t)))).slice(0, 16);
+          if (!vistos.has(id)) { vistos.add(id); t._id = id; l.push(t); }
+        }
+        ck = r.continuation_key;
+      } while (ck);
+      return l; };
+    try {
+      try { lista = await bajar(desdeC); }
+      catch (e1) {
+        if (!nueva || / 429 /.test(e1.message)) throw e1;
+        desdeC = masDias(hoy, -89); if (desde < desdeC) desdeC = desde;   // no dio más historial: 90 días
+        lista = await bajar(desdeC);
+      }
+    } catch (e) {
+      const fin = (c.iban || "").slice(-4);
+      errores.push(`${c.banco} ${c.moneda} …${fin}: ${e.message}`);
+      bloqueadas.add(cid);
+      if (/ 429 /.test(e.message)) limite.push(cid);
+      continue;
+    }
+    const pref = cid + ":";
+    const previa = cache;
+    cache = {};
+    for (const [k, v] of Object.entries(previa)) if (!(k.startsWith(pref) && v.fecha >= desdeC)) cache[k] = v;
+    if (desdeC < desde) relleno[cid] = desdeC;
+    // orden en que los manda el banco (Revolut: del más nuevo al más viejo; CaixaBank: al revés): se guarda con «visto»
+    // para que, dentro de un día y de una misma actualización, los movimientos no cambien de sitio
+    const fd = (t) => (t.booking_date || t.transaction_date || t.value_date || "").slice(0, 10);
+    const desc = lista.length > 1 && fd(lista[0]) > fd(lista[lista.length - 1]);
+    for (const [i, t] of lista.entries()) {
+      if (t.status === "RJCT" || t.status === "CNCL") continue;
+      const fecha = (t.booking_date || t.transaction_date || t.value_date || hoy).slice(0, 10);
+      if (fecha < desdeC) continue;
+      const id = pref + t._id, ant = previa[id] || {};
+      const imp = Math.abs(parseFloat(t.transaction_amount.amount)), moneda = t.transaction_amount.currency || c.moneda;
+      if (!(imp > 0)) continue;   // comprobaciones de tarjeta a 0: no son movimientos
+      const ex = extrasApi(t);
+      if (muestra.length < 12 && t.credit_debit_indicator === "DBIT") muestra.push(t);
+      const [auto, motivo] = clasificar(cfg, c.conjunta, t, c.banco, bancos), cargo = t.credit_debit_indicator === "DBIT";
+      if (!previa[id]) nuevos++;
+      cache[id] = {
+        id, cid, fecha, mes: fecha.slice(0, 7),
+        cuenta: `${c.conjunta ? "Conjunta" : "Personal"} ${moneda} · ${c.banco}`, grupo: c.conjunta ? "conjunta" : "personal",
+        concepto: textoMov(t), divisa: moneda, importe: Math.round(imp * 100) / 100, signo: cargo ? "D" : "C",
+        eur: ant.eur || Math.round(imp * (cambio[moneda] || 1) * 100) / 100, parte: c.conjunta ? 0.5 : 1.0,
+        categoria: cargo || auto === "neteo" ? categoria(textoReglas(t), cfg) : null,
+        auto, motivo, pendiente: t.status === "PDNG",
+        hora: ex.hora || ant.hora, dir: ex.dir || ant.dir, mcc: ex.mcc || ant.mcc, visto: ant.visto || vistoAhora + "." + String(desc ? lista.length - 1 - i : i).padStart(4, "0"),
+      };
+    }
+  }
+  env.escribir("cache_bancos.json", cache);
+  // muestra de lo que manda el banco (para ver qué campos trae: hora, dirección…); solo si lo lanzas tú
+  if (env.presente && muestra.length) env.escribir("muestra_api.json", muestra);
+  env.escribir("relleno.json", relleno);
+
+  // saldos: como mucho una vez al día por cuenta (si lo lanzas tú, siempre)
+  const saldos = env.leer("saldos.json", {});
+  for (const [uid, c] of Object.entries(estado.cuentas)) {
+    const cid = cidDe(uid, c);
+    if (!toca(uid, c) || bloqueadas.has(cid) || (!env.presente && (saldos[cid] || {}).consultado === hoy)) continue;
+    try {
+      const r = await llamar(`/accounts/${uid}/balances`);
+      const bs = (r.balances || []).slice().sort((a, b) => (ORDEN_SALDO.indexOf(a.balance_type) + 1 || 99) - (ORDEN_SALDO.indexOf(b.balance_type) + 1 || 99));
+      if (bs.length) { const b = bs[0];
+        saldos[cid] = {importe: parseFloat(b.balance_amount.amount), divisa: b.balance_amount.currency, tipo: b.balance_type,
+          fecha: (b.reference_date || hoy).slice(0, 10), consultado: hoy}; }
+    } catch (e) { /* el saldo no es imprescindible */ }
+  }
+  env.escribir("saldos.json", saldos);
+  // Solo si hay un historico.json con movimientos de Revolut sacados de sus CSV: una sola vez, cuando lo lanzas tú (no
+  // cuenta en el límite), lo de Revolut de antes de «inicio» pasa a venir de la API
+  const histCsv = env.presente && !relleno.revolut_api && inicio ? env.leer("historico.json", []) : [];
+  if (histCsv.length && conHistorico.includes("Revolut")) {
+    try {
+      const hist = histCsv, txs = [];
+      const desdeH = hist.reduce((a, h) => h.fecha < a ? h.fecha : a, inicio);
+      for (const [uid, c] of Object.entries(estado.cuentas)) {
+        if (c.banco !== "Revolut") continue;
+        if (bloqueadas.has(cidDe(uid, c))) throw new Error("Revolut no respondió hoy; se reintenta en la próxima actualización");
+        const base = {date_from: desdeH, date_to: masDias(inicio, -1)};
+        let ck = null;
+        do { const r = await llamar(`/accounts/${uid}/transactions`, Object.assign({}, base, {continuation_key: ck}));
+          for (const t of r.transactions || []) txs.push({t, uid, c});
+          ck = r.continuation_key; } while (ck);
+      }
+      const {hist: nuevo, informe} = migrarRevolut(hist, txs, cfg, cambio, bancos);
+      env.escribir("historico.antes-api.json", hist);
+      env.escribir("historico.json", nuevo);
+      env.escribir("migracion_revolut.json", informe);
+      relleno.revolut_api = hoy; env.escribir("relleno.json", relleno);
+      // información técnica de la API: solo al registro (Gastos/registro_errores.txt), nunca al widget ni a la app
+      errores.push(`Revolut desde la API (hecho): ${informe.api} movimientos (${informe.emparejados} con tus ajustes, ${informe.solo_api.length} nuevos)`);
+    } catch (e) { errores.push("Revolut desde la API: " + e.message); }
+  }
+  const actualizado = hoy + "T" + String(ahora.getHours()).padStart(2, "0") + ":" + String(ahora.getMinutes()).padStart(2, "0");
+  env.escribir("ultimo.json", {actualizado, avisos, errores, desde: env.presente ? "iPhone (tú)" : "iPhone (automático)"});
+  return {actualizado, avisos, errores, nuevos, limite, datos: construir(env, {actualizado, avisos, errores})};
+}
+
+// Junta histórico + bancos y prepara el contenido de movimientos.json (lo que lee la app)
+function construir(env, estadoAct) {
+  const cfg = env.leer("config.json", {}), estado = env.leer("estado.json", {});
+  const movs = env.leer("historico.json", []).concat(Object.values(env.leer("cache_bancos.json", {})))
+    .sort((a, b) => a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : a.id < b.id ? -1 : 1);
+  const cuentas = infoCuentas(cfg, estado), saldos = env.leer("saldos.json", {});
+  // r6 · cuentas que has marcado «No usar» en Ajustes › Bancos: sus movimientos no entran (en las de siempre no hay ninguna)
+  const noUsar = new Set(Object.entries((estado || {}).cuentas || {}).filter(([, c]) => c.no_usar).map(([u, c]) => cidDe(u, c)));
+  for (const c of Object.values(cuentas)) c.saldo = saldos[c.id] || null;
+  for (const m of movs) {
+    asignarCuenta(m, cuentas);
+    // instalaciones nuevas: lo ya descargado también se corrige con las reglas genéricas de traspasos (no toca lo que cambies
+    // a mano en la app: eso va en ajustes.json y manda sobre esto)
+    if (cfg.reglas_genericas === true && m.id.includes(":")) {
+      const g = internoGenerico(cfg, m.concepto || "", m.signo === "D", m.grupo === "conjunta");
+      if (g && m.auto !== "fuera") { m.auto = "fuera"; m.motivo = g; }
+      if (g && m.signo === "D") m.categoria = "Otros";
+      if (m.signo === "D" && m.categoria === "Pagos a personas (Bizum/transfer.)" && /bizum purchase at/i.test(m.concepto || "")) m.categoria = null;
+    }
+    aplicarReglasExtra(m, cfg);
+    if (m.id.includes(":") && m.signo === "D" && (m.categoria == null || m.categoria === "Otros")) m.categoria = categoria(m.concepto || "", cfg);
+  }
+  if (noUsar.size) for (let i = movs.length - 1; i >= 0; i--) if (noUsar.has(movs[i].cid)) movs.splice(i, 1);
+  const ult = estadoAct || env.leer("ultimo.json", {});
+  const ppd = Object.assign({personal: 0, conjunta: 0}, cfg.presupuestos || {});   // 0 = sin poner (la app los pide)
+  // desde cuándo hay datos de los bancos que no vienen de historico.json: la fecha más antigua que dio cada cuenta
+  const relleno = Object.entries(env.leer("relleno.json", {})).filter(([k]) => /^[0-9a-f]{8}$/i.test(k)).map(([, v]) => v);
+  const pj = pareja(cfg);
+  return {
+    actualizado: ult.actualizado, avisos: ult.avisos || [], errores: ult.errores || [],
+    config: {
+      presupuestos_por_defecto: {personal: ppd.personal, conjunta: ppd.conjunta, global: ppd.personal + ppd.conjunta / 2},
+      umbrales: Object.assign({ambar: 90, rojo: 100}, cfg.umbrales_color || {}), categorias: CATEGORIAS,
+      inicio_bancos: cfg.inicio_bancos || null, nombres_propios: cfg.nombres_propios || [],
+      // instalaciones nuevas: la app marca como fijos (una vez) los recibos conocidos y el alquiler que se repite
+      ...(cfg.reglas_genericas === true ? {reglas_genericas: true, fijos_genericos: {recibos: RE_RECIBO.source, vivienda: RE_VIVIENDA.source}} : {}),
+      caixa_desde: relleno.length ? relleno.sort()[0] : (cfg.inicio_bancos || null),
+      // para la app: cómo se llama tu pareja (si la hay); lo demás de tu perfil lo guarda la app en ajustes.json
+      ...(pj.nombre ? {perfil: {pareja: {nombre: pj.nombre, nombre_largo: pj.largo, en_banco: pj.en_banco}, yo: {en_banco: cfg.nombres_propios || []}}} : {}),
+    },
+    cuentas: Object.values(cuentas), cambios: Object.assign({}, env.leer("cambios.json", {}), {EUR: 1}), cambios_dia: env.leer("cambios_dia.json", {}), movimientos: movs,
+  };
+}
+
+// Importe de un movimiento en tu moneda principal: lo que pagaste en esa moneda, tal cual; lo demás, con el cambio de su día
+// (si ese día no hay cambio, el del último día que lo haya; si no hay ninguno, el de hoy)
+function convertidor(datos, mon) {
+  const hist = datos.cambios_dia || {}, ks = Object.keys(hist).sort(), hoyC = Object.assign({EUR: 1}, datos.cambios || {});
+  const tasa = (f, d) => { if (d === "EUR") return 1; let lo = 0, hi = ks.length - 1, r = -1;
+    while (lo <= hi) { const k = (lo + hi) >> 1; if (ks[k] <= f) { r = k; lo = k + 1; } else hi = k - 1; }
+    for (let i = r; i >= 0 && i > r - 10; i--) if (hist[ks[i]][d]) return hist[ks[i]][d];
+    return hoyC[d] || 1; };
+  return (m) => m.divisa === mon ? Math.abs(m.importe) : mon === "EUR" && !ks.length ? m.eur : Math.round(Math.abs(m.importe) * tasa(m.fecha, m.divisa) / tasa(m.fecha, mon) * 100) / 100;
+}
+
+// Mismo cálculo que el widget (barras del mes en curso) a partir de movimientos.json y ajustes.json
+function calcular(datos, aj, ahora) {
+  const SIGNO = {gasto: 1, fijo: 1, neteo: -1, ingreso: 0, fuera: 0, empresa: 0};
+  const cambios = aj.cambios || {}, fijados = aj.presupuestos || {};
+  const hoy = ahora || new Date(), mes = iso(hoy).slice(0, 7);
+  const dias = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0).getDate(), dia = hoy.getDate();
+  const p = Object.assign({}, datos.config.presupuestos_por_defecto);
+  const ks = Object.keys(fijados).filter((k) => k <= mes).sort();
+  if (ks.length) { const f = fijados[ks[ks.length - 1]]; if (f.personal != null) p.personal = f.personal; if (f.conjunta != null) p.conjunta = f.conjunta; }
+  // r6 · sin ningún presupuesto puesto (bienvenida › «Ahora no»): el widget lo dice en vez de enseñar «/ 0 €» (como Mes en la app)
+  const sinPpto = !ks.length && !(p.personal > 0) && !(p.conjunta > 0);
+  // sin cuenta conjunta (ni movimientos suyos) no hay nada de conjunta: global = personal y una sola barra
+  const hayConj = (datos.cuentas || []).some((c) => c.conjunta) || datos.movimientos.some((m) => m.grupo === "conjunta");
+  if (!hayConj) p.conjunta = 0;
+  p.global = p.personal + p.conjunta / 2;
+  let per = 0, con = 0;
+  // r6 · widget nuevo (solo instalaciones nuevas): gasto variable de cada día (para la gráfica del grande) y por categoría
+  // migración · instalaciones de antes (sin reglas_genericas): el widget de siempre hasta que eliges sus opciones (como en r7)
+  const v2 = !!(datos.config && datos.config.reglas_genericas === true) || ["tema", "color", "peq", "cifra", "grafica", "cats", "mide", "estilo"].some((k) => k in (aj.widget || {}));
+  const dPer = new Array(dias + 1).fill(0), dCon = new Array(dias + 1).fill(0), porCat = {};
+  // r7b · widget «Mide» (total / fijos): los fijos del mes, de cada día, y la media de los 3 meses anteriores (los que tengan movimientos)
+  const fdPer = new Array(dias + 1).fill(0), fdCon = new Array(dias + 1).fill(0), fPrev = {};
+  const prev3 = v2 ? [1, 2, 3].map((k) => { const [y, mo] = mes.split("-").map(Number), d0 = new Date(y, mo - 1 - k, 1); return d0.getFullYear() + "-" + String(d0.getMonth() + 1).padStart(2, "0"); }) : [];
+  const bancoDe = {}; for (const c of datos.cuentas || []) bancoDe[c.id] = c.banco;
+  const conv = convertidor(datos, aj.moneda || "EUR");
+  for (const m0 of datos.movimientos) {
+    const mmM = (aj.mes_mov || {})[m0.id] || m0.mes;
+    if (mmM !== mes && !prev3.includes(mmM)) continue;   // (sin widget nuevo, prev3 está vacío: como siempre)
+    const m = Object.assign({}, m0, {eur: conv(m0)});
+    let c = cambios[m.id] || m.auto;
+    // redondeo / ahorro de Revolut ya guardado como gasto: traspaso (igual que en la app)
+    if (!cambios[m.id] && contiene(m.concepto, AHORRO_REVOLUT) && (bancoDe[m.cid] || (/revolut/i.test(m.cuenta || "") || !m.id.includes(":") ? "Revolut" : "")) === "Revolut") c = "fuera";
+    // de empresa (Ajustes en la app): no cuenta; con el ajuste apagado, vuelve a su tipo de siempre
+    if (c === "empresa" && !aj.empresa_on) c = m.auto === "empresa" ? (m.signo === "C" ? "ingreso" : "gasto") : m.auto;
+    // los fijos los decides tú en la app («Siempre fijo» en un comercio, o cambiando el tipo); nada automático
+    // comercios marcados «siempre fijo» en la app
+    if (!cambios[m.id] && c === "gasto" && m.signo !== "C" && Object.keys(aj.fijo_comercio || {}).some((k) => normaliza(m.concepto).includes(k))) c = "fijo";
+    if (mmM !== mes) {   // r7b · un mes anterior: solo sus fijos, para la media
+      const x = fPrev[mmM] = fPrev[mmM] || {per: 0, con: 0}; if (c === "fijo") x[m.grupo === "conjunta" ? "con" : "per"] += m.eur; continue; }
+    if (c === "fijo") {
+      if (v2) { const dd = m.mes === mes ? Math.min(Math.max(+String(m.fecha || "").slice(8, 10) || 1, 1), dias) : 1; (m.grupo === "conjunta" ? fdCon : fdPer)[dd] += m.eur; }
+      continue;
+    }
+    const s = SIGNO[c];
+    // lo que te deben (gastos repartidos) y lo devuelto que ya pagaba una deuda no cuentan
+    const ra = m.importe ? m.eur / Math.abs(m.importe) : 1;
+    let e = m.eur;
+    const rep = (aj.reparto || {})[m.id], cob = (aj.cobro || {})[m.id];
+    if (c === "gasto" && rep) e -= Math.min(rep.deudas.reduce((x, d) => x + (+d.v || 0), 0), Math.abs(m.importe)) * ra;
+    else if (cob && m.signo === "C") e -= Math.min(+cob.v || 0, Math.abs(m.importe)) * ra;
+    if (m.grupo === "conjunta") con += s * e; else per += s * e;
+    if (v2 && s) {   // movido a este mes desde otro: cuenta el día 1
+      const dd = m.mes === mes ? Math.min(Math.max(+String(m.fecha || "").slice(8, 10) || 1, 1), dias) : 1;
+      (m.grupo === "conjunta" ? dCon : dPer)[dd] += s * e;
+      const k = catWidget(aj, m), f = m.grupo === "conjunta" ? 0.5 : 1; porCat[k] = (porCat[k] || 0) + s * e * f;
+    }
+  }
+  const u = datos.config.umbrales || {ambar: 90, rojo: 100};
+  const barra = (nombre, g, ppto, destacada) => {
+    const ritmo = ppto ? Math.round(100 * (g / dia) / (ppto / dias)) : null;
+    const color = g > ppto || ritmo > u.rojo ? "rojo" : ritmo > u.ambar ? "ambar" : "verde";
+    return {nombre, destacada, gastado: g, presupuesto: ppto, fraccion: ppto ? g / ppto : 0, quedan: ppto - g,
+      por_dia_restante: (ppto - g) / (dias - dia + 1), ritmo_pct: ritmo, color};
+  };
+  const barras = hayConj ? [barra("Personal", per, p.personal), barra("Conjunta (total)", con, p.conjunta), barra("Global", per + con / 2, p.global, true)] : [barra("Personal", per, p.personal)];
+  let extra = {};
+  if (v2) {
+    // serie: gasto variable acumulado del día 1 a hoy (índice = día; el 0 vale 0). La conjunta, entera (el widget la parte a la mitad, como el gasto)
+    const acum = (arr) => { let a = 0; return arr.slice(0, dia + 1).map((x, i) => i === 0 ? 0 : Math.round((a += x) * 100) / 100); };
+    const sP = acum(dPer), sC = acum(dCon);
+    for (const b of barras) b.serie = b.nombre === "Personal" ? sP : b.nombre === "Conjunta (total)" ? sC : sP.map((x, i) => Math.round((x + sC[i] / 2) * 100) / 100);
+    // r7b · fijos: del mes (fijos), su serie por día (serie_fijos) y la media de los meses anteriores (fijos_media; null si aún no hay ninguno)
+    const fP = acum(fdPer), fC = acum(fdCon);
+    const fPerM = fdPer.reduce((a, x) => a + x, 0), fConM = fdCon.reduce((a, x) => a + x, 0), mPrev = Object.values(fPrev);
+    const media = (k) => mPrev.length ? Math.round(mPrev.reduce((a, x) => a + (k === "per" ? x.per : k === "con" ? x.con : x.per + x.con / 2), 0) / mPrev.length * 100) / 100 : null;
+    for (const b of barras) {
+      const k = b.nombre === "Personal" ? "per" : b.nombre === "Conjunta (total)" ? "con" : "glob";
+      b.fijos = Math.round((k === "per" ? fPerM : k === "con" ? fConM : fPerM + fConM / 2) * 100) / 100;
+      b.serie_fijos = k === "per" ? fP : k === "con" ? fC : fP.map((x, i) => Math.round((x + fC[i] / 2) * 100) / 100);
+      b.fijos_media = media(k);
+    }
+    const en = aj.idioma === "en";
+    const cats = Object.entries(porCat).filter(([, x]) => x > 0.5).sort((a, b) => b[1] - a[1]).slice(0, 3)
+      .map(([k, x]) => ({categoria: k, nombre: (CAT_WIDGET[k] || CAT_WIDGET.Otros)[en ? 2 : 1], icono: (CAT_WIDGET[k] || CAT_WIDGET.Otros)[0], importe: Math.round(x * 100) / 100}));
+    const kf = PALETA_WIDGET[aj.fondo] ? aj.fondo : "azul", pal = PALETA_WIDGET[kf];
+    extra = {v: 2, cats, acento: {claro: pal.ac[0], oscuro: pal.ac[1]}, fondo: {clave: kf, claro: pal.c, oscuro: pal.o}, widget: opcWidget(aj.widget)};
+  }
+  return {mes, dia, dias_mes: dias, fraccion_mes: dia / dias, ...(sinPpto ? {sin_presupuesto: true} : {}),
+    barras,
+    actualizado: datos.actualizado, avisos: datos.avisos || [], errores: datos.errores || [],
+    widget: aj.widget || {}, fondo: aj.fondo || "azul", simbolo: {EUR: "€", GBP: "£", USD: "$"}[aj.moneda || "EUR"] || "€", idioma: aj.idioma || "es",   // opciones del widget (Ajustes › Widget de la app)
+    ...extra};   // r6: el widget nuevo (v: 2) — en las instalaciones de antes no hay nada de esto y presupuesto.json queda igual
+}
+// ---- r6 · widget nuevo: opciones, colores y categorías ----
+// Opciones de Ajustes › Widget (AJ.widget). Lo antiguo sigue valiendo: fondo blanco → claro + neutro, oscuro → oscuro + neutro,
+// app → claro + color de la app (misma regla que opcW() del prototipo r6).
+function opcWidget(W0) {
+  const W = Object.assign({personal: true, conjunta: true, global: false, dia: true, limite: true, quedan: true, cifra: "gastado", grafica: true, cats: true, mide: "variable", estilo: "barras"}, W0 || {});
+  if (!W.tema) W.tema = W.fondo === "oscuro" ? "oscuro" : W.fondo ? "claro" : "auto";
+  if (!W.color) W.color = W.fondo === "app" ? "app" : "neutro";
+  W.peq = Object.assign({cuenta: "personal", cifra: "queda"}, W.peq || {});
+  if (W.mide === "fijos") { W.cifra = "gastado"; W.peq.cifra = "gastado"; }   // los fijos no tienen presupuesto: solo «gastado» (como opcW7)
+  delete W.fondo; delete W.catmov; delete W.catmes;   // (catmov: solo para las categorías, no hace falta en presupuesto.json)
+  return W;
+}
+// colores de cada fondo de la app (la misma paleta que paletas() del prototipo r6): degradado claro y oscuro (g1, g2, g3) y acento claro / oscuro
+const PALETA_WIDGET = {
+  azul: {c: ["#C9D4FB", "#DDE4FC", "#EEF1FA"], o: ["#1C2547", "#131A33", "#0B0E1A"], ac: ["#007AFF", "#0A84FF"]},
+  gris: {c: ["#DCDDE3", "#E7E8EC", "#EFEFF3"], o: ["#2B2C31", "#1D1E22", "#111113"], ac: ["#4B5B7A", "#A8B5CF"]},
+  verde: {c: ["#CDEFD9", "#DFF4E6", "#EEF6F1"], o: ["#143522", "#0E2417", "#07130C"], ac: ["#0A7B73", "#3FCFC4"]},
+  rosa: {c: ["#F8D3DE", "#FBE2E9", "#F7EEF1"], o: ["#3E1A2C", "#2A121E", "#150A0F"], ac: ["#A93C8A", "#F07ACB"]},
+  arena: {c: ["#F3E3C7", "#F7ECD9", "#F6F1E8"], o: ["#3A2D1A", "#271F12", "#140F09"], ac: ["#7A5634", "#D6A877"]},
+};
+// las 13 categorías: icono y nombre corto (es / en), como en la app (ICONO, CORTO_CAT y su inglés)
+const CAT_WIDGET = {"Vivienda": ["🏠", "Vivienda", "Housing"], "Educación": ["🎓", "Educación", "Education"], "Suministros y casa": ["🧾", "Facturas", "Bills"],
+  "Supermercado": ["🛒", "Súper", "Groceries"], "Restaurantes, bares y cafés": ["🍽️", "Restaurantes", "Restaurants"], "Transporte": ["🚕", "Transporte", "Transport"],
+  "Viajes": ["✈️", "Viajes", "Travel"], "Golf y deporte": ["⛳", "Deporte", "Sport"], "Compras y ropa": ["🛍️", "Compras", "Shopping"],
+  "Suscripciones y apps": ["📱", "Suscripciones", "Subscriptions"], "Salud y cuidado personal": ["💊", "Salud", "Health"],
+  "Pagos a personas (Bizum/transfer.)": ["💸", "Transferencias", "Sent to people"], "Otros": ["•••", "Otros", "Other"]};
+const FUSION_WIDGET = {"Tabaco y vapeo": "Otros", "Comisiones": "Suministros y casa", "Seguros": "Suministros y casa", "Regalos": "Compras y ropa",
+  "Eventos y celebraciones": "Otros", "Donación": "Otros", "Efectivo": "Otros"};
+// categoría de un movimiento para el widget: la que le pusiste en la app y, si no, la del banco (sin el resto de pistas de la app)
+function catWidget(aj, m) {
+  // la app puede dejar en AJ.widget.catmov la categoría que ella da a cada gasto del mes (con todo lo que ha aprendido): manda
+  const cm = ((aj.widget || {}).catmov || {})[m.id];
+  const c0 = cm || ((aj.categoria || {})[m.id]) || m.categoria || "Otros", c = FUSION_WIDGET[c0] || c0;
+  return CAT_WIDGET[c] ? c : "Otros";
+}
+
+// ================= modo demo y banco simulado =================
+// Datos de ejemplo (bienvenida › «Probar con datos de ejemplo» y Ajustes) y el «puente» simulado de la bienvenida
+// (Fase 2: país, bancos, autorización y cuentas inventados). Todo pasa por actualizar() y construir(), igual que un banco
+// de verdad, pero con un Enable Banking de mentira que contesta en memoria: sin red, sin clave y sin llavero.
+// Personas, comercios e importes son inventados.
+
+// ¿Qué abre Gastos? «bienvenida», «demo» o «app».
+//   demo: hay Gastos/demo/activo.json · bienvenida: no hay movimientos.json, o la bienvenida se dejó a medias
+//   (ajustes.asistente sin ajustes.configurado). Con movimientos.json y sin «asistente» (instalaciones de antes de la
+//   bienvenida) se abre la app aunque falte «configurado»: así nadie configurado la ve nunca.
+function modoInicio(o) {
+  const aj = (o && o.aj) || {};
+  if (o && o.demo) return "demo";
+  if (!(o && o.hayMovs)) return "bienvenida";
+  if (aj.configurado === true) return "app";
+  if (aj.asistente) return "bienvenida";
+  return "app";
+}
+
+// números al azar pero siempre los mismos para la misma semilla (el ejemplo no cambia cada vez que se abre)
+function azar(semilla) {
+  let a = 0x9E3779B9; for (const ch of String(semilla)) a = Math.imul(a ^ ch.charCodeAt(0), 2654435761) >>> 0;
+  return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+const uidDe = (s) => { const h = hex(sha256(utf8(String(s)))); return [h.slice(0, 8), h.slice(8, 12), h.slice(12, 16), h.slice(16, 20), h.slice(20, 32)].join("-"); };
+
+// Mundos de ejemplo: España en euros y Reino Unido en libras. [nombre, mínimo, máximo] o [nombre, importe, día]
+const MUNDO_DEMO = {
+  EUR: {pais: "ES", yo: "NURIA PRIETO GIL", pareja: "ALEX MORENO DIAZ", banco: "BBVA", otro: "Revolut",
+    nomina: ["ACME SERVICIOS SL", ["NOMINA"], 2150], alquiler: ["Alquileres Sol SL", "Alquiler piso", 950, 1250],
+    traspaso: (b) => "Traspaso a " + b, aporta: (n) => "Transferencia de " + n, aportacion: 950,
+    super: [["Mercadona", 22, 74], ["Lidl", 15, 48], ["Dia", 6, 24], ["ALDI", 12, 40]],
+    rest: [["Taberna La Esquina", 14, 38], ["Pizzería Nápoles", 18, 42], ["Café Central", 3.2, 9], ["Sushi Kiro", 24, 56], ["Burger Lab", 11, 22], ["Bar Pepe", 4, 12]],
+    metro: ["Metro de Madrid", 12.2], taxi: ["Cabify", 7, 19], gasolina: ["Repsol", 45, 68], bici: ["Bolt", 3, 9],
+    subs: [["Netflix", 13.99, 5], ["Spotify", 11.99, 12], ["Apple iCloud", 2.99, 20]],
+    gym: ["Gimnasio Vivo", 39.9, 3], movil: ["Movistar", 25, 8], fibra: ["Movistar Fibra", 45, 8], luz: ["Iberdrola", 62, 95],
+    pelu: ["Peluquería Rizos", 18, 28], dentista: ["Clínica Dental Sonrisa", 55],
+    amazon: ["Amazon", 12, 45], ropa: ["UNIQLO", 49.9], ropaDev: ["Devolución compra"], tienda: ["El Corte Inglés", 25, 70],
+    personas: ["PABLO RUIZ", "CLARA DIAZ", "MARIO SANZ"], aPersona: ["regalo Teresa", "cumple Laura", "cena de grupo"], dePersona: ["cena", "lotería", "comida"],
+    bizumOut: (n) => ["Bizum"], bizumIn: (n) => ["Bizum"],
+    viaje: [["Iberia", 186.4], ["Booking.com", 248]], casa: ["IKEA", 89.5],
+    reglas: [["Restaurantes, bares y cafés", "Taberna|Pizzer|Café Central|Sushi|Burger|Bar Pepe"], ["Vivienda", "Alquileres Sol"],
+      ["Suscripciones y apps", "Netflix|Spotify|iCloud"], ["Suministros y casa", "Iberdrola|Movistar"], ["Golf y deporte", "Gimnasio"],
+      ["Salud y cuidado personal", "Clínica Dental"], ["Transporte", "Metro de Madrid|Cabify"]],
+    fijos: ["alquileres sol", "netflix", "spotify", "apple icloud", "gimnasio vivo", "movistar", "movistar fibra", "iberdrola"]},
+  GBP: {pais: "GB", yo: "SAM TAYLOR", pareja: "ALEX MORGAN", banco: "Monzo", otro: "Revolut",
+    nomina: ["ACME LTD", ["SALARY"], 2650], alquiler: ["Harbour Lettings", "Rent flat 2", 1150, 1650],
+    traspaso: (b) => "Transfer to " + b, aporta: (n) => "Transfer from " + n, aportacion: 1375,
+    super: [["Tesco", 18, 62], ["Sainsbury's", 14, 55], ["Waitrose", 20, 70], ["ALDI", 10, 36]],
+    rest: [["Pret A Manger", 4.5, 11], ["Dishoom", 28, 58], ["Nando's", 14, 30], ["Wagamama", 16, 34], ["Franco Manca", 15, 32], ["Gail's Bakery", 3.5, 9]],
+    metro: ["Transport for London", 9.6], taxi: ["Uber", 9, 22], gasolina: ["Shell", 48, 66], bici: ["Lime", 2.5, 7],
+    subs: [["Netflix", 10.99, 5], ["Spotify", 11.99, 12], ["Apple iCloud", 2.99, 20]],
+    gym: ["PureGym", 29.99, 3], movil: ["Vodafone", 18, 8], fibra: ["BT Broadband", 38, 8], luz: ["Octopus Energy", 58, 92],
+    pelu: ["Barber Shop Soho", 18, 26], dentista: ["Smile Dental Care", 60],
+    amazon: ["Amazon", 10, 40], ropa: ["UNIQLO", 45], ropaDev: [], tienda: ["John Lewis", 22, 65],
+    personas: ["TOM BAKER", "EMMA WILSON", "JAMES REID"], aPersona: ["Birthday present", "Team dinner", "Football"], dePersona: ["Dinner", "Drinks", "Lunch"],
+    bizumOut: (n) => ["Transfer to " + n], bizumIn: (n) => ["Payment from " + n],
+    viaje: [["British Airways", 164.2], ["Booking.com", 236]], casa: ["IKEA", 82.5],
+    reglas: [["Restaurantes, bares y cafés", "Pret A Manger|Dishoom|Nando|Wagamama|Franco Manca|Gail"], ["Vivienda", "Harbour Lettings"],
+      ["Suscripciones y apps", "Netflix|Spotify|iCloud"], ["Suministros y casa", "Octopus Energy|Vodafone|BT Broadband"], ["Golf y deporte", "PureGym"],
+      ["Salud y cuidado personal", "Dental"], ["Transporte", "Lime"], ["Compras y ropa", "John Lewis"], ["Pagos a personas (Bizum/transfer.)", "Payment from"]],
+    fijos: ["harbour lettings", "netflix", "spotify", "apple icloud", "puregym", "vodafone", "bt broadband", "octopus energy"]},
+};
+const mundoDe = (mon) => MUNDO_DEMO[mon === "GBP" ? "GBP" : "EUR"];
+
+// Movimientos (formato de Enable Banking) de una cuenta entre «desde» y «hasta». rol: principal | conjunta | secundaria.
+// otro: banco al que la principal hace el traspaso del mes (la conjunta o la otra cuenta), o null.
+function movimientosDemo(o) {
+  const {rol, moneda, desde, hasta, otro, conPareja, yo, pareja, semilla} = o, W = mundoDe(moneda), r = azar(semilla + rol);
+  const entre = (a, b) => Math.round((a + r() * (b - a)) * 100) / 100, elige = (l) => l[Math.floor(r() * l.length)];
+  const out = []; let n = 0;
+  const tx = (fecha, imp, cargo, nombre, rem) => out.push({transaction_id: rol.slice(0, 3) + fecha.replace(/-/g, "") + String(n++).padStart(3, "0"),
+    booking_date: fecha, value_date: fecha, status: "BOOK", credit_debit_indicator: cargo ? "DBIT" : "CRDT",
+    transaction_amount: {amount: imp.toFixed(2), currency: moneda}, [cargo ? "creditor" : "debtor"]: {name: nombre}, remittance_information: rem || []});
+  const g = (fecha, [nom, a, b]) => tx(fecha, b == null ? a : entre(a, b), true, nom);
+  const d0 = new Date(desde + "T12:00:00"), d1 = new Date(hasta + "T12:00:00");
+  for (let d = new Date(d0); d <= d1; d.setDate(d.getDate() + 1)) {
+    const f = iso(d), dia = d.getDate(), dow = d.getDay(), mesesAtras = (d1.getFullYear() - d.getFullYear()) * 12 + d1.getMonth() - d.getMonth();
+    if (rol === "principal") {
+      if (dia === 1) tx(f, W.nomina[2], false, W.nomina[0], W.nomina[1]);
+      if (dia === 1 && !conPareja) tx(f, W.alquiler[2], true, W.alquiler[0], [W.alquiler[1]]);
+      // con conjunta, cada uno aporta lo que cuesta la mitad de la cuenta (alquiler, recibos y la compra): así no se vacía
+      if (dia === 2 && otro) tx(f, conPareja ? W.aportacion : 300, true, yo, [W.traspaso(otro)]);
+      if (dia === W.gym[2]) g(f, [W.gym[0], W.gym[1]]);
+      if (dia === W.movil[2]) g(f, [W.movil[0], W.movil[1]]);
+      for (const s of W.subs) if (dia === s[2] && !(conPareja && s[0] === "Netflix") && !(otro && !conPareja && s[0] === "Spotify")) g(f, [s[0], s[1]]);
+      if ((dow === 2 || dow === 5) && r() < (conPareja ? 0.55 : 0.85)) g(f, elige(W.super));
+      if (r() < 0.24) g(f, elige(W.rest));
+      if (dow === 1 && r() < 0.9) g(f, [W.metro[0], W.metro[1]]);
+      if (r() < 0.06) g(f, W.taxi);
+      if (dia === 15) g(f, W.gasolina);
+      if (dia === 20 && mesesAtras % 2 === 1) g(f, W.pelu);
+      if (dia === 11 && mesesAtras === 2) g(f, [W.dentista[0], W.dentista[1]]);
+      if (r() < 0.05) g(f, W.amazon);
+      if (dia === 14 && mesesAtras === 2) g(f, [W.ropa[0], W.ropa[1]]);
+      if (dia === 19 && mesesAtras === 2) tx(f, W.ropa[1], false, W.ropa[0], W.ropaDev.length ? W.ropaDev : ["Refund from " + W.ropa[0]]);
+      if (dia === 25 && mesesAtras === 1) g(f, W.tienda);
+      if ((dia === 9 || dia === 23) && r() < 0.9) { const p = elige(W.personas); tx(f, Math.round(entre(10, 35)), true, p, [...W.bizumOut(p), elige(W.aPersona)]); }
+      if ((dia === 12 || dia === 27) && r() < 0.8) { const p = elige(W.personas); tx(f, Math.round(entre(8, 30)), false, p, [...W.bizumIn(p), elige(W.dePersona)]); }
+      if (mesesAtras === 1 && dia === 4) g(f, [W.viaje[0][0], W.viaje[0][1]]);
+      if (mesesAtras === 1 && dia === 6 && !conPareja) g(f, [W.viaje[1][0], W.viaje[1][1]]);
+    } else if (rol === "conjunta") {
+      if (dia === 2) { tx(f, W.aportacion, false, yo, [W.aporta(yo)]); if (pareja) tx(f, W.aportacion, false, pareja, [W.aporta(pareja)]); }
+      if (dia === 1) tx(f, W.alquiler[3], true, W.alquiler[0], [W.alquiler[1]]);
+      if (dia === W.fibra[2]) g(f, [W.fibra[0], W.fibra[1]]);
+      if (dia === 16) g(f, W.luz);
+      if (dia === 5) g(f, [W.subs[0][0], W.subs[0][1]]);
+      if (dow === 6 && r() < 0.9) { const s = elige(W.super); g(f, [s[0], s[1] * 2.4, s[2] * 1.8]); }
+      if ((dow === 5 || dow === 6) && r() < 0.4) { const s = elige(W.rest); g(f, [s[0], Math.max(s[1] * 2, 18), s[2] * 1.7]); }
+      if (mesesAtras === 3 && dia === 18) g(f, [W.casa[0], W.casa[1]]);
+      if (mesesAtras === 1 && dia === 6) g(f, [W.viaje[1][0], W.viaje[1][1]]);
+    } else {   // secundaria: una cuenta personal más, para el día a día con tarjeta
+      if (dia === 2) tx(f, 300, false, yo, [W.aporta(yo)]);
+      if (dia === W.subs[1][2]) g(f, [W.subs[1][0], W.subs[1][1]]);
+      if (r() < 0.12) g(f, elige(W.rest));
+      if (r() < 0.07) g(f, W.bici);
+      if (r() < 0.04) g(f, W.amazon);
+    }
+  }
+  return out.reverse();   // del más nuevo al más viejo, como Revolut
+}
+// Enable Banking de mentira: contesta a lo que pide actualizar() con lo que hay en estado.json.
+// op: {hoy (Date), desde (AAAA-MM-DD), yo, pareja, fallos: {banco: "no_vinculado"|"limite"}}
+function httpSimulado(leer, op) {
+  const hoy = iso(op.hoy || new Date()), cache = {};
+  const cuentas = () => Object.entries((leer("estado.json", {}) || {}).cuentas || {});
+  const rolDe = (uid) => { const cs = cuentas(), c = (cs.find(([u]) => u === uid) || [])[1] || {};
+    if (c.conjunta) return "conjunta"; const per = cs.filter(([, x]) => !x.conjunta); return per.length && per[0][0] === uid ? "principal" : "secundaria"; };
+  const otroDe = () => { const cs = cuentas(), per = cs.filter(([, x]) => !x.conjunta); const dest = cs.find(([, x]) => x.conjunta) || per[1];
+    return dest && per.length && dest[1].banco !== per[0][1].banco ? dest[1].banco : null; };
+  return async (metodo, url) => {
+    if (/ipify/.test(url)) return {status: 200, texto: "198.51.100.7"};
+    if (/frankfurter.*latest\?from=(\w+)/.test(url)) { const m = /from=(\w+)/.exec(url)[1]; return {status: 200, texto: JSON.stringify({rates: {EUR: {GBP: 1.17, USD: 0.92}[m] || 1}})}; }
+    if (/frankfurter/.test(url)) return {status: 200, texto: JSON.stringify({rates: {}})};
+    const a = /\/accounts\/([^/?]+)\/(transactions|balances)/.exec(url);
+    if (!a) return {status: 404, texto: "{}"};
+    const uid = a[1], c = (cuentas().find(([u]) => u === uid) || [])[1];
+    if (!c) return {status: 404, texto: "{}"};
+    const fallo = (op.fallos || {})[c.banco];
+    if (fallo === "limite") return {status: 429, texto: "{\"message\":\"ASPSP_RATE_LIMIT_EXCEEDED\"}"};
+    if (fallo) return {status: 403, texto: "{\"message\":\"account not linked (restricted)\"}"};
+    const rol = rolDe(uid);
+    if (!cache[uid]) cache[uid] = movimientosDemo({rol, moneda: c.moneda, desde: op.desde, hasta: hoy, otro: rol === "principal" ? otroDe() : null,
+      conPareja: cuentas().some(([, x]) => x.conjunta), yo: op.yo, pareja: op.pareja, semilla: (op.semilla || "") + uid});
+    if (a[2] === "balances") {
+      // r9 B-6: el saldo de ejemplo cuadra con los movimientos de cada demo: hacia atrás nunca baja de 300 (antes, el mismo en todas)
+      const sig = (t) => (t.credit_debit_indicator === "CRDT" ? 1 : -1) * Math.abs(parseFloat(t.transaction_amount.amount));
+      const ts = cache[uid].slice().sort((x, y) => (y.booking_date || "").localeCompare(x.booking_date || "")); let despues = 0, peor = 0;
+      for (const t of ts) { despues += sig(t); peor = Math.max(peor, despues); }
+      const base = Math.round(Math.max({principal: 3240.55, conjunta: 1120.3, secundaria: 410.75}[rol], peor + 300) * 100) / 100;
+      return {status: 200, texto: JSON.stringify({balances: [{balance_type: "CLBD", balance_amount: {amount: base.toFixed(2), currency: c.moneda}, reference_date: hoy}]})};
+    }
+    const q = {}; for (const p of (url.split("?")[1] || "").split("&")) { const i = p.indexOf("="); if (i > 0) q[p.slice(0, i)] = decodeURIComponent(p.slice(i + 1)); }
+    return {status: 200, texto: JSON.stringify({transactions: cache[uid].filter((t) => t.booking_date >= (q.date_from || "0") && (!q.date_to || t.booking_date <= q.date_to))})};
+  };
+}
+// Un «disco» en memoria para actualizar(): ficheros = {"config.json": …, "estado.json": …}
+function entornoMemoria(ficheros, op) {
+  const copia = (x) => x == null ? x : JSON.parse(JSON.stringify(x));
+  const leer = (n, d) => n in ficheros ? copia(ficheros[n]) : d;
+  return {leer, escribir(n, d) { ficheros[n] = copia(d); }, http: httpSimulado(leer, op), token: "simulado", presente: true, ahora: op.hoy || new Date()};
+}
+// primer día del mes que queda «n» meses atrás
+const mesAtras = (hoy, n) => { const d = new Date(hoy.getFullYear(), hoy.getMonth() - n, 1, 12); return iso(d); };
+
+// Genera el ejemplo entero: lo que serían Gastos/movimientos.json y Gastos/ajustes.json de una persona inventada con 4 meses
+// de movimientos (3 completos y el actual). op: {conjunta, moneda: "EUR"|"GBP", idioma: "es"|"en", hoy: Date}
+async function generarDemo(op) {
+  const hoy = op.hoy || new Date(), W = mundoDe(op.moneda), mon = op.moneda === "GBP" ? "GBP" : "EUR", conj = !!op.conjunta;
+  const iban = (n) => (W.pais === "GB" ? "GB29NWBK601613319" : "ES910182000000000") + n;
+  const cuentas = {
+    [uidDe("demo-principal-" + mon)]: {banco: W.banco, moneda: mon, conjunta: false, iban: iban("4821"), identification_hash: "demo-1", valida_hasta: iso(new Date(hoy.getTime() + 150 * 864e5)) + "T00:00:00Z"},
+    [uidDe("demo-otra-" + mon + conj)]: {banco: W.otro, moneda: mon, conjunta: conj, iban: iban(conj ? "7730" : "5512"), identification_hash: "demo-2", valida_hasta: iso(new Date(hoy.getTime() + 150 * 864e5)) + "T00:00:00Z"},
+  };
+  const cfg = {app_id: "demo", nombres_propios: [W.yo], reglas_categoria: W.reglas, inicio_bancos: mesAtras(hoy, 3), reglas_genericas: true,
+    ...(conj ? {pareja: {nombre: "Alex", nombre_largo: "Alex", en_banco: [W.pareja]}} : {})};
+  const ficheros = {"config.json": cfg, "estado.json": {cuentas}};
+  const r = await actualizar(entornoMemoria(ficheros, {hoy, desde: mesAtras(hoy, 3), yo: W.yo, pareja: conj ? W.pareja : null, semilla: "demo"}));
+  const datos = r.datos;
+  const aj = {idioma: op.idioma === "en" ? "en" : "es", moneda: mon, fondo: "azul", fijos_manual: 1, mig_cat1: true, configurado: true,
+    fijo_comercio: Object.fromEntries(W.fijos.map((k) => [k, 1])), presupuestos: {}, ...(conj ? {perfil: {pareja: {nombre: "Alex", nombre_largo: "Alex"}}} : {})};
+  // presupuesto: la media de los 3 meses completos, redondeada (como lo haría alguien al empezar)
+  const fin = (n) => new Date(hoy.getFullYear(), hoy.getMonth() - n + 1, 0, 12);
+  const ms = [3, 2, 1].map((n) => calcular(datos, aj, fin(n)).barras);
+  const med = (nom) => { const v = ms.map((b) => (b.find((x) => x.nombre === nom) || {}).gastado || 0); return Math.round(v.reduce((a, b) => a + b, 0) / v.length * 1.05 / 50) * 50; };
+  aj.presupuestos[mesAtras(hoy, 3).slice(0, 7)] = {personal: med("Personal"), conjunta: conj ? med("Conjunta (total)") : 0};
+  datos.config.presupuestos_por_defecto = {personal: aj.presupuestos[mesAtras(hoy, 3).slice(0, 7)].personal, conjunta: aj.presupuestos[mesAtras(hoy, 3).slice(0, 7)].conjunta};
+  datos.config.presupuestos_por_defecto.global = datos.config.presupuestos_por_defecto.personal + datos.config.presupuestos_por_defecto.conjunta / 2;
+  return {datos, ajustes: aj};
+}
+
+// ---- Puente simulado de la bienvenida (Fase 2) ----
+// Mismas respuestas que dará Gastos.js en la Fase 3 con la API de verdad, pero inventadas. sim: {clave: "ok"|"mal"|"sinid"|"rechazada",
+// fallos: {banco: "no_vinculado"|"cancelado"|"caducado"|"sin_red"|"otro"}}
+const BANCOS_SIM = {
+  ES: ["BBVA", "Bankinter", "CaixaBank", "ING", "N26", "Openbank", "Revolut", "Sabadell", "Santander", "Unicaja", "Abanca", "Kutxabank", "Ibercaja"],
+  GB: ["Barclays", "HSBC", "Lloyds", "Monzo", "Nationwide", "Revolut", "Santander", "Starling", "N26", "NatWest", "Halifax", "First Direct"],
+  PT: ["Millennium bcp", "Caixa Geral de Depósitos", "Novo Banco", "Santander", "Revolut", "N26"],
+  FR: ["BNP Paribas", "Crédit Agricole", "Société Générale", "Boursorama", "Revolut", "N26"],
+  DE: ["Deutsche Bank", "Commerzbank", "Sparkasse", "ING", "Revolut", "N26"],
+  IT: ["Intesa Sanpaolo", "UniCredit", "Fineco", "Revolut", "N26"],
+  IE: ["AIB", "Bank of Ireland", "PTSB", "Revolut", "N26"],
+  NL: ["ING", "ABN AMRO", "Rabobank", "bunq", "Revolut"],
+};
+const simBancos = (pais) => (BANCOS_SIM[pais] || []).map((nombre) => ({nombre, pais, beta: nombre === "Unicaja" || nombre === "First Direct"}))
+  .sort((a, b) => a.nombre.localeCompare(b.nombre, "es", {sensitivity: "base"}));   // r9 B-9: en orden, como la lista de verdad
+// la clave: sin selector de archivos de verdad, se «elige» un .pem inventado
+function simClave(sim) {
+  const s = (sim || {}).clave || "ok";
+  if (s === "mal") return {ok: false, motivo: "pem", archivo: "notas.txt"};
+  if (s === "sinred") return {ok: false, motivo: "sin_red", archivo: "3f9a62c1-7b0e-4d2a-9c41-5e8f0a6b2d17.pem"};
+  if (s === "rechazada") return {ok: false, motivo: "clave", archivo: "3f9a62c1-7b0e-4d2a-9c41-5e8f0a6b2d17.pem", appId: "3f9a62c1-7b0e-4d2a-9c41-5e8f0a6b2d17"};
+  if (s === "sinid") return {ok: true, archivo: "clave_privada.pem", appId: null};
+  if (s === "inactiva") return {ok: false, motivo: "inactiva", archivo: "3f9a62c1-7b0e-4d2a-9c41-5e8f0a6b2d17.pem", appId: "3f9a62c1-7b0e-4d2a-9c41-5e8f0a6b2d17"};
+  return {ok: true, archivo: "3f9a62c1-7b0e-4d2a-9c41-5e8f0a6b2d17.pem", appId: "3f9a62c1-7b0e-4d2a-9c41-5e8f0a6b2d17"};
+}
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// cuentas que «devuelve» un banco al autorizar: una personal y, si compartes cuenta y aún no hay conjunta, una compartida
+// (la de Revolut se llama como en su app). op: {moneda, idioma, pareja (nombre que puso), yaHayConjunta, yo}
+function simCuentas(banco, pais, op) {
+  const mon = op.moneda === "GBP" ? "GBP" : "EUR", en = op.idioma === "en", rev = banco === "Revolut";
+  const yo = op.yo || (en ? "JAMIE SMITH" : "SARA VIDAL ORTEGA");
+  const otro = op.pareja ? op.pareja.toUpperCase() + (en ? " BROWN" : " LOPEZ") : null;
+  const base = String(banco).replace(/[^A-Za-z]/g, "").slice(0, 4).toUpperCase() || "BANK";
+  const l = [{uid: uidDe("sim-" + banco + "-p"), banco, moneda: mon, conjunta: false, titulares: [yo], identification_hash: "sim-" + banco + "-p",
+    nombre: rev ? (en ? "Personal · " : "Personal · ") + mon : en ? "Current account" : "Cuenta nómina", iban: (pais === "GB" ? "GB29" : pais + "91") + base + "0000004821"}];
+  if (op.pareja && !op.yaHayConjunta) l.push({uid: uidDe("sim-" + banco + "-c"), banco, moneda: mon, conjunta: false, sugerida: true, titulares: [yo, otro], identification_hash: "sim-" + banco + "-c",
+    nombre: rev ? (en ? "Joint · " : "Conjunta · ") + mon : en ? "Joint account" : "Cuenta compartida", iban: (pais === "GB" ? "GB29" : pais + "91") + base + "0000007730"});
+  return l;
+}
+// cómo responde el banco simulado al conectar: null si va bien; si no, el motivo (sin nada técnico)
+const simFallo = (banco, sim) => ((sim || {}).fallos || {})[banco] || null;
+
+
+// ---- Enable Banking de verdad (Fase 3) ----
+// Lo que hacen «clave», «appid», «bancos», «conectar», la vuelta del banco, «Pegar enlace» y Ajustes › Bancos con la API real.
+// ctx.real lo da Gastos.js (en las pruebas, un arnés con respuestas simuladas):
+//   http(metodo, url, cabeceras, cuerpo) -> {status, texto}   (sin red: lanza o status 0)
+//   llavero: {leer(), guardar(pem), leerNueva(), guardarNueva(pem), borrarNueva()}   la clave (la «nueva», mientras se prueba)
+//   elegirArchivo() -> {nombre, texto} | null   (DocumentPicker; null si se cancela)
+//   pegar() -> texto del portapapeles · uuid() -> texto aleatorio · idioma: "es"|"en"
+//   avisar(id, datos) (opcional): avisos a la app mientras dura algo largo (p. ej. «bajando»)
+// Nada técnico llega a la app: solo «motivos» (no_vinculado, cancelado, caducado, sin_red, clave, inactiva, direccion, limite, otro).
+// El detalle va a out.errores, que Gastos.js apunta en registro_errores.txt.
+const API_EB = "https://api.enablebanking.com";
+const URL_PUENTE = "https://overa-app.github.io/vuelta/";   // la 1.ª de URLS_VUELTA (app.html); config.json › redirect_url la cambia
+const PENDIENTE_MAX_MS = 60 * 60 * 1000;   // una autorización a medias vale 1 hora
+const UUID_EN = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+// llama a la API firmando con la clave. Devuelve {status, datos, error (texto de Enable Banking o RED/CLAVE), detalle}
+async function llamarEB(real, pem, appId, metodo, ruta, cuerpo, params, ahora) {
+  let url = API_EB + ruta;
+  const q = Object.entries(params || {}).filter(([, v]) => v != null).map(([k, v]) => k + "=" + encodeURIComponent(v));
+  if (q.length) url += "?" + q.join("&");
+  let tok;
+  try { tok = tokenJWT(claveRSA(pem), appId, Math.floor((ahora || new Date()).getTime() / 1000)); }
+  catch (e) { return {status: -1, datos: null, error: "CLAVE", detalle: "clave ilegible"}; }
+  const cab = {Authorization: "Bearer " + tok, Accept: "application/json", "Content-Type": "application/json"};
+  let r;
+  try { r = await real.http(metodo, url, cab, cuerpo == null ? null : JSON.stringify(cuerpo)); }
+  catch (e) { return {status: 0, datos: null, error: "RED", detalle: String(e && e.message || e).slice(0, 200)}; }
+  if (!r || !r.status) return {status: 0, datos: null, error: "RED", detalle: "sin respuesta"};
+  let datos = null; try { datos = JSON.parse(r.texto || "{}"); } catch (e) {}
+  const error = r.status >= 400 ? (datos && datos.error) || "HTTP" : null;
+  return {status: r.status, datos, error, detalle: r.status >= 400 ? `${metodo} ${ruta} → ${r.status} ${(r.texto || "").slice(0, 200)}` : ""};
+}
+// de la respuesta de Enable Banking a un «motivo» para la app (paso: "prueba" de la clave, "auth" o "sesion").
+// Se mira el código (error) y, si no lo trae, el texto (message): la API de verdad responde a veces solo con el texto, p. ej.
+// 403 {"message": "Application is not active"} cuando la aplicación aún no tiene ningún banco vinculado (visto en una prueba real, 9 dic).
+function motivoEB(r, paso) {
+  if (r.status === 0) return "sin_red";
+  if (r.status === -1 || r.status === 401) return "clave";
+  const e = r.error && r.error !== "HTTP" ? r.error : "", msg = String(((r.datos || {}).message) || "");
+  if (/application is not active|not active/i.test(msg)) return "inactiva";
+  if (e === "REDIRECT_URI_NOT_ALLOWED" || /redirect uri not allowed/i.test(msg)) return "direccion";
+  if (/^(EXPIRED_AUTHORIZATION_CODE|WRONG_AUTHORIZATION_CODE)$/.test(e) || /authorization code is expired|wrong authorization code/i.test(msg)) return "caducado";
+  if (r.status === 429 || e === "ASPSP_RATE_LIMIT_EXCEEDED") return "limite";
+  if (/^(UNAUTHORIZED_IP|AUTHORIZATION_NOT_PROVIDED|WRONG_CREDENTIALS_PROVIDED)$/.test(e)) return "clave";
+  if (paso === "prueba" && r.status === 403) return "clave";
+  if (/^(NO_ACCOUNTS_ADDED|ACCESS_DENIED|ASPSP_ACCOUNT_NOT_ACCESSIBLE|UNAUTHORIZED_ACCESS)$/.test(e) || /no allowed accounts added/i.test(msg) || r.status === 403) return "no_vinculado";
+  // ASPSP_ERROR, ASPSP_TIMEOUT, WRONG_ASPSP_PROVIDED, sesiones cerradas o caducadas…: «No se ha podido conectar. Vuelve a intentarlo.»
+  return "otro";
+}
+// la dirección que pega el usuario (plan B) o con la que vuelve: de https://localhost/gastos?…, de la página puente o de
+// scriptable:///run/…?… saca code, state, error y error_description (en la búsqueda o tras «#»)
+function leerVuelta(texto) {
+  const t = String(texto || "").trim(), m = /[?#&](?:code|state|error)=[^\s]*/.exec(t);
+  if (!m) return null;
+  const out = {};
+  for (const p of m[0].slice(1).split(/[&#?]/)) {
+    const i = p.indexOf("="); if (i <= 0) continue;
+    const k = p.slice(0, i); if (!/^(code|state|error|error_description)$/.test(k)) continue;
+    try { out[k] = decodeURIComponent(p.slice(i + 1).replace(/\+/g, " ")); } catch (e) { out[k] = p.slice(i + 1); }
+  }
+  return out.state || out.code || out.error ? out : null;
+}
+// cuentas que devuelve POST /sessions, en el formato de estado.json. Las que ya conocías (mismo identification_hash, o el
+// mismo IBAN y moneda) conservan lo tuyo: si es la conjunta, su nombre y su cid (este último lo pone renovarCuentas)
+function cuentasDeSesion(s, banco, pais, previas) {
+  const lista = [];
+  for (const a of (s && s.accounts) || []) {
+    if (!a || !a.uid) continue;
+    const iban = ((a.account_id || {}).iban) || "", moneda = a.currency || "", hash = a.identification_hash || null;
+    const previa = previas.find((c) => hash && c.identification_hash ? c.identification_hash === hash : !!iban && c.iban === iban && c.moneda === moneda);
+    const nombreBanco = a.product || a.name || a.details || "";
+    const nueva = {uid: a.uid, moneda, iban, identification_hash: hash, nombre_banco: nombreBanco, titulares: a.name ? [a.name] : [],
+      valida_hasta: (s.access || {}).valid_until || null, sesion: s.session_id || null, pais, conjunta: false};
+    if (previa) { for (const k of ["conjunta", "nombre", "corto", "dinero", "titulares"]) if (previa[k] != null && (k !== "titulares" || !nueva.titulares.length)) nueva[k] = previa[k]; }
+    else nueva.sugerida = /conjunt|compartid|joint|shared/i.test(nombreBanco + " " + (a.name || "")) || / (y|and|&) /i.test(a.name || "");
+    lista.push(nueva);
+  }
+  return lista;
+}
+// descarga de verdad (solo los bancos pedidos) y deja movimientos.json y el widget como actualizarDesdeIphone()
+async function descargarReal(fs, hoy, real, pem, bancos) {
+  const leer = (n, d) => fs.leer(RUTA.banco + n, d);
+  const env = {leer, escribir: (n, d) => fs.escribir(RUTA.banco + n, d), presente: true, ahora: hoy, pem, bancos,
+    http: (m, u, c) => real.http(m, u, c, null)};
+  const r = await actualizar(env);
+  fs.escribir(RUTA.movs, r.datos);
+  guardarWidgetFs(fs, r.datos, fs.leer(RUTA.aj, {}), hoy);
+  return r;
+}
+// Ajustes › Bancos: cada banco con su caducidad y sus cuentas (las desconectadas no salen)
+function misBancos(fs, cfg) {
+  const est = fs.leer(RUTA.banco + "estado.json", {cuentas: {}}), por = {};
+  for (const [u, c] of Object.entries(est.cuentas || {})) {
+    if (c.desconectada) continue;
+    const b = por[c.banco] || (por[c.banco] = {banco: c.banco, pais: c.pais || cfg.pais || "ES", caduca: null, cuentas: []});
+    const v = (c.valida_hasta || "").slice(0, 10); if (v && (!b.caduca || v < b.caduca)) b.caduca = v;
+    // migración · con config.json › cuentas (instalación de antes), el mismo nombre que ves en la app (el de config o «Personal €»)
+    const nc = Object.keys(cfg.cuentas || {}).length ? ((infoCuentas(cfg, est)[cidDe(u, c)] || {}).nombre) : null;   // (y las demás, como en la app)
+    b.cuentas.push({id: cidDe(u, c), nombre: nc || c.nombre || c.nombre_banco || c.moneda || "", fin: (c.iban || "").slice(-4), moneda: c.moneda || "", conjunta: !!c.conjunta, no_usar: !!c.no_usar});
+  }
+  return Object.values(por).sort((a, b) => a.banco.localeCompare(b.banco));
+}
+
+// ---- Lo que hace Gastos.js con cada mensaje gastos:// de la bienvenida y del modo demo ----
+// Común a Gastos.js (iPhone) y al anfitrión simulado de las pruebas (sim/anfitrion.js), para que hagan exactamente lo mismo.
+// fs: {leer(ruta, defecto), escribir(ruta, datos), borrar(ruta), existe(ruta)} con rutas desde la carpeta de Scriptable
+// («Gastos/ajustes.json», «presupuesto.json»). ctx: {hoy: Date, sim: {clave, fallos}, real: {...}} (real: Fase 3).
+// Devuelve {resp: datos para window.respuesta(id) | undefined, eventos: [[ms, id, datos]], recargar, abrir, copiar, real}
+const C_ = INST.carpeta + "/";
+const RUTA = {aj: C_ + "ajustes.json", movs: C_ + "movimientos.json", banco: C_ + "banco/", demo: C_ + "demo/", widget: INST.widget};
+const enDemo = (fs) => fs.existe(RUTA.demo + "activo.json");
+const modoDe = (fs) => modoInicio({hayMovs: fs.existe(RUTA.movs), aj: fs.leer(RUTA.aj, {}), demo: enDemo(fs)});
+// dónde están los datos que enseña la app ahora (los de ejemplo van aparte, nunca con los tuyos)
+const rutasDatos = (fs) => enDemo(fs) ? {aj: RUTA.demo + "ajustes.json", movs: RUTA.demo + "movimientos.json", widget: RUTA.demo + "presupuesto.json"}
+  : {aj: RUTA.aj, movs: RUTA.movs, widget: RUTA.widget};
+function guardarWidgetFs(fs, datos, aj, hoy) {
+  if (!datos || !datos.movimientos) return;
+  try { const w = calcular(datos, aj || {}, hoy); if (enDemo(fs)) w.demo = true; fs.escribir(rutasDatos(fs).widget, w); } catch (e) {}
+}
+const fusionar = (dst, src) => { for (const [k, v] of Object.entries(src || {})) { if (v === null) delete dst[k]; else dst[k] = v; } return dst; };
+// descarga con el banco simulado (Fase 2) y deja movimientos.json y presupuesto.json como lo haría actualizarDesdeIphone()
+async function descargarSimulado(fs, hoy, sim) {
+  const leer = (n, d) => fs.leer(RUTA.banco + n, d);
+  const estado = leer("estado.json", {cuentas: {}}), cs = Object.values(estado.cuentas || {});
+  const yo = ((cs.find((c) => !c.conjunta) || cs[0] || {}).titulares || [])[0] || null;
+  const conj = cs.find((c) => c.conjunta), pareja = conj ? (conj.titulares || []).find((t) => t !== yo) || null : null;
+  const env = {leer, escribir: (n, d) => fs.escribir(RUTA.banco + n, d), presente: true, ahora: hoy, token: "simulado",
+    http: httpSimulado(leer, {hoy, desde: mesAtras(hoy, 3), yo, pareja, fallos: (sim || {}).fallosDescarga, semilla: "sim"})};
+  const r = await actualizar(env);
+  fs.escribir(RUTA.movs, r.datos);
+  guardarWidgetFs(fs, r.datos, fs.leer(RUTA.aj, {}), hoy);
+  return r;
+}
+// r6 · un movimiento ya guardado, otra vez por las reglas (al cambiar en Ajustes si su cuenta es la compartida): con su concepto, que es
+// lo mismo que miran las reglas (la otra parte y las notas del banco)
+function reclasificarGuardado(m, cfg, conjunta, banco, bancos) {
+  // migración · ida y vuelta: al volver la cuenta a lo que era, cada movimiento recupera la clase y la categoría que tenía (no se
+  // vuelve a clasificar: lo descargado con el código de antes podía tener otra pista, y tus cifras no deben moverse por probar)
+  const era = m.grupo === "conjunta";
+  if (!m.orig_tipo) m.orig_tipo = {conjunta: era, auto: m.auto, motivo: m.motivo, categoria: m.categoria, hayCat: "categoria" in m};
+  else if (m.orig_tipo.conjunta === !!conjunta) { const o = m.orig_tipo; delete m.orig_tipo;
+    m.grupo = conjunta ? "conjunta" : "personal"; m.parte = conjunta ? 0.5 : 1.0;
+    m.cuenta = String(m.cuenta || "").replace(/^(Personal|Conjunta)/, conjunta ? "Conjunta" : "Personal");
+    m.auto = o.auto; m.motivo = o.motivo; if (o.hayCat) m.categoria = o.categoria; else delete m.categoria; return; }
+  m.grupo = conjunta ? "conjunta" : "personal"; m.parte = conjunta ? 0.5 : 1.0;
+  m.cuenta = String(m.cuenta || "").replace(/^(Personal|Conjunta)/, conjunta ? "Conjunta" : "Personal");
+  const t = {credit_debit_indicator: m.signo === "D" ? "DBIT" : "CRDT", remittance_information: String(m.concepto || "").split(" | ")};
+  const [auto, motivo] = clasificar(cfg, conjunta, t, banco, bancos); m.auto = auto; m.motivo = motivo;
+  if ((m.signo === "D" || auto === "neteo") && !m.categoria) m.categoria = categoria(m.concepto || "", cfg);
+}
+// vuelve a hacer movimientos.json (y el widget) con lo que ya hay guardado, sin llamar al banco
+function reconstruirFs(fs, hoy) {
+  const env = {leer: (n, d) => fs.leer(RUTA.banco + n, d), escribir: (n, d) => fs.escribir(RUTA.banco + n, d)};
+  const datos = construir(env); fs.escribir(RUTA.movs, datos); guardarWidgetFs(fs, datos, fs.leer(RUTA.aj, {}), hoy);
+  return datos;
+}
+async function atender(url, fs, ctx) {
+  const hoy = (ctx && ctx.hoy) || new Date(), sim = (ctx && ctx.sim) || {};
+  const orden = (/^gastos:\/\/([a-z]+)/.exec(url) || [])[1] || "";
+  const q = {}; for (const p of (url.split("?")[1] || "").split("&")) { const i = p.indexOf("="); if (i > 0) q[p.slice(0, i)] = decodeURIComponent(p.slice(i + 1)); }
+  const json = (x, d) => { try { return JSON.parse(x); } catch (e) { return d; } };
+  const out = {eventos: []};
+  const cfgR = RUTA.banco + "config.json", estR = RUTA.banco + "estado.json";
+  const cfg = () => fs.leer(cfgR, {}), simulado = () => !!cfg().simulado;
+  const SIM = !!(ctx && ctx.simular), R = (!SIM && ctx && ctx.real) || null;
+  const pendR = RUTA.banco + "conexion_pendiente.json";
+  const errores = (out.errores = []);
+  const pemDe = () => R.llavero.leer();
+  const llamar = (metodo, ruta, cuerpo, params, pem, appId) => llamarEB(R, pem || pemDe(), appId || cfg().app_id, metodo, ruta, cuerpo, params, hoy);
+  const paisDef = () => cfg().pais || ((fs.leer(RUTA.aj, {}) || {}).moneda === "GBP" ? "GB" : "ES");
+  // GET /aspsps: la lista de bancos (se guarda lo justo para «conectar»: cuánto permiso da cada uno)
+  const listaBancos = async (pais, pem, appId) => {
+    const r = await llamar("GET", "/aspsps", null, {country: pais, psu_type: "personal"}, pem, appId);
+    if (r.status !== 200) return {r};
+    const l = ((r.datos || {}).aspsps || []).filter((a) => a && a.name && (!a.psu_types || a.psu_types.includes("personal")) && !a.sandbox);
+    l.sort((a, b) => a.name.localeCompare(b.name));
+    fs.escribir(RUTA.banco + "aspsps_" + pais + ".json", l.map((a) => ({nombre: a.name, pais: a.country, max: a.maximum_consent_validity || null, beta: !!a.beta})));
+    return {r, bancos: l.map((a) => ({nombre: a.name, pais: a.country, beta: !!a.beta, logo: a.logo || null}))};
+  };
+  // la clave elegida (en el llavero como «nueva») se da por buena si GET /aspsps responde; entonces pasa a ser «la» clave
+  const probarClave = async (appId, archivo) => {
+    const pem = R.llavero.leerNueva() || pemDe();
+    if (!pem) return {ok: false, motivo: "pem", archivo};
+    const {r} = await listaBancos(paisDef(), pem, appId);
+    if (r.status !== 200) { errores.push("Clave: " + (r.detalle || r.error)); const mo = motivoEB(r, "prueba"); return {ok: false, motivo: mo === "sin_red" || mo === "inactiva" ? mo : "clave", archivo, appId}; }
+    R.llavero.guardar(pem); R.llavero.borrarNueva();
+    fs.escribir(cfgR, Object.assign(cfg(), {app_id: appId}));
+    return {ok: true, appId, archivo};
+  };
+  if (orden === "guardar" || orden === "guardarrecarga") {
+    const aj = json(q.d, null); if (!aj) return out;
+    const r = rutasDatos(fs); fs.escribir(r.aj, aj); guardarWidgetFs(fs, fs.leer(r.movs, null), aj, hoy);
+    out.recargar = orden === "guardarrecarga"; return out;
+  }
+  if (orden === "config") {   // bienvenida: pareja, presupuestos… (null borra la clave)
+    const c = fusionar(cfg(), json(q.d, {})); if (ctx && ctx.simular) c.simulado = true;
+    if (c.reglas_genericas == null) c.reglas_genericas = true;   // solo la bienvenida manda «config»: es una instalación nueva
+    fs.escribir(cfgR, c); out.resp = {ok: true}; return out;
+  }
+  if (orden === "clave" && R) {   // DocumentPicker → ¿es una clave? → llavero → App ID del nombre del archivo → prueba con GET /aspsps
+    const f = await R.elegirArchivo();
+    if (!f) { out.resp = {ok: false, motivo: "nada"}; return out; }   // ha cancelado el selector: todo sigue como estaba
+    const archivo = String(f.nombre || "").split("/").pop(), texto = String(f.texto || "");
+    let valida = /PRIVATE KEY-----/.test(texto) && texto.length < 20000;
+    if (valida) { try { claveRSA(texto); } catch (e) { valida = false; } }
+    if (!valida) { out.resp = {ok: false, motivo: "pem", archivo}; return out; }
+    R.llavero.guardarNueva(texto);
+    const m = UUID_EN.exec(archivo);
+    out.resp = m ? await probarClave(m[0].toLowerCase(), archivo) : {ok: true, appId: null, archivo};
+    return out;
+  }
+  if (orden === "clave") {
+    if (!SIM) { out.real = "clave"; return out; }
+    const r = simClave(sim);
+    if (r.ok && r.appId) fs.escribir(cfgR, Object.assign(cfg(), {app_id: r.appId, simulado: true}));
+    out.resp = r; return out;
+  }
+  if (orden === "appid") {
+    const id = (q.d || "").trim();
+    if (!UUID_RE.test(id)) { out.resp = {ok: false, motivo: "appid"}; return out; }
+    if (R) { out.resp = await probarClave(id.toLowerCase(), null); return out; }
+    if (!SIM) { out.real = "appid"; return out; }
+    fs.escribir(cfgR, Object.assign(cfg(), {app_id: id, simulado: true})); out.resp = {ok: true, appId: id}; return out;
+  }
+  if (orden === "bancos" && R) {   // GET /aspsps?country=…&psu_type=personal
+    if (!pemDe() || !cfg().app_id) { out.resp = {ok: false, motivo: "clave"}; return out; }
+    const {r, bancos} = await listaBancos(q.pais || paisDef());
+    if (!bancos) { errores.push("Bancos: " + (r.detalle || r.error)); out.resp = {ok: false, motivo: motivoEB(r, "prueba")}; return out; }
+    out.resp = {ok: true, pais: q.pais || paisDef(), bancos}; return out;
+  }
+  if (orden === "bancos") {
+    if (!SIM) { out.real = "bancos"; return out; }
+    out.resp = {ok: true, pais: q.pais, bancos: simBancos(q.pais)}; return out;
+  }
+  if (orden === "conectar" && R) {   // POST /auth → conexion_pendiente.json → Safari. Sigue en «vuelta» (al volver del banco)
+    const banco = q.banco, pais = q.pais || paisDef();
+    if (!pemDe() || !cfg().app_id) { out.resp = {ok: false, motivo: "clave"}; return out; }
+    let asp = (fs.leer(RUTA.banco + "aspsps_" + pais + ".json", []) || []).find((a) => a.nombre === banco);
+    if (!asp) { await listaBancos(pais); asp = (fs.leer(RUTA.banco + "aspsps_" + pais + ".json", []) || []).find((a) => a.nombre === banco); }
+    const max = Math.min((asp && asp.max) || 90 * 86400, 180 * 86400) - 3600;   // lo que dé el banco, como mucho 180 días, menos 1 h
+    const valida = new Date(hoy.getTime() + max * 1000).toISOString();
+    const state = INST.slug + "." + String(R.uuid()).toLowerCase().replace(/[^0-9a-f-]/g, "");
+    const idioma = (fs.leer(RUTA.aj, {}) || {}).idioma === "en" ? "en" : R.idioma === "en" ? "en" : "es";
+    const r = await llamar("POST", "/auth", {access: {valid_until: valida}, aspsp: {name: banco, country: pais}, state,
+      redirect_url: cfg().redirect_url || URL_PUENTE, psu_type: "personal", language: idioma});
+    if (r.status !== 200 || !(r.datos || {}).url) { errores.push(banco + ": " + (r.detalle || r.error)); out.resp = {ok: false, motivo: motivoEB(r, "auth")}; return out; }
+    fs.escribir(pendR, {state, banco, pais, creado: hoy.toISOString(), origen: modoDe(fs) === "app" ? "ajustes" : "bienvenida"});
+    out.resp = {ok: true}; out.abrir = r.datos.url; return out;
+  }
+  // la vuelta del banco: por la página puente (Gastos.js la recibe en args.queryParameters) o pegando la dirección («Pegar enlace»)
+  if ((orden === "vuelta" || orden === "pegar") && R) {
+    const v = orden === "pegar" ? leerVuelta(R.pegar()) : {code: q.code, state: q.state, error: q.error, error_description: q.error_description};
+    if (!v) { out.resp = {ok: false, motivo: "nada"}; return out; }
+    const pend = fs.leer(pendR, null);
+    // un state que no es el de la conexión en curso (otra conexión, otro iPhone, una dirección antigua): no se toca nada
+    if (!pend || !v.state || v.state !== pend.state) { errores.push("Vuelta del banco con un state que no es el de la conexión en curso: ignorada"); out.resp = {ok: false, motivo: "ajeno"}; out.ignorada = true; return out; }
+    const banco = pend.banco, pais = pend.pais, aviso = (d) => { if (ctx.avisar) ctx.avisar("conexion", Object.assign({banco}, d)); };
+    const fallo = (motivo, txt) => { if (txt) errores.push(banco + ": " + txt); out.eventos.push([0, "conexion", {banco, estado: "error", motivo}]); out.resp = {ok: true, banco, estado: "error", motivo}; return out; };
+    fs.borrar(pendR);   // el code sirve una sola vez: pase lo que pase, la conexión pendiente se acaba aquí
+    out.banco = banco; out.origen = pend.origen;
+    if (hoy.getTime() - Date.parse(pend.creado) > PENDIENTE_MAX_MS) return fallo("caducado", "la autorización tenía más de 1 hora");
+    if (v.error || !v.code) return fallo(v.error === "access_denied" ? "cancelado" : "otro", "el banco devolvió " + (v.error || "sin code") + (v.error_description ? " (" + String(v.error_description).slice(0, 80) + ")" : ""));
+    aviso({estado: "conectando"});
+    const s = await llamar("POST", "/sessions", {code: v.code});
+    if (s.status !== 200) return fallo(motivoEB(s, "sesion"), s.detalle || s.error);
+    const estado = fs.leer(estR, {cuentas: {}}), previas = Object.values(estado.cuentas || {}).filter((c) => c.banco === banco);
+    const nuevas = cuentasDeSesion(s.datos, banco, pais, previas);
+    if (!nuevas.length) return fallo("no_vinculado", "la sesión no trae ninguna cuenta");
+    // la sesión anterior de este banco (al renovar) ya no hace falta: se cierra (si falla, da igual)
+    for (const sid of new Set(previas.map((c) => c.sesion).filter((x) => x && x !== s.datos.session_id))) { try { await llamar("DELETE", "/sessions/" + sid); } catch (e) {} }
+    fs.escribir(estR, renovarCuentas(estado, banco, nuevas));
+    const c0 = cfg(); if (!c0.pais) c0.pais = pais;
+    if (pend.origen === "bienvenida" && c0.reglas_genericas == null) c0.reglas_genericas = true;
+    fs.escribir(cfgR, c0);
+    aviso({estado: "bajando"});
+    let r = null;
+    try { r = await descargarReal(fs, hoy, R, pemDe(), [banco]); errores.push(...(r.errores || [])); }
+    catch (e) { errores.push(banco + ": primera descarga: " + (e && e.message || e)); }
+    const est = fs.leer(estR, {cuentas: {}}), mias = Object.entries(est.cuentas).filter(([, c]) => c.banco === banco && !c.desconectada);
+    const cids = new Set(mias.map(([u, c]) => cidDe(u, c)));
+    const d = {banco, estado: "ok", movimientos: r ? r.datos.movimientos.filter((m) => cids.has(m.cid)).length : 0,
+      cuentas: mias.map(([u, c]) => ({id: cidDe(u, c), banco, nombre: c.nombre || c.nombre_banco || c.moneda, fin: (c.iban || "").slice(-4), moneda: c.moneda, sugerida: !!c.sugerida, conjunta: !!c.conjunta}))};
+    out.eventos.push([0, "conexion", d]); out.resp = {ok: true, banco, estado: "ok"}; out.nuevos = r ? r.nuevos : 0;
+    return out;
+  }
+  if (orden === "vuelta" || orden === "pegar") { out.resp = {ok: false, motivo: "nada"}; return out; }   // banco simulado: no hay vuelta
+  if (orden === "misbancos") {   // Ajustes › Bancos
+    const pend = fs.leer(pendR, null), vivo = pend && hoy.getTime() - Date.parse(pend.creado) <= PENDIENTE_MAX_MS;
+    out.resp = {ok: true, bancos: misBancos(fs, cfg()), pendiente: vivo ? {banco: pend.banco} : null, hoy: iso(hoy)}; return out;
+  }
+  // r6 · Ajustes › Bancos › una cuenta: Personal / Compartida / No usar. Lo ya descargado de esa cuenta se reclasifica aquí mismo,
+  // con su concepto (sin volver a pedirlo al banco, que el historial solo lo da al autorizar). «No usar»: se sigue descargando,
+  // pero sus movimientos no entran en la app ni en el widget (si cambias de idea, vuelven). Solo instalaciones nuevas (la app no
+  // lo ofrece en las de antes)
+  if (orden === "tipocuenta") {
+    const tipo = q.tipo, est = fs.leer(estR, {cuentas: {}});
+    const e = Object.entries(est.cuentas || {}).find(([u, c]) => cidDe(u, c) === q.cid);
+    if (!e || !["personal", "conjunta", "nousar"].includes(tipo)) { out.resp = {ok: false}; return out; }
+    const c = e[1]; c.conjunta = tipo === "conjunta"; if (tipo === "nousar") c.no_usar = true; else delete c.no_usar;
+    fs.escribir(estR, est);
+    // quién eres tú y quién tu pareja, por los titulares (se añaden; nunca se quitan nombres que ya estaban)
+    const c0 = cfg(), cs = Object.values(est.cuentas).filter((x) => !x.desconectada && !x.no_usar);
+    const yoL = [...new Set([...(c0.nombres_propios || []), ...cs.filter((x) => !x.conjunta).flatMap((x) => x.titulares || [])])];
+    const yo = (n) => yoL.some((y) => sinTildesB(y) === sinTildesB(n));
+    const otros = cs.filter((x) => x.conjunta).flatMap((x) => x.titulares || []).filter((n) => !yo(n));
+    c0.nombres_propios = yoL;
+    if (otros.length) { c0.pareja = c0.pareja || {}; c0.pareja.en_banco = [...new Set([...(c0.pareja.en_banco || []), ...otros])]; }
+    fs.escribir(cfgR, c0);
+    const cacheR = RUTA.banco + "cache_bancos.json", cache = fs.leer(cacheR, {}), bancos = [...new Set(Object.values(est.cuentas).map((x) => x.banco))];
+    for (const m of Object.values(cache)) if (m.cid === q.cid) reclasificarGuardado(m, c0, c.conjunta, c.banco, bancos);
+    fs.escribir(cacheR, cache);
+    reconstruirFs(fs, hoy);
+    out.resp = {ok: true}; out.recargar = true; return out;
+  }
+  // r6 · el nombre de la persona con quien compartes (vacío: se quita). La app lo guarda también en ajustes.json › perfil
+  if (orden === "pareja") {
+    const n = String(q.nombre || "").replace(/\s+/g, " ").trim().slice(0, 40), c0 = cfg();
+    if (n) c0.pareja = Object.assign({}, c0.pareja, {nombre: n, nombre_largo: n}); else if (c0.pareja) { delete c0.pareja.nombre; delete c0.pareja.nombre_largo; }
+    fs.escribir(cfgR, c0); reconstruirFs(fs, hoy);
+    out.resp = {ok: true}; return out;
+  }
+  if (orden === "desconectar") {   // deja de descargar ese banco (y cierra su sesión en Enable Banking); lo ya descargado se queda
+    const banco = q.banco, est = fs.leer(estR, {cuentas: {}});
+    const sids = new Set(Object.values(est.cuentas).filter((c) => c.banco === banco && c.sesion).map((c) => c.sesion));
+    if (R) for (const sid of sids) { const r = await llamar("DELETE", "/sessions/" + sid); if (r.status >= 400 || r.status === 0) errores.push(banco + ": cerrar sesión: " + (r.detalle || r.error)); }
+    for (const c of Object.values(est.cuentas)) if (c.banco === banco) c.desconectada = true;
+    fs.escribir(estR, est); out.resp = {ok: true}; return out;
+  }
+  if (orden === "conectar") {
+    if (!SIM) { out.real = "conectar"; return out; }
+    const banco = q.banco, pais = q.pais || "ES", aj = fs.leer(RUTA.aj, {});
+    out.resp = {ok: true, sim: true};
+    const fallo = simFallo(banco, sim);
+    if (fallo) { out.eventos.push([1200, "conexion", {banco, estado: "error", motivo: fallo}]); return out; }
+    const estado = fs.leer(estR, {cuentas: {}}), otros = Object.values(estado.cuentas || {}).filter((c) => c.banco !== banco && !c.desconectada);
+    const previas = Object.values(estado.cuentas || {}).filter((c) => c.banco === banco);
+    const de = (c) => previas.find((p) => p.identification_hash && p.identification_hash === c.identification_hash) || {};
+    const pareja = ((aj.perfil || {}).pareja || {}).nombre || null;
+    const nuevas = simCuentas(banco, pais, {moneda: aj.moneda, idioma: aj.idioma, pareja, yaHayConjunta: otros.some((c) => (c.titulares || []).length > 1),
+      yo: ((otros.find((c) => !c.conjunta) || {}).titulares || [])[0]});
+    const valida = iso(new Date(hoy.getTime() + 180 * 864e5)) + "T00:00:00Z";
+    fs.escribir(estR, renovarCuentas(estado, banco, nuevas.map((c) => ({uid: c.uid, banco, moneda: c.moneda, conjunta: !!de(c).conjunta, pais, iban: c.iban, nombre_banco: c.nombre,
+      titulares: c.titulares, identification_hash: c.identification_hash, sugerida: !!c.sugerida, valida_hasta: valida}))));
+    const c0 = cfg(); fs.escribir(cfgR, Object.assign(c0, {simulado: true, pais: c0.pais || pais, reglas_genericas: c0.reglas_genericas == null ? true : c0.reglas_genericas}));
+    out.eventos.push([700, "conexion", {banco, estado: "bajando"}]);
+    const r = await descargarSimulado(fs, hoy, sim);
+    const est = fs.leer(estR, {cuentas: {}}), mias = Object.entries(est.cuentas).filter(([, c]) => c.banco === banco);
+    const cids = new Set(mias.map(([u, c]) => cidDe(u, c)));
+    out.eventos.push([1700, "conexion", {banco, estado: "ok", movimientos: r.datos.movimientos.filter((m) => cids.has(m.cid)).length,
+      cuentas: mias.map(([u, c]) => ({id: cidDe(u, c), banco, nombre: c.nombre_banco || c.moneda, fin: (c.iban || "").slice(-4), moneda: c.moneda, sugerida: !!c.sugerida, conjunta: !!c.conjunta}))}]);
+    return out;
+  }
+  if (orden === "cuentas") {   // cuál es la conjunta: {cid: true|false}. Se vuelve a descargar para clasificar con eso
+    const elegir = json(q.d, {}), est = fs.leer(estR, {cuentas: {}});
+    for (const [u, c] of Object.entries(est.cuentas)) { const k = cidDe(u, c); if (k in elegir) c.conjunta = !!elegir[k]; }
+    fs.escribir(estR, est);
+    const cs = Object.values(est.cuentas), yo = ((cs.find((c) => !c.conjunta) || cs[0] || {}).titulares || [])[0];
+    const c = cfg(); c.nombres_propios = yo ? [yo] : [];
+    const conj = cs.find((x) => x.conjunta), otro = conj ? (conj.titulares || []).filter((t) => t !== yo) : [];
+    if (c.pareja) c.pareja.en_banco = otro;
+    fs.escribir(cfgR, c);
+    if (simulado()) { fs.borrar(RUTA.banco + "cache_bancos.json"); fs.borrar(RUTA.banco + "relleno.json"); await descargarSimulado(fs, hoy, sim); }
+    else if (R) {   // recién autorizado: se vuelve a bajar todo (con el historial) para clasificar con la conjunta ya marcada
+      fs.borrar(RUTA.banco + "cache_bancos.json"); fs.borrar(RUTA.banco + "relleno.json");
+      try { const r = await descargarReal(fs, hoy, R, pemDe(), null); errores.push(...(r.errores || [])); } catch (e) { errores.push("Descarga: " + (e && e.message || e)); }
+    } else { out.real = "descargar"; }
+    out.resp = {ok: true}; return out;
+  }
+  if (orden === "recargar" || orden === "listo") {
+    const aj = json(q.d, null); if (aj) fs.escribir(RUTA.aj, aj);
+    guardarWidgetFs(fs, fs.leer(RUTA.movs, null), aj || fs.leer(RUTA.aj, {}), hoy);
+    out.recargar = true; return out;
+  }
+  if (orden === "demo") {
+    const d = await generarDemo({conjunta: q.conjunta !== "0", moneda: q.moneda, idioma: q.idioma, hoy});
+    if (!fs.existe(RUTA.movs)) d.ajustes.sin_datos_propios = true;   // recién instalado: «Salir del ejemplo», sin «tus datos están intactos»
+    fs.escribir(RUTA.demo + "movimientos.json", d.datos); fs.escribir(RUTA.demo + "ajustes.json", d.ajustes);
+    fs.escribir(RUTA.demo + "activo.json", {desde: iso(hoy), conjunta: q.conjunta !== "0"});
+    guardarWidgetFs(fs, d.datos, d.ajustes, hoy);
+    out.recargar = true; return out;
+  }
+  if (orden === "salirdemo") {
+    for (const n of ["activo.json", "movimientos.json", "ajustes.json", "presupuesto.json"]) fs.borrar(RUTA.demo + n);
+    out.recargar = true; return out;
+  }
+  if (orden === "actualizar") {
+    const m = modoDe(fs);
+    if (m !== "app") { out.eventos.push([300, "fin", {}]); return out; }   // en el ejemplo y en la bienvenida no hay banco que actualizar
+    if (!simulado()) { out.real = "actualizar"; return out; }
+    const r = await descargarSimulado(fs, hoy, sim);
+    out.eventos.push([500, "datos", {datos: r.datos, nuevos: r.nuevos}]); return out;
+  }
+  if (orden === "abrir") { out.abrir = q.u; return out; }
+  if (orden === "copiar") { out.copiar = q.t; return out; }
+  out.real = orden; return out;   // exportar y cualquier otra cosa: las hace Gastos.js
+}
+
+// ================= Scriptable =================
+// Rutas y funciones listas para usar desde Gastos.js y Presupuesto.js
+function entornoScriptable(presente) {
+  const fm = FileManager.iCloud(), base = fm.joinPath(fm.documentsDirectory(), INST.carpeta), dir = fm.joinPath(base, "banco");
+  const ruta = (n) => fm.joinPath(dir, n);
+  return {
+    fm, base, dir, presente,
+    async preparar() {   // baja de iCloud lo que haga falta antes de leer
+      for (const n of fm.listContents(dir)) if (n.endsWith(".json")) await fm.downloadFileFromiCloud(ruta(n));
+    },
+    leer(n, defecto) { const r = ruta(n); if (!fm.fileExists(r)) return defecto; try { return JSON.parse(fm.readString(r)); } catch (e) { return defecto; } },
+    escribir(n, d) { fm.writeString(ruta(n), JSON.stringify(d)); },
+    async http(metodo, url, cabeceras, cuerpo) {
+      const req = new Request(url); req.method = metodo; req.headers = cabeceras || {}; req.timeoutInterval = 60;
+      if (cuerpo != null) req.body = cuerpo;
+      const texto = await req.loadString();
+      return {status: (req.response || {}).statusCode || 0, texto};
+    },
+    pem: Keychain.contains(INST.llavero) ? Keychain.get(INST.llavero) : null,
+  };
+}
+// Actualiza desde el iPhone y escribe movimientos.json y presupuesto.json. Devuelve el resumen.
+async function actualizarDesdeIphone(presente, opciones) {
+  const env = Object.assign(entornoScriptable(presente), opciones || {});
+  if (!env.pem) throw new Error("Falta la clave de Enable Banking en el llavero del iPhone.");
+  await env.preparar();
+  const r = await actualizar(env);
+  env.fm.writeString(env.fm.joinPath(env.base, "movimientos.json"), JSON.stringify(r.datos));
+  const rutaAj = env.fm.joinPath(env.base, "ajustes.json");
+  let aj = {};
+  if (env.fm.fileExists(rutaAj)) { await env.fm.downloadFileFromiCloud(rutaAj); try { aj = JSON.parse(env.fm.readString(rutaAj)); } catch (e) {} }
+  env.fm.writeString(env.fm.joinPath(env.fm.documentsDirectory(), INST.widget), JSON.stringify(calcular(r.datos, aj)));
+  return {actualizado: r.actualizado, errores: r.errores, avisos: r.avisos, nuevos: r.nuevos, limite: r.limite};
+}
+
+module.exports = {opcWidget, PALETA_WIDGET, CAT_WIDGET, renovarCuentas, infoCuentas, reglasCat, migrarRevolut, completarHistorico, actualizar, construir, calcular, convertidor, clasificar, categoria, claveRSA, firmar, tokenJWT, sha256, b64url, utf8, hex,
+  entornoScriptable, actualizarDesdeIphone,
+  modoInicio, generarDemo, movimientosDemo, httpSimulado, entornoMemoria, simBancos, simClave, simCuentas, simFallo, uidDe, UUID_RE, atender, modoDe, rutasDatos, guardarWidgetFs, descargarSimulado,
+  INST, RUTA, URL_PUENTE, leerVuelta, motivoEB, llamarEB, cuentasDeSesion, misBancos};
