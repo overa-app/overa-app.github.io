@@ -678,6 +678,29 @@ function construir(env, estadoAct) {
 //   cercana: hacia atrás desde la siguiente o, si no hay, hacia delante desde la anterior. Las reconstruidas se rehacen en cada
 //   consulta; las de verdad nunca se tocan. «ref»: el día cuyo final refleja ese saldo (en CLBD, el día anterior a la consulta).
 // · Con dos fotos de verdad seguidas: si lo que cambió el saldo no cuadra con los movimientos entre ellas (> 0,01), un aviso.
+function reconstruirSaldos(H, movs, hoy) {
+  const r2 = (x) => Math.round(x * 100) / 100;
+  // reconstruir hacia atrás (y entre fotos) los días sin foto de verdad
+  for (const [cid, h] of Object.entries(H)) {
+    const reales = Object.entries(h).filter(([, e]) => !e.reconstruido).map(([d, e]) => e).sort((a, b) => a.ref.localeCompare(b.ref));
+    if (!reales.length) continue;
+    const div = reales[reales.length - 1].divisa, ms = movs.filter((m) => m.cid === cid && m.divisa === div && !m.pendiente && m.fecha);
+    const neto = {}; for (const m of ms) neto[m.fecha] = (neto[m.fecha] || 0) + (m.signo === "C" ? 1 : -1) * m.importe;
+    const dias = Object.keys(neto).sort(); if (!dias.length) continue;
+    for (const d of Object.keys(h)) if (h[d].reconstruido) delete h[d];   // se rehacen
+    const conFoto = new Set(Object.keys(h));
+    for (let d = dias[0]; d <= hoy; d = masDias(d, 1)) {
+      if (conFoto.has(d)) continue;
+      const sig = reales.find((e) => e.ref >= d) && reales.filter((e) => e.ref >= d && e.divisa === div)[0], ant = reales.filter((e) => e.ref < d && e.divisa === div).pop();
+      let v;
+      if (sig) { v = sig.importe; for (const k of dias) if (k > d && k <= sig.ref) v -= neto[k]; }
+      else if (ant) { v = ant.importe; for (const k of dias) if (k > ant.ref && k <= d) v += neto[k]; }
+      else continue;
+      h[d] = {importe: r2(v), divisa: div, ref: d, reconstruido: true};
+    }
+  }
+  return H;
+}
 const MESES_CORTOS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 function historicoSaldos(env, fotos, hoy, avisos) {
   const H = env.leer("saldos_historico.json", {}), cfg = env.leer("config.json", {}), estado = env.leer("estado.json", {});
@@ -705,25 +728,7 @@ function historicoSaldos(env, fotos, hoy, avisos) {
     }
     h[hoy] = f;   // la última foto del día manda
   }
-  // reconstruir hacia atrás (y entre fotos) los días sin foto de verdad
-  for (const [cid, h] of Object.entries(H)) {
-    const reales = Object.entries(h).filter(([, e]) => !e.reconstruido).map(([d, e]) => e).sort((a, b) => a.ref.localeCompare(b.ref));
-    if (!reales.length) continue;
-    const div = reales[reales.length - 1].divisa, ms = movs.filter((m) => m.cid === cid && m.divisa === div && !m.pendiente && m.fecha);
-    const neto = {}; for (const m of ms) neto[m.fecha] = (neto[m.fecha] || 0) + (m.signo === "C" ? 1 : -1) * m.importe;
-    const dias = Object.keys(neto).sort(); if (!dias.length) continue;
-    for (const d of Object.keys(h)) if (h[d].reconstruido) delete h[d];   // se rehacen
-    const conFoto = new Set(Object.keys(h));
-    for (let d = dias[0]; d <= hoy; d = masDias(d, 1)) {
-      if (conFoto.has(d)) continue;
-      const sig = reales.find((e) => e.ref >= d) && reales.filter((e) => e.ref >= d && e.divisa === div)[0], ant = reales.filter((e) => e.ref < d && e.divisa === div).pop();
-      let v;
-      if (sig) { v = sig.importe; for (const k of dias) if (k > d && k <= sig.ref) v -= neto[k]; }
-      else if (ant) { v = ant.importe; for (const k of dias) if (k > ant.ref && k <= d) v += neto[k]; }
-      else continue;
-      h[d] = {importe: r2(v), divisa: div, ref: d, reconstruido: true};
-    }
-  }
+  reconstruirSaldos(H, movs, hoy);
   env.escribir("saldos_historico.json", H);
   return H;
 }
@@ -1033,6 +1038,15 @@ function entornoMemoria(ficheros, op) {
 // primer día del mes que queda «n» meses atrás
 const mesAtras = (hoy, n) => { const d = new Date(hoy.getFullYear(), hoy.getMonth() - n, 1, 12); return iso(d); };
 
+// r17 · revisor de saldos: en el ejemplo, una semana de fotos «de verdad» (inventadas) sacadas de lo reconstruido: la 2.ª cuenta como
+// CaixaBank (CLBD: la foto del día es el cierre del anterior) y, en la 1.ª, un descuadre de ejemplo (un cargo de 23,40 que el banco no mandó)
+function fotosDemo(H, movs, hoy) {
+  const cids = Object.keys(H), dia = (n) => masDias(hoy, -n);
+  cids.forEach((cid, i) => { const h = H[cid], base = JSON.parse(JSON.stringify(h)), val = (d) => (base[d] || {}).importe, div = (Object.values(h)[0] || {}).divisa;
+    for (const n of [8, 6, 5, 3, 2, 1, 0]) { const d = dia(n), clbd = i === 1, ref = clbd ? dia(n + 1) : d; if (val(ref) == null) continue;
+      h[d] = {importe: Math.round((val(ref) + (i === 0 && n === 8 ? 23.4 : 0)) * 100) / 100, divisa: div, tipo: clbd ? "CLBD" : "ITBD", hora: n ? "08:1" + n : "09:30", ref}; } });
+  return reconstruirSaldos(H, movs, hoy);
+}
 // Genera el ejemplo entero: lo que serían Gastos/movimientos.json y Gastos/ajustes.json de una persona inventada con 4 meses
 // de movimientos (3 completos y el actual). op: {conjunta, moneda: "EUR"|"GBP", idioma: "es"|"en", hoy: Date}
 async function generarDemo(op) {
@@ -1047,6 +1061,7 @@ async function generarDemo(op) {
   const ficheros = {"config.json": cfg, "estado.json": {cuentas}};
   const r = await actualizar(entornoMemoria(ficheros, {hoy, desde: mesAtras(hoy, 3), yo: W.yo, pareja: conj ? W.pareja : null, semilla: "demo"}));
   const datos = r.datos;
+  if (datos.saldos_hist) datos.saldos_hist = fotosDemo(datos.saldos_hist, datos.movimientos, iso(hoy));
   const aj = {idioma: op.idioma === "en" ? "en" : "es", moneda: mon, fondo: "azul", fijos_manual: 1, mig_cat1: true, configurado: true,
     fijo_comercio: Object.fromEntries(W.fijos.map((k) => [k, 1])), presupuestos: {}, ...(conj ? {perfil: {pareja: {nombre: "Alex", nombre_largo: "Alex"}}} : {})};
   // presupuesto: la media de los 3 meses completos, redondeada (como lo haría alguien al empezar)
@@ -1533,7 +1548,7 @@ async function actualizarDesdeIphone(presente, opciones) {
   return {actualizado: r.actualizado, errores: r.errores, avisos: r.avisos, nuevos: r.nuevos, limite: r.limite};
 }
 
-module.exports = {historicoSaldos, opcWidget, PALETA_WIDGET, CAT_WIDGET, renovarCuentas, infoCuentas, reglasCat, migrarRevolut, completarHistorico, actualizar, construir, calcular, convertidor, clasificar, categoria, claveRSA, firmar, tokenJWT, sha256, b64url, utf8, hex,
+module.exports = {historicoSaldos, reconstruirSaldos, fotosDemo, opcWidget, PALETA_WIDGET, CAT_WIDGET, renovarCuentas, infoCuentas, reglasCat, migrarRevolut, completarHistorico, actualizar, construir, calcular, convertidor, clasificar, categoria, claveRSA, firmar, tokenJWT, sha256, b64url, utf8, hex,
   entornoScriptable, actualizarDesdeIphone,
   modoInicio, generarDemo, movimientosDemo, httpSimulado, entornoMemoria, simBancos, simClave, simCuentas, simFallo, uidDe, UUID_RE, atender, modoDe, rutasDatos, guardarWidgetFs, descargarSimulado,
   INST, RUTA, URL_PUENTE, leerVuelta, motivoEB, llamarEB, cuentasDeSesion, misBancos};

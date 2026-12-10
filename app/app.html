@@ -528,7 +528,7 @@ function alEvento(id, d) {
 // datos de ejemplo: entrar (desde Ajustes o la bienvenida) y salir. Van aparte (Gastos/demo/): tus datos no se tocan
 function entrarDemo(conj) { clearTimeout(tG); hostEnviar("gastos://demo?conjunta=" + (conj ? 1 : 0) + "&idioma=" + (AJ.idioma === "en" ? "en" : "es") + "&moneda=" + MON); }
 function salirDemo() { hostEnviar("gastos://salirdemo"); }
-const VERSION = "Overa 2026.12.10-6";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
+const VERSION = "Overa 2026.12.10-7";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
 // Orden dentro de un mismo día (el banco solo manda la fecha): 1) la hora, si la hay; 2) en Revolut, su identificador,
 // que crece con el tiempo (comprobado: nunca contradice las fechas); 3) cuándo apareció al actualizar («visto»):
 // si refrescas y salen 2 nuevos, esos van por encima de los que ya estaban.
@@ -1852,7 +1852,8 @@ function vExtras() {
   return [h("div", {class: "card", style: "padding:0 14px"},
     META ? boton(META.nombre, META.sub || "", () => abrir({t: "proyfar"})) : null,
     boton("Dinero", "Saldo de tus cuentas", () => abrir({t: "dinero"})),
-    boton("Cuadre de cuentas", "Saldo del banco frente a la app, mes a mes", () => abrir({t: "cuadremes"}))),
+    boton("Cuadre de cuentas", "Saldo del banco frente a la app, mes a mes", () => abrir({t: "cuadremes"})),
+    boton("Saldos y movimientos", "Comprueba día a día el saldo con tus movimientos", () => abrir({t: "revsaldos"}))),   // r17
   ];
 }
 // fondos (Ajustes): el degradado de arriba de la pantalla
@@ -4622,6 +4623,8 @@ function tituloDe(v) {
   if (v.t === "lista") return v.tf ? v.tf(v.sel) : v.titulo;
   if (v.t === "resumen") return "Resumen";
   if (v.t === "desglose") return "Desglose";
+  if (v.t === "revsaldos") return "Saldos y movimientos";
+  if (v.t === "revsaldo") return CUENTAS[v.cid] ? nombreCuentaG(CUENTAS[v.cid]) : "";
   if (v.t === "reemb") return "Reembolsos";
   if (v.t === "extras") return "Próximamente";
   if (v.t === "ajustes") return "Ajustes";
@@ -4758,7 +4761,7 @@ function construye() {
           ? dLista("Te devuelven", fueraDeComercios(v.sel || mes).map((m) => m.id), "Lo que no va a ningún comercio: devoluciones de personas sin agrupar y compras que te devolvieron enteras. Resta de tu gasto.", v)
           : dLista("Te devuelven", MOVS.filter((m) => mesDe(m) === (v.sel || mes) && clas(m) === "neteo" && !catGasto(m)).map((m) => m.id), "Lo que te han devuelto amigos" + (PAREJA.nombre_largo || PAREJA.nombre ? " u " + (PAREJA.nombre_largo || PAREJA.nombre) : "") + " este mes. Resta de tu gasto.", v))
       : v.t === "proytabla" ? (() => { soloTablaProy = true; try { return vProyeccion(); } finally { soloTablaProy = false; } })()
-      : v.t === "ocultos" ? dOcultos() : v.t === "cuadre" ? dCuadre(v.cid) : v.t === "lista" ? dLista(tituloDe(v), v.fm ? MOVS.filter(v.fm(v.sel)).map((m) => m.id) : v.ids, null, v) : v.t === "resumen" ? vResumen(v) : v.t === "desglose" ? vDesglose(v) : v.t === "reemb" ? vReembolsos(v) : v.t === "dinero" ? vDinero() : v.t === "cuadremes" ? vCuadre() : v.t === "cuadremovs" ? dCuadreMovs(v.cid) : v.t === "revint" ? vRevisionInternos() : v.t === "conjunta" ? vConjunta() : v.t === "difaport" ? vDifAport() : v.t === "extras" ? vExtras() : v.t === "ajustes" ? vAjustes() : v.t === "ajwidget" ? vAjWidget() : v.t === "ajidioma" ? vAjIdioma() : v.t === "ajbancos" ? vAjBancos() : v.t === "ajbanco" ? vAjBanco(v) : v.t === "ajbancoadd" ? vAjBancoAdd() : v.t === "ajcuenta" ? vAjCuenta(v) : v.t === "ajnombre" ? vAjNombre() : v.t === "ajpareja" ? vAjPareja() : v.t === "ajmoneda" ? vAjMoneda() : v.t === "lorenz" ? vLorenz(v) : v.t === "proyfar" ? vProyeccion("far") : v.t === "proyaj" ? vProyeccion("aj") : v.t === "rlista" ? dResLista(v) : [];
+      : v.t === "ocultos" ? dOcultos() : v.t === "cuadre" ? dCuadre(v.cid) : v.t === "lista" ? dLista(tituloDe(v), v.fm ? MOVS.filter(v.fm(v.sel)).map((m) => m.id) : v.ids, null, v) : v.t === "resumen" ? vResumen(v) : v.t === "desglose" ? vDesglose(v) : v.t === "revsaldos" ? vRevSaldos() : v.t === "revsaldo" ? dRevSaldo(v) : v.t === "reemb" ? vReembolsos(v) : v.t === "dinero" ? vDinero() : v.t === "cuadremes" ? vCuadre() : v.t === "cuadremovs" ? dCuadreMovs(v.cid) : v.t === "revint" ? vRevisionInternos() : v.t === "conjunta" ? vConjunta() : v.t === "difaport" ? vDifAport() : v.t === "extras" ? vExtras() : v.t === "ajustes" ? vAjustes() : v.t === "ajwidget" ? vAjWidget() : v.t === "ajidioma" ? vAjIdioma() : v.t === "ajbancos" ? vAjBancos() : v.t === "ajbanco" ? vAjBanco(v) : v.t === "ajbancoadd" ? vAjBancoAdd() : v.t === "ajcuenta" ? vAjCuenta(v) : v.t === "ajnombre" ? vAjNombre() : v.t === "ajpareja" ? vAjPareja() : v.t === "ajmoneda" ? vAjMoneda() : v.t === "lorenz" ? vLorenz(v) : v.t === "proyfar" ? vProyeccion("far") : v.t === "proyaj" ? vProyeccion("aj") : v.t === "rlista" ? dResLista(v) : [];
   } else {
     const i = MESES_LISTA.indexOf(mes);
     // con los filtros abiertos, el mes se elige en «Periodo»; eligiendo categorías o cuentas, arriba a la derecha va «OK» (como en iOS)
@@ -7155,6 +7158,105 @@ EN_RE.unshift([/^Como lo ve (.+)$/, (m, b) => "As " + b + " sees it"], [/^Entre 
   [/^Gastos de (\S+) ya restada la devolución de (.+) \(−([\d.,]+)\)$/, (m, mm, n, v) => "Spending in " + trad(mm) + " already net of the refund from " + n + " (−" + v + ")"],
   [/^Como en tu banco: la devolución de un comercio a la tarjeta resta de Gastos y el dinero de personas es Ingreso\. Lo de entre tus cuentas de (.+) y la inversión va aparte y no cuenta en el Neto\.$/,
     (m, b) => "As in your bank: a shop's refund to your card reduces Spending, and money from people is Income. Moves between your " + b + " accounts and investments are shown apart and aren't part of Net."]);
+// ================= r17 · revisor diario de saldos (Proyección › Echar un vistazo › «Saldos y movimientos») =================
+// Compara, por cuenta y día, la diferencia entre dos fotos de saldo de verdad (DATOS.saldos_hist) con el neto de los movimientos de
+// esa cuenta, en su divisa. Solo cuentan los días con foto de verdad; los reconstruidos se ven en gris (siempre cuadran por cómo
+// se hacen). CLBD (CaixaBank): la foto es el cierre del día anterior («ref»). Con saldos «de hoy» (ITBD/ITAV), los movimientos del mismo
+// día pueden caer antes o después de la foto: se acepta cualquiera de las dos. Los pendientes no cuentan; si explican la diferencia,
+// «posible pendiente».
+const SALDOS_HIST = D.saldos_hist || {};
+const r2s = (x) => Math.round(x * 100) / 100;
+function revisaCuenta(cid) {
+  const h = SALDOS_HIST[cid] || {}, c = CUENTAS[cid] || {};
+  const reales = Object.entries(h).filter(([, e]) => !e.reconstruido && e.ref).map(([k, e]) => Object.assign({k}, e)).sort((a, b) => a.ref.localeCompare(b.ref));
+  const div = (reales[reales.length - 1] || Object.values(h)[0] || {}).divisa || c.divisa;
+  const ms = MOVS.filter((m) => m.cid === cid && m.divisa === div && m.fecha), sg = (m) => (m.signo === "C" ? 1 : -1) * Math.abs(m.importe);
+  const suma = (lo, hi, a, b, pend) => r2s(ms.filter((m) => !!m.pendiente === !!pend && (a ? m.fecha >= lo : m.fecha > lo) && (b ? m.fecha <= hi : m.fecha < hi)).reduce((s, m) => s + sg(m), 0));
+  // por día (fecha «ref»): la foto de verdad manda sobre la reconstruida
+  const porRef = {}; for (const [k, e] of Object.entries(h)) { const ref = e.ref || k; if (!porRef[ref] || (porRef[ref].reconstruido && !e.reconstruido)) porRef[ref] = Object.assign({k}, e); }
+  const dias = Object.keys(porRef).sort();
+  const filas = []; let prevReal = null, esperado = null;
+  const i0 = reales.length ? Math.max(0, dias.indexOf(reales[0].ref) - 1) : dias.length;   // desde el día antes de la primera foto
+  for (let i = i0; i < dias.length; i++) { const d = dias[i], e = porRef[d], ant = i ? porRef[dias[i - 1]] : null;
+    const neto = r2s(ms.filter((m) => !m.pendiente && m.fecha === d).reduce((s, m) => s + sg(m), 0));
+    const anterior = esperado != null ? esperado : ant ? ant.importe : null;
+    const f = {d, e, neto, anterior, esperado: anterior != null ? r2s(anterior + neto) : null, registrado: e.importe, real: !e.reconstruido, comprueba: false, dif: 0, estado: e.reconstruido ? "rec" : "base"};
+    if (f.real && prevReal) {   // comprobación de verdad: contra la foto de verdad anterior
+      const p = prevReal, delta = r2s(e.importe - p.importe), cl = (t) => t === "CLBD";
+      const ops = [[false, true], ...(cl(p.tipo) ? [] : [[true, true]]), ...(cl(e.tipo) ? [] : [[false, false]]), ...(cl(p.tipo) || cl(e.tipo) ? [] : [[true, false]])];
+      const sumas = ops.map(([a, b]) => suma(p.ref, e.ref, a, b));
+      f.comprueba = true; f.dif = r2s(delta - sumas[0]); f.anterior = p.importe; f.neto = sumas[0]; f.esperado = r2s(p.importe + sumas[0]);
+      f.desde = p.ref;
+      if (sumas.some((x) => Math.abs(x - delta) <= 0.01)) { f.estado = "ok"; f.dif = 0; }
+      else { const pend = suma(p.ref, e.ref, true, true, true); f.estado = Math.abs(pend) >= 0.01 && Math.abs(f.dif - pend) <= 0.01 ? "pend" : "mal"; }
+    }
+    if (f.real) { prevReal = e; esperado = e.importe; } else esperado = f.esperado != null ? f.esperado : e.importe;
+    filas.push(f); }
+  const hoyR = reales[reales.length - 1];
+  return {cid, c, div, filas, reales, comprobados: filas.filter((f) => f.comprueba).length, mal: filas.filter((f) => f.estado === "mal" || f.estado === "pend"),
+    saldo: hoyR ? hoyR.importe : null, desde: reales[0] ? reales[0].k : null};
+}
+const cuentasRevision = () => Object.keys(SALDOS_HIST).filter((cid) => CUENTAS[cid]).map(revisaCuenta);
+const impDiv = (v, div) => { const s = SIMB[div] || div; return enIngles() ? (v < 0 ? "−" : "") + s + dec(Math.abs(v)).replace("−", "") : dec(v) + " " + s; };
+const puntoNar = () => h("i", {style: "display:inline-block;width:8px;height:8px;border-radius:4px;background:var(--ambar,#FF9500);margin-right:6px;vertical-align:1px"});
+function vRevSaldos() {
+  const L = cuentasRevision();
+  if (!L.length) return [h("div", {class: "card"}, h("div", {class: "vacio"}, "Aún no hay saldos guardados."))];
+  const nMal = L.reduce((a, r) => a + r.mal.length, 0), comp = L.some((r) => r.comprobados);
+  const primera = L.map((r) => r.desde).filter(Boolean).sort()[0];
+  const cab = !comp ? "Empezamos a comprobar desde el " + fechaC(primera || MES_HOY + "-01") + ": necesito al menos dos días con saldo guardado."
+    : nMal ? (nMal === 1 ? "Saldos y movimientos: 1 descuadre" : "Saldos y movimientos: " + nMal + " descuadres") : "Saldos y movimientos: todo cuadra ✓";
+  const fila = (r) => h("div", {class: "row", style: "height:60px;cursor:pointer", onclick: () => abrir({t: "revsaldo", cid: r.cid})},
+    h("div", {class: "tx"}, h("div", {class: "t1"}, nombreCuentaG(r.c)), h("div", {class: "t2"}, r.comprobados ? (r.comprobados === 1 ? "1 día comprobado" : r.comprobados + " días comprobados") : "Aún sin comprobar")),
+    h("div", {class: "v"}, h("div", {style: "font-weight:600"}, r.saldo != null ? impDiv(r.saldo, r.div) : "–"),
+      h("div", {class: "v2", style: "color:var(--te)"}, !r.comprobados ? "–" : r.mal.length ? [puntoNar(), impDiv(r.mal.reduce((a, f) => a + f.dif, 0), r.div)] : "✓")),
+    h("span", {class: "chev"}, "›"));
+  return [h("div", {class: "sm mu", style: "margin:-4px 4px 10px;line-height:1.4"}, cab),
+    h("div", {class: "card", style: "padding:0 14px"}, L.map(fila)),
+    h("div", {class: "xs mu", style: "margin:8px 6px 0;line-height:1.4"}, "Cada día con saldo guardado se compara con el anterior: lo que cambió el saldo tiene que ser lo que suman tus movimientos de esa cuenta. Importes en la moneda de cada cuenta.")];
+}
+function dRevSaldo(v) {
+  const r = revisaCuenta(v.cid), dos = innerWidth < 600;
+  if (r.reales.length < 2) return [h("div", {class: "sm mu", style: "margin:-4px 4px 10px;line-height:1.4"}, "Empezamos a comprobar desde el " + fechaC(r.desde || hoyISO()) + ": necesito al menos dos días con saldo guardado.")];
+  const filas = r.filas.slice().reverse();   // lo más nuevo arriba
+  const num = (x) => x == null ? "–" : dec(x);
+  const est = (f) => f.estado === "rec" ? "reconstruido" : f.estado === "base" ? "primera foto" : f.estado === "ok" ? "✓" : f.estado === "pend" ? "posible pendiente" : "no cuadra";
+  const celdas = (f) => [f.anterior, f.neto, f.esperado, f.registrado].map((x) => `<td>${num(x)}</td>`).join("") + `<td>${f.comprueba && f.estado !== "ok" ? num(f.dif) : f.comprueba ? "0,00".replace(",", enIngles() ? "." : ",") : "–"}</td>`;
+  const cls = (f) => (f.estado === "rec" ? "rec" : "") + (f.estado === "mal" || f.estado === "pend" ? " mal" : "");
+  const nombre = (f) => `<span class="r17d">${f.estado === "mal" || f.estado === "pend" ? '<i class="r17p"></i>' : ""}${fechaC(f.d)}${f.e.tipo === "CLBD" ? " · cierre" : ""}</span><span class="r17e">${est(f)}</span>`;
+  const body = filas.map((f, i) => dos
+    ? `<tr class="n2 ${cls(f)}" data-i="${i}"><td colspan="5">${nombre(f)}</td></tr><tr class="v2 ${cls(f)}" data-i="${i}">${celdas(f)}</tr>`
+    : `<tr class="${cls(f)}" data-i="${i}"><td>${nombre(f)}</td>${celdas(f)}</tr>`).join("");
+  // en estrecho, los títulos cortos (la nota de abajo los explica)
+  const head = dos ? `<tr><th>Antes</th><th>Neto</th><th>Esperado</th><th>Banco</th><th>Dif.</th></tr>` : `<tr><th></th><th>Anterior</th><th>Neto</th><th>Esperado</th><th>Registrado</th><th>Diferencia</th></tr>`;
+  const card = h("div", {class: "card", style: "padding:0 14px;overflow:hidden", html: `<table class="r16t r17t${dos ? " dos" : ""}">${dos ? "" : '<colgroup><col style="width:150px"><col><col><col><col><col></colgroup>'}${head}${body}</table>`});
+  card.addEventListener("click", (e) => { const tr = e.target.closest("tr[data-i]"); if (!tr) return; const f = filas[+tr.dataset.i]; if (!f) return;
+    const lo = f.comprueba ? f.desde : f.d, ids = MOVS.filter((m) => m.cid === r.cid && (f.comprueba ? m.fecha > lo && m.fecha <= f.d : m.fecha === f.d)).map((m) => m.id);
+    abrir({t: "lista", titulo: nombreCuentaG(r.c) + " · " + fechaC(f.d), ids}); });
+  const ant = r.filas[0] && r.filas[0].d;
+  return [h("div", {class: "sm mu", style: "margin:-4px 4px 10px"}, (r.comprobados === 1 ? "1 día comprobado" : r.comprobados + " días comprobados") + " · " + (r.mal.length ? (r.mal.length === 1 ? "1 descuadre" : r.mal.length + " descuadres") : "todo cuadra ✓") + ". Toca un día para ver sus movimientos."),
+    card, h("div", {class: "xs mu", style: "margin:8px 6px 0;line-height:1.4"}, (dos ? "Antes: saldo anterior; Banco: saldo guardado; Dif.: diferencia. " : "") + "En gris, los días sin saldo guardado: se reconstruyen con los movimientos. «Cierre»: el banco da el saldo del final del día anterior. Los movimientos pendientes no cuentan. Importes en " + (SIMB[r.div] || r.div) + "."
+      + (ant ? " Antes del " + fechaC(ant) + ", reconstruido." : ""))];
+}
+const hoyISO = () => new Date().toISOString().slice(0, 10);
+(function () { const st = document.createElement("style"); st.textContent = `
+.r17t td,.r17t th{font-size:13px}.r17t td:first-child{font-size:14px}.r17t th{font-size:12px}
+.r17t .r17d{display:inline-flex;align-items:center}.r17t .r17e{font-size:11px;color:var(--te);margin-left:8px;font-weight:400}
+.r17t:not(.dos) td:first-child{white-space:normal}.r17t:not(.dos) .r17e{display:block;margin:0}
+.r17t tr.rec td{color:var(--te)}.r17t tr[data-i]{cursor:pointer}
+.r17t i.r17p{display:inline-block;width:8px;height:8px;border-radius:4px;background:var(--ambar,#FF9500);margin-right:6px}
+.r17t.dos tr.v2 td{font-size:12px;padding:0 1px;letter-spacing:-.25px}.r17t.dos th{font-size:11px;padding:0 2px}`; document.head.append(st); })();
+Object.assign(EN, {"Saldos y movimientos": "Balances and transactions", "Saldos y movimientos: todo cuadra ✓": "Balances and transactions: all good ✓", "Saldos y movimientos: 1 descuadre": "Balances and transactions: 1 mismatch",
+  "Anterior": "Previous", "Antes": "Before", "Banco": "Bank", "Dif.": "Diff.", "Neto": "Net", "Esperado": "Expected", "Registrado": "Recorded", "Diferencia": "Difference", "reconstruido": "rebuilt", "primera foto": "first snapshot", "posible pendiente": "possibly pending",
+  "no cuadra": "doesn't match", "Aún sin comprobar": "Not checked yet", "1 día comprobado": "1 day checked", "Aún no hay saldos guardados.": "No balances saved yet.",
+  "Comprueba día a día el saldo con tus movimientos": "Checks your balance against your transactions, day by day",
+  "Cada día con saldo guardado se compara con el anterior: lo que cambió el saldo tiene que ser lo que suman tus movimientos de esa cuenta. Importes en la moneda de cada cuenta.": "Each day with a saved balance is compared with the previous one: the change in balance must equal the sum of that account's transactions. Amounts in each account's currency."});
+EN_RE.unshift([/^Saldos y movimientos: (\d+) descuadres$/, "Balances and transactions: $1 mismatches"], [/^(\d+) días comprobados$/, "$1 days checked"],
+  [/^Empezamos a comprobar desde el (.+): necesito al menos dos días con saldo guardado\.$/, (m, d) => "Checking starts on " + trad(d) + ": I need at least two days with a saved balance."],
+  [/^(\d+) días? comprobados? · (.+)\. Toca un día para ver sus movimientos\.$/, (m, n, x) => n + (n === "1" ? " day" : " days") + " checked · " + x.replace(/(\d+) descuadres?/, (z, k) => k + (k === "1" ? " mismatch" : " mismatches")).replace("todo cuadra", "all good") + ". Tap a day to see its transactions."],
+  [/^(\d+) (\S+) · cierre$/, "$1 $2 · close"],
+  [/^Antes: saldo anterior; Banco: saldo guardado; Dif\.: diferencia\. En gris, los días sin saldo guardado: (.+)$/, (m) => "Before: previous balance; Bank: saved balance; Diff.: difference. " + trad(m.replace(/^Antes: saldo anterior; Banco: saldo guardado; Dif\.: diferencia\. /, ""))],
+  [/^En gris, los días sin saldo guardado: (.+)$/, (m) => "In grey, days without a saved balance: rebuilt from your transactions. “Close”: the bank gives the balance at the end of the previous day. Pending transactions don't count." + (/Antes del (.+), reconstruido\./.test(m) ? " Before " + trad(/Antes del (.+), reconstruido\./.exec(m)[1]) + ", rebuilt." : "")]);
 //FIN-R7-JS
 if (ONB) BIENVENIDA.iniciar(); else { if (window.ONB_EVENTO) inicioBancoAj(); pintar(); }
 </script>
