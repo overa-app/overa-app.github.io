@@ -528,7 +528,7 @@ function alEvento(id, d) {
 // datos de ejemplo: entrar (desde Ajustes o la bienvenida) y salir. Van aparte (Gastos/demo/): tus datos no se tocan
 function entrarDemo(conj) { clearTimeout(tG); hostEnviar("gastos://demo?conjunta=" + (conj ? 1 : 0) + "&idioma=" + (AJ.idioma === "en" ? "en" : "es") + "&moneda=" + MON); }
 function salirDemo() { hostEnviar("gastos://salirdemo"); }
-const VERSION = "Overa 2026.12.10-9";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
+const VERSION = "Overa 2026.12.10-10";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
 // Orden dentro de un mismo día (el banco solo manda la fecha): 1) la hora, si la hay; 2) en Revolut, su identificador,
 // que crece con el tiempo (comprobado: nunca contradice las fechas); 3) cuándo apareció al actualizar («visto»):
 // si refrescas y salen 2 nuevos, esos van por encima de los que ya estaban.
@@ -952,7 +952,21 @@ if (CFG.reglas_genericas && CFG.fijos_genericos) {
   if (nuevo) setTimeout(() => guardar(), 0);
 }
 // Ingresos de una instalación nueva: «Nómina» solo si el concepto lo dice; si no, «Ingresos» (sin el código del banco en mayúsculas)
-const catIngreso = (m) => !CFG.reglas_genericas || clas(m) !== "ingreso" ? null : /n[oó]mina|salario|salary|payroll|wages/i.test(m.concepto || "") ? "Nómina" : "Ingresos";
+// r18 · categorías de ingresos (las suyas, distintas de las de gastos). Solo los ingresos (clase «ingreso») llevan una: las devoluciones
+// (de amigos, de comercios, de empresa) netean gastos y los traspasos entre tus cuentas van aparte, como siempre. Se detecta por el concepto
+// (y quien lo manda); lo que no encaja, «Otros ingresos» (nunca por nombres de personas). Si la cambias en la ficha, va en AJ.categoria
+const CATS_ING = ["Nómina", "Trabajo por cuenta propia", "Prestaciones y ayudas", "Inversiones", "Alquileres", "Devoluciones de Hacienda", "Regalos y familia", "Ventas", "Otros ingresos"];
+const ICO_ING = {"Nómina": "💼", "Trabajo por cuenta propia": "🧑‍💻", "Prestaciones y ayudas": "🏛️", "Inversiones": "📈", "Alquileres": "🏠", "Devoluciones de Hacienda": "🧾", "Regalos y familia": "🎁", "Ventas": "🏷️", "Otros ingresos": "💶"};
+// gama de verdes (claro y oscuro), cada una con su tono; «Otros ingresos», la más apagada
+const COL_ING = {"Nómina": ["#1F9D50", "#30C463"], "Trabajo por cuenta propia": ["#56B97A", "#6FD392"], "Prestaciones y ayudas": ["#8FCFA5", "#3E8E5D"], "Inversiones": ["#0E6B3B", "#9BE3B4"],
+  "Alquileres": ["#B4DFC1", "#2F6E48"], "Devoluciones de Hacienda": ["#3E8E5D", "#56B97A"], "Regalos y familia": ["#CDEBD6", "#24573A"], "Ventas": ["#2B7A4B", "#B4DFC1"], "Otros ingresos": ["#D3E3D8", "#4A5A50"]};
+const colIng = (k) => (COL_ING[k] || COL_ING["Otros ingresos"])[temaOscuro() ? 1 : 0];
+const catIngAuto = (m) => { const t = (m.concepto || "") + " " + (m.motivo === "devolución de Hacienda" ? "aeat" : "");
+  return /n[oó]mina|salario|salary|payroll|wages/i.test(t) ? "Nómina" : /inter[eé]s|interest|dividend|cashback/i.test(t) ? "Inversiones"
+    : /\b(aeat|hmrc)\b|agencia tributaria|tax refund|devoluci[oó]n (de )?(la )?(renta|irpf)/i.test(t) ? "Devoluciones de Hacienda"
+    : /\bsepe\b|pensi[oó]n|\bdwp\b|\bbeca\b|prestaci[oó]n|subsidio|universal credit|child benefit/i.test(t) ? "Prestaciones y ayudas"
+    : /rent received|alquiler cobrado|cobro (de )?alquiler/i.test(t) ? "Alquileres" : /wallapop|vinted|ebay/i.test(t) ? "Ventas" : "Otros ingresos"; };
+const catIngreso = (m) => clas(m) !== "ingreso" ? null : CATS_ING.includes(AJ.categoria[m.id]) ? AJ.categoria[m.id] : catIngAuto(m);
 
 // a qué categoría va cada movimiento para "en qué se ha ido" (null = te devuelven / no cuenta)
 function catGasto(m) {
@@ -2551,7 +2565,7 @@ function exportarExcel() {
   for (const ms of Object.values(porMesXl)) ms.forEach((m) => { parteXl[m.id] = partesRes(m).reduce((a, [, x]) => a + x, 0); });   // r11b · D-2: cada fila con sus céntimos, sin reparto
   for (const m of ordenXl) { const cu = cuentaDe(m), sg = m.signo === "C" ? 1 : -1, st = SUBTIPOS_XL[subtipoXl(m)] || SUBTIPOS_XL.trasp;
     const sk = subtipoXl(m);   // r9 H-8: los movimientos internos (entre tus cuentas, a la conjunta, divisa, ahorro) van sin categoría
-    filas.push([m.fecha, fechaApp(m), mesDe(m), tx(cu.nombre), cu.banco, tx(nombreMov(m)), ["trasp", "conj", "divisa", "inv"].includes(sk) ? "" : sk === "ing" ? (catIngreso(m) === "Nómina" || /n[oó]mina|salario|salary|payroll|wages/i.test(m.concepto || "") ? tx("Nómina") : "") : tx(catCorta(catDe(m))), /* r11a · H-5: un ingreso, con su tipo («Nómina») o vacío; nunca «Otros» */ st[en ? 2 : 0], st[en ? 3 : 1], ...(usaReemb ? reemb(m) : []),
+    filas.push([m.fecha, fechaApp(m), mesDe(m), tx(cu.nombre), cu.banco, tx(nombreMov(m)), ["trasp", "conj", "divisa", "inv"].includes(sk) ? "" : sk === "ing" ? (catIngreso(m) ? tx(catIngreso(m)) : "") :   /* r18: la categoría de ingreso */ tx(catCorta(catDe(m))), /* r11a · H-5: un ingreso, con su tipo («Nómina») o vacío; nunca «Otros» */ st[en ? 2 : 0], st[en ? 3 : 1], ...(usaReemb ? reemb(m) : []),
       num(sg * Math.abs(m.importe)), m.divisa, num(sg * m.eur), num(parteXl[m.id]), AJ.notas[m.id] || ""]); }   // r10b · D-6: «Tu parte» en todas las filas (como Resumen): la columna suma el Resultado del mes
   const csv = "\ufeff" + filas.map((f) => f.map(cel).join(SEP)).join("\r\n"), nombre = NOMBRE_APP + " " + new Date().toISOString().slice(0, 10) + ".csv";
   if (HOST === "scriptable") { hostEnviar("gastos://exportar?n=" + encodeURIComponent(nombre) + "&d=" + encodeURIComponent(csv)); return; }
@@ -2588,6 +2602,17 @@ function cajaFijos(mm) {
         h("div", {class: "tx"}, h("div", {class: "t1"}, nombreMov(m)), h("div", {class: "t2"}, fechaC(m.fecha) + " · " + catCorta(catDe(m)))),
         colsNum(miles(rF[i]), null, true))),
       h("div", {class: "tot", style: "cursor:pointer", onclick: () => verMes("Fijos", (m2) => (m) => mesDe(m) === m2 && clas(m) === "fijo")}, h("span", {}, "Total fijos"), colsNum(miles(tot), null, true, "font-size:16px;font-weight:700")))];
+}
+// r18 · Mes › Ingresos: una fila por categoría de ingreso (de más a menos), en verde con «+»; tocar = sus movimientos
+function cajaIngresos(mm) {
+  const ms = MOVS.filter((m) => mesDe(m) === mm && clas(m) === "ingreso"); if (!ms.length) return null;
+  const f = (m) => m.eur * (m.grupo === "conjunta" ? 0.5 : 1), por = {};
+  for (const m of ms) { const k = catIngreso(m); por[k] = (por[k] || 0) + f(m); }
+  const filas = Object.entries(por).sort((a, b) => (a[0] === "Otros ingresos") - (b[0] === "Otros ingresos") || b[1] - a[1]), tot = filas.reduce((a, [, v]) => a + v, 0);
+  return [h("div", {class: "sec"}, h("span", {}, "Ingresos"), h("span", {}, "por categoría")),
+    h("div", {class: "card", style: "padding:0 14px"}, filas.map(([k, v]) => h("div", {class: "cm2", onclick: () => verMes(k, (m2) => (m) => mesDe(m) === m2 && clas(m) === "ingreso" && catIngreso(m) === k)},
+        h("span", {class: "ic"}, ICO_ING[k] || "💶"), h("div", {class: "cb"}, h("div", {class: "l1"}, h("span", {class: "nm"}, k), colsNum("+" + miles(v), null, true, "color:var(--verde)"))))),
+      h("div", {class: "tot", style: "cursor:pointer", onclick: () => verMes("Ingresos", (m2) => (m) => mesDe(m) === m2 && clas(m) === "ingreso")}, h("span", {}, "Total ingresos"), colsNum("+" + miles(tot), null, true, "font-size:16px;font-weight:700;color:var(--verde)")))];
 }
 // barra contra la media (AC1): escala común de la tabla; el gris es tu media; por debajo, relleno verde (o gris si ≈ media);
 // si te pasas, hasta la media en rojo claro y, tras una muesca, lo que te pasas en rojo intenso
@@ -2712,6 +2737,7 @@ function vMes() {
           h("div", {class: "tot", style: "cursor:pointer", onclick: () => verMes("Variables", (mm) => (m) => mesDe(m) === mm && esVariable(m))}, h("span", {}, "Total variable", h("span", {class: "te", style: "font-size:12px;font-weight:400;margin-left:6px"}, "en " + MS)), colsNum(miles(varFijDisp(mes).v), capsula(tv, mtv), true, "font-size:16px;font-weight:700"))]; })()));
   }
   const fj = cajaFijos(mes); if (fj) out.push(...fj);   // los fijos, aparte
+  const ci = cajaIngresos(mes); if (ci) out.push(...ci);   // r18 · los ingresos del mes, por categoría
   // al final, la lista completa del mes (con buscador, y se puede cambiar de mes con las flechas o deslizando)
   const nM = MOVS.filter((m) => mesDe(m) === mes).length;
   if (nM) out.push(h("div", {class: "card", style: "padding:0 14px"}, h("div", {class: "row", style: "color:var(--ac)", onclick: () => verMes("Movimientos", (mm) => (m) => mesDe(m) === mm)},
@@ -3279,12 +3305,13 @@ function dMovimiento(id) {
   }
   cl.push(h("div", {class: "frow"}, h("span", {class: "fl", style: "flex:1"}, "Revisado"),
     interruptor(!!AJ.revisados[m.id], () => { if (borrador) borrador.rev = true; if (AJ.revisados[m.id]) { delete AJ.revisados[m.id]; delete AJ.cierre[mesDe(m)]; } else AJ.revisados[m.id] = 1; }, "var(--verde)")));
-  cl.push(menu("Categoría", catCorta(cat), CATS.map((x) => [x, catCorta(x)]), cat,   // se ve el nombre corto; se guarda la clave
+  if (c === "ingreso") cl.push(menu("Categoría", catIngreso(m), CATS_ING.map((x) => [x, x]), catIngreso(m), (v) => { if (v === catIngAuto(m)) delete AJ.categoria[m.id]; else AJ.categoria[m.id] = v; }));   // r18: la lista de ingresos
+  else cl.push(menu("Categoría", catCorta(cat), CATS.map((x) => [x, catCorta(x)]), cat,   // se ve el nombre corto; se guarda la clave
     (v) => { AJ.categoria[m.id] = v;
     for (const g of Object.values(AJ.grupos_reemb || {})) if (g.ids.includes(m.id)) for (const id of g.ids) AJ.categoria[id] = v;   // en un grupo de reembolso, todos a la vez
     if (esPersona(m) && v !== PERSONAS) { AJ.cat_concepto = AJ.cat_concepto || {}; for (const w of palabrasConcepto(m)) AJ.cat_concepto[w] = v; } }));
   const nTodos = MOVS.filter((x) => comercio(x) === k).length;
-  if (AJ.categoria[m.id] && nTodos > 1) cl.push(h("button", {class: "frow link", style: "width:100%;border-left:0;border-right:0;border-bottom:0;background:none;color:var(--ac);font-size:15px", onclick: () => {
+  if (c !== "ingreso" && AJ.categoria[m.id] && nTodos > 1) cl.push(h("button", {class: "frow link", style: "width:100%;border-left:0;border-right:0;border-bottom:0;background:none;color:var(--ac);font-size:15px", onclick: () => {
     AJ.cat_comercio[k] = cat; for (const x of MOVS) if (comercio(x) === k) delete AJ.categoria[x.id]; guardar(); pintar(); }}, `Usar «${catCorta(cat)}» en los ${nTodos} de ${nombreMov(m)}`));
   cl.push(menu("Cuenta en el mes", nomMes(mesDe(m)) + (mesDe(m).slice(0, 4) !== MES_HOY.slice(0, 4) ? " " + mesDe(m).slice(0, 4) : ""),
     mesesAlrededor(m.mes).map((x) => [x, nomMes(x) + " " + x.slice(0, 4) + (x === m.mes ? " (el del banco)" : "")]), mesDe(m),
@@ -3474,7 +3501,7 @@ function vIngresos() {
         scrollTo(0, y); }}, p && !sl ? "" : "✓"))(selIng.has(m.id)),
       h("div", {class: "tx", style: "cursor:pointer"}, h("div", {class: "t1"}, nombreMov(m)),
         h("div", {class: "t2", style: "display:flex;align-items:center;gap:5px;white-space:nowrap;overflow:hidden"}, chipCuenta(m),
-          h("span", {style: "overflow:hidden;text-overflow:ellipsis"}, cpt ? [h("i", {}, cpt), " · " + fechaC(m.fecha)] : fechaC(m.fecha)))),
+          h("span", {style: "overflow:hidden;text-overflow:ellipsis"}, c === "ingreso" ? catIngreso(m) + " · " + fechaC(m.fecha) : cpt ? [h("i", {}, cpt), " · " + fechaC(m.fecha)] : fechaC(m.fecha)))),   // r18: el ingreso, con su categoría
       h("span", {class: "v"}, "+" + enDiv(m.importe, m.divisa)),
       // ingreso → devolución → empresa (si está activado) → ingreso
       h("button", {class: "circ " + (c === "empresa" ? "em" : c === "neteo" ? "d" : "i"), "aria-label": c === "empresa" ? "Te lo paga tu empresa" : c === "neteo" ? "Te lo devuelven" : "Ingreso real",
@@ -6383,7 +6410,7 @@ function grafR7(cfg) {
   // r13 · BP-3: lo más grande abajo y lo más pequeño arriba, en el MISMO orden en todas las columnas: se ordena una vez por el
   // total de los meses que se ven. «Otros», siempre arriba. El primer trozo de la lista es el de abajo; la leyenda, en ese orden (de abajo arriba)
   if (cfg.orden !== false) { const vs = visibles(), nom = capas.filter((s) => s.k !== "_otros").sort((a, b) => sumS(b, vs) - sumS(a, vs)), ot = capas.filter((s) => s.k === "_otros");
-    capas.length = 0; capas.push(...nom, ...ot); }
+    capas.length = 0; capas.push(...nom.filter((s) => !s.alFinal), ...nom.filter((s) => s.alFinal), ...ot); }   // «Otros ingresos» (alFinal), arriba, como «Otros»
   const capasLey = capas;
   const tot = (mm) => capas.reduce((a, s) => a + Math.max(0, s.vals[mm] || 0), 0);
   // r13b · cfg.neto (por cuenta y por banco): una cuenta en negativo en un mes (le entraron devoluciones y no tuvo gastos) no se pinta:
@@ -6728,7 +6755,7 @@ function vSugerencias() {
 // y tocar «Variables» o «Fijos» en la leyenda deja solo esa (con su raya de presupuesto si es Variables).
 // r8 · lo aprobado: T-1 (segmentado Gastos · Ingresos · Ahorro · Saldo, Gastos por defecto) y, dentro de Gastos, T1-a (Todos · Variables · Fijos).
 // Se recuerda en AJ.evo_tipo, AJ.evo_mostrar, AJ.evo_ver (Gastos), AJ.evo_ver_ing y AJ.evo_ver_saldo
-var R8 = {tipo: AJ.evo_tipo || "gastos", estilo: "T-1", t1: "a", verI: AJ.evo_ver_ing || "total", verS: AJ.evo_ver_saldo || "cuenta"};
+var R8 = {tipo: AJ.evo_tipo || "gastos", estilo: "T-1", t1: "a", verI: AJ.evo_ver_ing === "tipo" || !AJ.evo_ver_ing ? "categoria" : AJ.evo_ver_ing, verS: AJ.evo_ver_saldo || "cuenta"};
 if (AJ.evo_mostrar) vistaEvo = AJ.evo_mostrar;
 const TIPOS8 = [["gastos", "Gastos"], ["ingresos", "Ingresos"], ["ahorro", "Ahorro"], ["saldo", "Saldo"]];
 const COL8 = {gastos: "var(--per)", ingresos: "var(--verde)", ahorro: "#30B0C7", saldo: "#8E8E93"};
@@ -6812,10 +6839,15 @@ function vistaGastos8(cab0) {
 function vistaIngresos8(cab0) {
   const ms = meses8(), por = R8.verI, S = {};
   for (const m of MOVS) { const v = ingMov8(m); if (!v || !ms.includes(mesDe(m))) continue; const c = CUENTAS[m.cid] || {};
-    const [k, n, col] = por === "cuenta" ? [m.cid, nomCta8(c), colorCuentaG(c)] : por === "tipo" ? (catIngreso(m) ? ["nom", catIngreso(m), "var(--verde)"] : ["otr", "Otros ingresos", "#86D69B"]) : ["t", "Ingresos", "var(--verde)"];
-    const s = S[k] || (S[k] = {k, nombre: n, color: col, vals: {}}); s.vals[mesDe(m)] = (s.vals[mesDe(m)] || 0) + v; }
-  const cab = [...(cab0 || []), h("span", {class: "mu", style: "font-size:13px"}, "Ver por"), menuR7({total: "Total", cuenta: "Cuenta", tipo: "Tipo"}[por], [["total", "Total"], ["cuenta", "Cuenta"], ["tipo", "Nómina / otros"]], por, (v) => { R8.verI = v; AJ.evo_ver_ing = v; guardar(); })];
-  return grafR7({id: "ing" + por, meses: ms, series: Object.values(S), cab, otros: "Otros"});
+    // r18 · por categoría de ingreso, en verdes; «Otros ingresos», siempre arriba
+    const ci = catIngreso(m) || "Otros ingresos";
+    const [k, n, col] = por === "cuenta" ? [m.cid, nomCta8(c), colorCuentaG(c)] : por === "categoria" ? ["i:" + ci, ci, colIng(ci)] : ["t", "Ingresos", "var(--verde)"];
+    const s = S[k] || (S[k] = {k, nombre: n, color: col, vals: {}, alFinal: n === "Otros ingresos" && por === "categoria"}); s.vals[mesDe(m)] = (s.vals[mesDe(m)] || 0) + v; }
+  // con una sola categoría en los meses que se ven, una barra con el total (en verde)
+  if (por === "categoria") { const vis = ms.slice(-4), conV = Object.values(S).filter((s) => vis.some((mm) => (s.vals[mm] || 0) > 0.5));
+    if (conV.length <= 1) { const t = {k: "t", nombre: "Ingresos", color: "var(--verde)", vals: {}}; for (const s of Object.values(S)) for (const [mm, v] of Object.entries(s.vals)) t.vals[mm] = (t.vals[mm] || 0) + v; for (const k in S) delete S[k]; S.t = t; } }
+  const cab = [...(cab0 || []), h("span", {class: "mu", style: "font-size:13px"}, "Ver por"), menuR7({total: "Total", cuenta: "Cuenta", categoria: "Categoría"}[por], [["total", "Total"], ["cuenta", "Cuenta"], ["categoria", "Categoría"]], por, (v) => { R8.verI = v; AJ.evo_ver_ing = v; guardar(); })];
+  return grafR7({id: "ing" + por, meses: ms, series: Object.values(S), cab, otros: por === "categoria" ? "Otras" : "Otros"});
 }
 function vistaAhorro8(cab0) {
   // r10b · D-2: Ahorro sale de las mismas cuentas que Resumen (ingresos + gastos, sin redondear antes): Ahorro = Resultado − Traspasos, al euro
@@ -7257,6 +7289,12 @@ EN_RE.unshift([/^Saldos y movimientos: (\d+) descuadres$/, "Balances and transac
   [/^(\d+) (\S+) · cierre$/, "$1 $2 · close"],
   [/^Antes: saldo anterior; Banco: saldo guardado; Dif\.: diferencia\. En gris, los días sin saldo guardado: (.+)$/, (m) => "Before: previous balance; Bank: saved balance; Diff.: difference. " + trad(m.replace(/^Antes: saldo anterior; Banco: saldo guardado; Dif\.: diferencia\. /, ""))],
   [/^En gris, los días sin saldo guardado: (.+)$/, (m) => "In grey, days without a saved balance: rebuilt from your transactions. “Close”: the bank gives the balance at the end of the previous day. Pending transactions don't count." + (/Antes del (.+), reconstruido\./.test(m) ? " Before " + trad(/Antes del (.+), reconstruido\./.exec(m)[1]) + ", rebuilt." : "")]);
+// ================= r18 · categorías de ingresos (la lista y los textos en inglés; lo demás va en el núcleo y en r8_tipo) =================
+Object.assign(EN, {"Nómina": "Salary", "Trabajo por cuenta propia": "Self-employment", "Prestaciones y ayudas": "Benefits and grants", "Inversiones": "Investments",
+  "Alquileres": "Rental income", "Devoluciones de Hacienda": "Tax refunds", "Regalos y familia": "Gifts and family", "Ventas": "Sales", "Otros ingresos": "Other income",
+  "por categoría": "by category", "Total ingresos": "Total income", "Otras": "Other"});
+EN_RE.unshift([/^Nómina · (.+)$/, (m, f) => "Salary · " + trad(f)], [/^(Trabajo por cuenta propia|Prestaciones y ayudas|Inversiones|Alquileres|Devoluciones de Hacienda|Regalos y familia|Ventas|Otros ingresos) · (.+)$/, (m, c, f) => trad(c) + " · " + trad(f)]);
+EN_RE.unshift([/^Otras \((\d+)\)$/, "Other ($1)"]);
 //FIN-R7-JS
 if (ONB) BIENVENIDA.iniciar(); else { if (window.ONB_EVENTO) inicioBancoAj(); pintar(); }
 </script>

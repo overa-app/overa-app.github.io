@@ -373,6 +373,8 @@ function clasificar(cfg, conjunta, t, banco, bancos) {
   const restar = r.restar_lo_que_paga_pareja != null ? r.restar_lo_que_paga_pareja : (cfg.pareja || {}).restar != null ? cfg.pareja.restar : true;
   if (dePareja && !conjunta) return restar ? ["neteo", "te lo paga " + pj.largo] : ["ingreso", pj.largo];
   if (r.amigos.length && contiene(txt, r.amigos)) return ["neteo", "te lo devuelve un amigo"];
+  // r18 · una devolución de Hacienda es un ingreso (categoría «Devoluciones de Hacienda»), no la devolución de un gasto
+  if (/\b(aeat|hmrc)\b|agencia tributaria|tax refund/i.test(txt)) return ["ingreso", "devolución de Hacienda"];
   if (contiene(txt, r.restan)) return ["neteo", "Bizum, transferencia o devolución"];
   if (rem.some((x) => /^from\s/i.test(x))) return ["neteo", "transferencia de alguien"];   // Revolut (API): «From NOMBRE S»
   if (r.resto === "restar") return ["neteo", "resto de ingresos"];
@@ -953,6 +955,10 @@ function movimientosDemo(o) {
     const f = iso(d), dia = d.getDate(), dow = d.getDay(), mesesAtras = (d1.getFullYear() - d.getFullYear()) * 12 + d1.getMonth() - d.getMonth();
     if (rol === "principal") {
       if (dia === 1) tx(f, W.nomina[2], false, W.nomina[0], W.nomina[1]);
+      // r18 · ingresos de otras categorías (inventados): intereses cada mes, una venta y una devolución de Hacienda
+      if (dia === 28) tx(f, Math.round(entre(2, 6) * 100) / 100, false, W.pais === "GB" ? "Interest earned" : "Intereses cuenta remunerada", [W.pais === "GB" ? "Savings interest" : "Intereses"]);
+      if (dia === 16 && mesesAtras === 1) tx(f, 45, false, W.pais === "GB" ? "Vinted" : "Wallapop", [W.pais === "GB" ? "Vinted payout" : "Wallapop venta"]);
+      if (dia === 20 && mesesAtras === 2) tx(f, W.pais === "GB" ? 280 : 312.4, false, W.pais === "GB" ? "HMRC" : "AEAT", [W.pais === "GB" ? "HMRC tax refund" : "AEAT Devolución IRPF"]);
       if (dia === 1 && !conPareja) tx(f, W.alquiler[2], true, W.alquiler[0], [W.alquiler[1]]);
       // con conjunta, cada uno aporta lo que cuesta la mitad de la cuenta (alquiler, recibos y la compra): así no se vacía
       if (dia === 2 && otro) tx(f, conPareja ? W.aportacion : 300, true, yo, [W.traspaso(otro)]);
