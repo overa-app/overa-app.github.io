@@ -33,7 +33,7 @@ const C = {   // mismos colores que la app
   verde: new Color("#28A745"), ambar: new Color("#E08A00"), rojo: new Color("#FF3B30"),
   tVerde: new Color("#E4F4EA"), tAmbar: new Color("#FFF1D6"), tRojo: new Color("#FDE7E6"),
   exceso: new Color("#9E2F2F"), fondo: new Color("#FFFFFF"), texto: new Color("#000000"),
-  tenue: new Color("#8E8E93"), pista: new Color("#EDEDF2"),
+  tenue: new Color("#8E8E93"), pista: new Color("#EDEDF2"), marca: new Color("#3A3A3C"),
 };
 const TINTE = {verde: C.tVerde, ambar: C.tAmbar, rojo: C.tRojo, gris: C.pista};
 C.gris = C.tenue;   // r6 · sin presupuesto: pastilla gris, como en Mes (mismos grises que ya usa el widget)
@@ -91,7 +91,7 @@ function dibujarBarra(W, alto, g, p, color, marca) {
   if (marca != null) {
     const x = Math.min(Math.max(marca * W, 5), W - 5), t = new Path();
     t.addLines([new Point(x - 5, 0), new Point(x + 5, 0), new Point(x, 6)]); t.closeSubpath();
-    dc.addPath(t); dc.setFillColor(new Color("#3A3A3C")); dc.fillPath();
+    dc.addPath(t); dc.setFillColor(C.marca); dc.fillPath();
   }
   return dc.getImage();
 }
@@ -173,7 +173,7 @@ const w = new ListWidget();
 // opciones elegidas en la app (Ajustes › Widget): qué barras, pastilla €/día, límite, días que quedan y fondo
 const O = Object.assign({personal: true, conjunta: true, global: false, dia: true, limite: true, quedan: true, fondo: "blanco"}, (d && d.widget) || {});
 const FONDO_APP = {azul: "#E3E9FD", gris: "#ECEDF1", verde: "#E4F5EA", rosa: "#FBE6EC", arena: "#F8EEDC"};
-if (O.fondo === "oscuro") Object.assign(C, {fondo: new Color("#1C1C1E"), texto: new Color("#FFFFFF"), pista: new Color("#3A3A3C"), tenue: new Color("#98989D")});
+if (O.fondo === "oscuro") Object.assign(C, {fondo: new Color("#1C1C1E"), texto: new Color("#FFFFFF"), pista: new Color("#3A3A3C"), tenue: new Color("#98989D"), marca: new Color("#D1D1D6")});
 else if (O.fondo === "app") C.fondo = new Color(FONDO_APP[(d && d.fondo) || "azul"] || FONDO_APP.azul);
 w.backgroundColor = C.fondo;
 const familia = config.widgetFamily || "medium";
@@ -296,6 +296,16 @@ function pintarV2(w, d) {
   const MIDE = {variable: EN ? "VARIABLE SPENDING" : "GASTO VARIABLE", total: EN ? "TOTAL SPENDING" : "GASTO TOTAL", fijos: EN ? "FIXED" : "FIJOS"}[mide];
   const MES = (EN ? MONTHS : MESES)[+d.mes.split("-")[1] - 1].toUpperCase();
   const quedanTx = EN ? (resta === 0 ? "last day" : resta === 1 ? "1 day left" : resta + " days left") : resta === 0 ? "último día" : resta === 1 ? "queda 1 día" : "quedan " + resta + " días";
+  // r18 · triangulito de «lo que tocaba llevar hoy» (día / días del mes × tope), como en el widget clásico: solo si vas gastando más rápido
+  // que el ritmo y sin pasarte del tope. En el hueco de encima de la barra (como mínimo 5 px), en #3A3A3C (en oscuro, #D1D1D6)
+  const marcaV2 = (st, ancho, hueco, c) => { const hh = Math.max(5, hueco);
+    if (!c.t || mide === "fijos" || !(c.g <= c.t && c.g > c.t * dia / dias)) { st.addSpacer(hueco); return; }
+    const fr = Math.min(1, dia / dias), th = Math.min(6, hh), tw = th * 10 / 6;
+    const dc = new DrawContext(); dc.size = new Size(ancho, hh); dc.opaque = false; dc.respectScreenScale = true;
+    const x = Math.min(Math.max(fr * ancho, tw / 2), ancho - tw / 2), t = new Path();
+    t.addLines([new Point(x - tw / 2, hh - th), new Point(x + tw / 2, hh - th), new Point(x, hh)]); t.closeSubpath();
+    dc.addPath(t); dc.setFillColor(new Color(oscIm ? "#D1D1D6" : "#3A3A3C")); dc.fillPath();
+    const im = st.addImage(dc.getImage()); im.imageSize = new Size(ancho, hh); };
   const pista = (st, ancho, alto, c) => {   // barra: pista = tope; lo gastado en su color; si te pasas, el exceso en rojo oscuro
     const b = st.addStack(); b.size = new Size(ancho, alto); b.cornerRadius = alto / 2; b.backgroundColor = P.pista; b.layoutHorizontally();
     const g = c.g, p = c.t || 0, col = P[c.color];
@@ -341,7 +351,7 @@ function pintarV2(w, d) {
       texto(cc, q >= 0 ? (EN ? " left" : " te quedan") : (EN ? " over" : " de más"), Font.systemFont(tam - 5), P.tenue); }
     else { texto(cc, EN ? eur(c.g) : miles(c.g), Font.boldSystemFont(tam), c.g > c.t && mide !== "fijos" ? P.exceso : P.texto);
       texto(cc, (mide === "fijos" ? " / ~" : " / ") + eur(c.t), Font.systemFont(tam - 4), P.tenue); }
-    if (c.t) { w.addSpacer(grande ? 4 : 3); pista(w, ancho, grande ? 10 : 9, c); }
+    if (c.t) { marcaV2(w, ancho, grande ? 4 : 3, c); pista(w, ancho, grande ? 10 : 9, c); }
   };
   const pie = () => { w.addSpacer(); const nota = sinP && mide !== "fijos" ? (EN ? "No budget" : "Sin presupuesto") : d.demo ? (EN ? "Sample data" : "Datos de ejemplo") : null;
     if (nota) { const pi = w.addStack(); pi.addSpacer(); texto(pi, nota, Font.systemFont(peq ? 9 : 10), P.tenue); pi.addSpacer(); } };
@@ -360,7 +370,7 @@ function pintarV2(w, d) {
       cabecera(MIDE.split(" ").pop(), "", 11); w.addSpacer();
       const t = texto(w, a.replace(" " + SIM, "").replace(SIM, ""), Font.boldSystemFont(40), rojoSi(cPeq, cifraPeq)); t.minimumScaleFactor = 0.5;
       texto(w, SIM + " · " + b, Font.systemFont(12), P.tenue);
-      if (cPeq.t) { w.addSpacer(8); pista(w, 126, 3, cPeq); }
+      if (cPeq.t) { marcaV2(w, 126, 8, cPeq); pista(w, 126, 3, cPeq); }
       return pie();
     }
     if (estilo === "grafica") {
@@ -371,8 +381,8 @@ function pintarV2(w, d) {
     }
     cabecera(soloPer ? MES : corto(cPeq).toUpperCase(), W.quedan !== false ? resta + " d" : "", 11); w.addSpacer();
     texto(w, a, Font.boldSystemFont(30), rojoSi(cPeq, cifraPeq)).minimumScaleFactor = 0.5;
-    texto(w, b, Font.systemFont(12), P.tenue); w.addSpacer(8);
-    if (cPeq.t) { pista(w, 126, 7, cPeq); w.addSpacer(6); }
+    texto(w, b, Font.systemFont(12), P.tenue); w.addSpacer(cPeq.t ? 2 : 8);
+    if (cPeq.t) { marcaV2(w, 126, 6, cPeq); pista(w, 126, 7, cPeq); w.addSpacer(6); }
     if (mide !== "fijos") texto(w, cifraPeq === "dia" ? eur(cPeq.g) + (cPeq.t ? " / " + eur(cPeq.t) : "") : eur(cPeq.alDia) + (EN ? "/day" : "/día") + (cPeq.limite ? " · " + (EN ? "limit " : "límite ") + eur(cPeq.limite) : ""), Font.systemFont(10.5), P.tenue);
     return pie();
   }
@@ -413,7 +423,7 @@ function pintarV2(w, d) {
       const de = fila.addStack(); de.layoutVertically();
       for (const k of ks.slice(1)) { const c = todas[k], l = de.addStack(); l.layoutHorizontally(); l.addSpacer(); texto(l, corto(c) + " ", Font.systemFont(12), P.tenue); texto(l, cifraDe(c, cifraMed)[0], Font.boldSystemFont(12), P.texto); }
       if (mide !== "fijos" && W.dia !== false) { const l = de.addStack(); l.layoutHorizontally(); l.addSpacer(); texto(l, EN ? "a day " : "al día ", Font.systemFont(12), P.tenue); texto(l, eur(c0.alDia), Font.boldSystemFont(12), P.texto); }
-      if (c0.t) { w.addSpacer(8); pista(w, ancho, 4, c0); }
+      if (c0.t) { marcaV2(w, ancho, 8, c0); pista(w, ancho, 4, c0); }
     } else {
       w.addSpacer(grande ? 10 : null);
       ks.forEach((k, i) => filaBarra(todas[k], i));
