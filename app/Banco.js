@@ -578,7 +578,8 @@ async function actualizar(env) {
   env.escribir("relleno.json", relleno);
 
   // saldos: como mucho una vez al día por cuenta (si lo lanzas tú, siempre)
-  const saldos = env.leer("saldos.json", {});
+  const saldos = env.leer("saldos.json", {}), fotos = {};   // fotos: los saldos de verdad que llegan hoy (para saldos_historico.json)
+  const hora = String(ahora.getHours()).padStart(2, "0") + ":" + String(ahora.getMinutes()).padStart(2, "0");
   for (const [uid, c] of Object.entries(estado.cuentas)) {
     const cid = cidDe(uid, c);
     if (!toca(uid, c) || bloqueadas.has(cid) || (!env.presente && (saldos[cid] || {}).consultado === hoy)) continue;
@@ -587,10 +588,14 @@ async function actualizar(env) {
       const bs = (r.balances || []).slice().sort((a, b) => (ORDEN_SALDO.indexOf(a.balance_type) + 1 || 99) - (ORDEN_SALDO.indexOf(b.balance_type) + 1 || 99));
       if (bs.length) { const b = bs[0];
         saldos[cid] = {importe: parseFloat(b.balance_amount.amount), divisa: b.balance_amount.currency, tipo: b.balance_type,
-          fecha: (b.reference_date || hoy).slice(0, 10), consultado: hoy}; }
+          fecha: (b.reference_date || hoy).slice(0, 10), consultado: hoy};
+        // «ref»: el día cuyo final refleja el saldo. CLBD (CaixaBank) es el cierre del día anterior si el banco no dice otra cosa
+        fotos[cid] = {importe: saldos[cid].importe, divisa: saldos[cid].divisa, tipo: b.balance_type, hora,
+          ref: b.reference_date ? b.reference_date.slice(0, 10) : b.balance_type === "CLBD" ? masDias(hoy, -1) : hoy}; }
     } catch (e) { /* el saldo no es imprescindible */ }
   }
   env.escribir("saldos.json", saldos);
+  try { historicoSaldos(env, fotos, hoy, avisos); } catch (e) { errores.push("Histórico de saldos: " + e.message); }
   // Solo si hay un historico.json con movimientos de Revolut sacados de sus CSV: una sola vez, cuando lo lanzas tú (no
   // cuenta en el límite), lo de Revolut de antes de «inicio» pasa a venir de la API
   const histCsv = env.presente && !relleno.revolut_api && inicio ? env.leer("historico.json", []) : [];
@@ -662,7 +667,65 @@ function construir(env, estadoAct) {
       ...(pj.nombre ? {perfil: {pareja: {nombre: pj.nombre, nombre_largo: pj.largo, en_banco: pj.en_banco}, yo: {en_banco: cfg.nombres_propios || []}}} : {}),
     },
     cuentas: Object.values(cuentas), cambios: Object.assign({}, env.leer("cambios.json", {}), {EUR: 1}), cambios_dia: env.leer("cambios_dia.json", {}), movimientos: movs,
+    // histórico de saldos por cuenta y día (para «Saldo al empezar / al acabar» del Desglose; la app aún no lo pinta)
+    ...(() => { const h = env.leer("saldos_historico.json", {}); return Object.keys(h).length ? {saldos_hist: h} : {}; })(),
   };
+}
+
+// ---- Histórico de saldos: saldos_historico.json = {cid: {"AAAA-MM-DD": {importe, divisa, tipo, hora, ref} | {importe, divisa, ref, reconstruido: true}}}
+// · Cada consulta a la API deja la foto de ese día (la última del día manda). Las fotos antiguas no se borran nunca.
+// · Los días sin foto se reconstruyen con los movimientos (importe firmado en la divisa de la cuenta), desde la foto de verdad más
+//   cercana: hacia atrás desde la siguiente o, si no hay, hacia delante desde la anterior. Las reconstruidas se rehacen en cada
+//   consulta; las de verdad nunca se tocan. «ref»: el día cuyo final refleja ese saldo (en CLBD, el día anterior a la consulta).
+// · Con dos fotos de verdad seguidas: si lo que cambió el saldo no cuadra con los movimientos entre ellas (> 0,01), un aviso.
+const MESES_CORTOS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+function historicoSaldos(env, fotos, hoy, avisos) {
+  const H = env.leer("saldos_historico.json", {}), cfg = env.leer("config.json", {}), estado = env.leer("estado.json", {});
+  const cuentas = infoCuentas(cfg, estado);
+  const movs = env.leer("historico.json", []).concat(Object.values(env.leer("cache_bancos.json", {})));
+  for (const m of movs) if (!m.cid) asignarCuenta(m, cuentas);
+  const r2 = (x) => Math.round(x * 100) / 100;
+  for (const [cid, f] of Object.entries(fotos)) {
+    const h = H[cid] = H[cid] || {};
+    // comprobación de huecos con la foto de verdad anterior (antes de guardar la de hoy)
+    const prev = Object.entries(h).filter(([d, e]) => !e.reconstruido && d < hoy).sort(([a], [b]) => a.localeCompare(b)).pop();
+    if (prev && prev[1].divisa === f.divisa && prev[1].ref < f.ref) {
+      const p = prev[1], ms = movs.filter((m) => m.cid === cid && m.divisa === f.divisa && !m.pendiente);
+      const suma = (lo, hi, inclLo, inclHi) => r2(ms.filter((m) => (inclLo ? m.fecha >= lo : m.fecha > lo) && (inclHi ? m.fecha <= hi : m.fecha < hi))
+        .reduce((a, m) => a + (m.signo === "C" ? 1 : -1) * m.importe, 0));
+      const delta = r2(f.importe - p.importe), cierre = (t) => t === "CLBD";
+      // con un saldo «de hoy» (no de cierre) los movimientos de ese mismo día pueden caer antes o después de la foto: se aceptan las dos
+      const opciones = [[false, true], ...(cierre(p.tipo) ? [] : [[true, true]]), ...(cierre(f.tipo) ? [] : [[false, false]]), ...(cierre(p.tipo) || cierre(f.tipo) ? [] : [[true, false]])];
+      const sumas = opciones.map(([a, b]) => suma(p.ref, f.ref, a, b));
+      if (!sumas.some((x) => Math.abs(x - delta) <= 0.01)) {
+        const c = cuentas[cid] || {}, sim = {EUR: "€", GBP: "£", USD: "$"}[f.divisa] || f.divisa, falta = r2(delta - sumas[0]);
+        const dia = (d) => +d.slice(8, 10) + (d.slice(5, 7) === f.ref.slice(5, 7) ? "" : " " + MESES_CORTOS[+d.slice(5, 7) - 1]);
+        avisos.push(`${c.banco || "Cuenta"} ${sim}: faltan movimientos entre el ${dia(p.ref)} y el ${+f.ref.slice(8, 10)} ${MESES_CORTOS[+f.ref.slice(5, 7) - 1]}, por ${falta < 0 ? "−" : ""}${Math.abs(falta).toFixed(2).replace(".", ",")} ${sim}`);
+      }
+    }
+    h[hoy] = f;   // la última foto del día manda
+  }
+  // reconstruir hacia atrás (y entre fotos) los días sin foto de verdad
+  for (const [cid, h] of Object.entries(H)) {
+    const reales = Object.entries(h).filter(([, e]) => !e.reconstruido).map(([d, e]) => e).sort((a, b) => a.ref.localeCompare(b.ref));
+    if (!reales.length) continue;
+    const div = reales[reales.length - 1].divisa, ms = movs.filter((m) => m.cid === cid && m.divisa === div && !m.pendiente && m.fecha);
+    const neto = {}; for (const m of ms) neto[m.fecha] = (neto[m.fecha] || 0) + (m.signo === "C" ? 1 : -1) * m.importe;
+    const dias = Object.keys(neto).sort(); if (!dias.length) continue;
+    for (const d of Object.keys(h)) if (h[d].reconstruido) delete h[d];   // se rehacen
+    const conFoto = new Set(Object.keys(h));
+    for (let d = dias[0]; d <= hoy; d = masDias(d, 1)) {
+      if (conFoto.has(d)) continue;
+      const sig = reales.find((e) => e.ref >= d) && reales.filter((e) => e.ref >= d && e.divisa === div)[0], ant = reales.filter((e) => e.ref < d && e.divisa === div).pop();
+      let v;
+      if (sig) { v = sig.importe; for (const k of dias) if (k > d && k <= sig.ref) v -= neto[k]; }
+      else if (ant) { v = ant.importe; for (const k of dias) if (k > ant.ref && k <= d) v += neto[k]; }
+      else continue;
+      h[d] = {importe: r2(v), divisa: div, ref: d, reconstruido: true};
+    }
+  }
+  env.escribir("saldos_historico.json", H);
+  return H;
 }
 
 // Importe de un movimiento en tu moneda principal: lo que pagaste en esa moneda, tal cual; lo demás, con el cambio de su día
@@ -1470,7 +1533,7 @@ async function actualizarDesdeIphone(presente, opciones) {
   return {actualizado: r.actualizado, errores: r.errores, avisos: r.avisos, nuevos: r.nuevos, limite: r.limite};
 }
 
-module.exports = {opcWidget, PALETA_WIDGET, CAT_WIDGET, renovarCuentas, infoCuentas, reglasCat, migrarRevolut, completarHistorico, actualizar, construir, calcular, convertidor, clasificar, categoria, claveRSA, firmar, tokenJWT, sha256, b64url, utf8, hex,
+module.exports = {historicoSaldos, opcWidget, PALETA_WIDGET, CAT_WIDGET, renovarCuentas, infoCuentas, reglasCat, migrarRevolut, completarHistorico, actualizar, construir, calcular, convertidor, clasificar, categoria, claveRSA, firmar, tokenJWT, sha256, b64url, utf8, hex,
   entornoScriptable, actualizarDesdeIphone,
   modoInicio, generarDemo, movimientosDemo, httpSimulado, entornoMemoria, simBancos, simClave, simCuentas, simFallo, uidDe, UUID_RE, atender, modoDe, rutasDatos, guardarWidgetFs, descargarSimulado,
   INST, RUTA, URL_PUENTE, leerVuelta, motivoEB, llamarEB, cuentasDeSesion, misBancos};
