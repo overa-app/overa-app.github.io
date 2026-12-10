@@ -528,7 +528,7 @@ function alEvento(id, d) {
 // datos de ejemplo: entrar (desde Ajustes o la bienvenida) y salir. Van aparte (Gastos/demo/): tus datos no se tocan
 function entrarDemo(conj) { clearTimeout(tG); hostEnviar("gastos://demo?conjunta=" + (conj ? 1 : 0) + "&idioma=" + (AJ.idioma === "en" ? "en" : "es") + "&moneda=" + MON); }
 function salirDemo() { hostEnviar("gastos://salirdemo"); }
-const VERSION = "Overa 1";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
+const VERSION = "Overa 2";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
 // Orden dentro de un mismo día (el banco solo manda la fecha): 1) la hora, si la hay; 2) en Revolut, su identificador,
 // que crece con el tiempo (comprobado: nunca contradice las fechas); 3) cuándo apareció al actualizar («visto»):
 // si refrescas y salen 2 nuevos, esos van por encima de los que ya estaban.
@@ -6382,19 +6382,26 @@ function grafR7(cfg) {
     capas.length = 0; capas.push(...nom, ...ot); }
   const capasLey = capas;
   const tot = (mm) => capas.reduce((a, s) => a + Math.max(0, s.vals[mm] || 0), 0);
+  // r13b · cfg.neto (por cuenta y por banco): una cuenta en negativo en un mes (le entraron devoluciones y no tuvo gastos) no se pinta:
+  // la barra apilada enseña las que están en positivo y la cifra de arriba es el total del mes (ya restado lo negativo); debajo, una nota
+  const negM = (mm) => cfg.neto ? cfg.series.reduce((a, s) => a + Math.min(0, s.vals[mm] || 0), 0) : 0;
+  const totN = (mm) => tot(mm) + negM(mm);
   const cols = meses.map((mm, i) => {
-    const cur = mm === MES_HOY, t = tot(mm), ing = (cfg.ing || {})[mm] || 0, aho = ing - t;
+    const cur = mm === MES_HOY, t = tot(mm), tN = totN(mm), ing = (cfg.ing || {})[mm] || 0, aho = ing - tN;
     // r11b · D-2 (opción 2): cada cifra se redondea por su cuenta (sin reparto del resto): un trozo vale lo mismo en todas las vistas
     const trozos = capas.map((s, ci) => { const v = Math.max(0, s.vals[mm] || 0); if (v < 0.5) return "";
       return `<button class="g7s" data-v="${v}" data-k="${s.k}" data-mm="${mm}" style="background:${s.color};${cur ? "background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.38) 0 4px,transparent 4px 7px);" : ""}color:${s.txt || txtSobre7(s.color)}"><span>${capas.length > 1 ? miles(v) : ""}</span></button>`; }).reverse().join("");
     const lim = (cfg.lim || {})[mm];
     const extra = cur && ["E-7", "E-9"].includes(cfg.ingModo) ? {} : g7Ing(cfg.ingModo, ing, aho, t, cur);
     return `<div class="g7c${cur ? " cur" : ""}" data-mm="${mm}" data-t="${t}" data-l="${lim || 0}" data-i="${ing}">
-      ${extra.detras || ""}<div class="g7p">${extra.arriba || ""}<b class="g7t">${t ? miles(t) : ""}</b><div class="g7b">${trozos}</div></div>${extra.lado || ""}
+      ${extra.detras || ""}<div class="g7p">${extra.arriba || ""}<b class="g7t">${tN ? miles(tN) + (tN < t - 0.5 ? "*" : "") : ""}</b><div class="g7b">${trozos}</div></div>${extra.lado || ""}
       ${lim ? `<i class="g7l" data-v="${lim}"></i><em class="g7lv" data-v="${lim}">${miles(lim)}</em>` : ""}${extra.encima || ""}</div>`; });
-  const etq = meses.map((mm) => { const ing = (cfg.ing || {})[mm] || 0, aho = ing - tot(mm);
+  const etq = meses.map((mm) => { const ing = (cfg.ing || {})[mm] || 0, aho = ing - totN(mm);
     return `<button class="g7m" data-mm="${mm}">${corto(mm)}${mm === MES_HOY ? "<small>en curso</small>" : ""}${mm === MES_HOY && cfg.ingModo === "E-9" ? "" : g7Ing(cfg.ingModo, ing, aho, tot(mm)).bajo || ""}</button>`; }).join("");
   const espejo = cfg.ingModo === "E-4" ? `<div class="g7esp">${meses.map((mm) => { const v = (cfg.ing || {})[mm] || 0; return `<div class="g7ec"><i data-v="${v}"></i><span>+${miles(v)}</span></div>`; }).join("")}</div>` : "";
+  const notaNeg = () => { if (!cfg.neto) return ""; const l = [];
+    for (const mm of visibles()) for (const s of cfg.series) if ((s.vals[mm] || 0) <= -0.5) l.push(`${s.nombre} en ${corto(mm)}: −${miles(-s.vals[mm])}`);
+    return l.length ? `<div class="xs mu g7neg" style="margin-top:6px;line-height:1.35">* Ya restado del total: ${l.join(" · ")} (devoluciones que entraron sin gastos suyos ese mes).</div>` : ""; };
   const ley = capasLey.map((s) => `<span class="g7k${G7.aislar[id] === s.k ? " on" : ""}" data-k="${s.k}"><i style="background:${s.color}"></i>${s.nombre}</span>`).join("")
     + (cfg.lim ? `<span><i class="ln linea"></i>${cfg.limNombre || "Presupuesto"}</span>` : "") + g7Ley(cfg.ingModo) + `<span class="g7en">en ${MS}</span>`;
   const desg = G7.desg && G7.desg.id === id ? (() => { const s = capas.find((x) => x.k === G7.desg.k); if (!s || !s.det) return "";
@@ -6404,7 +6411,7 @@ function grafR7(cfg) {
       ${filas.map((nm) => `<tr><td>${nm}</td>${ms.map((mm) => { const x = (s.det[mm] || []).find(([a]) => a === nm); return `<td>${x ? miles(x[1]) : "—"}</td>`; }).join("")}</tr>`).join("")}
       <tr class="tt"><td>Total</td>${ms.map((mm) => `<td>${miles(s.vals[mm] || 0)}</td>`).join("")}</tr></table></div>`; })() : "";
   const card = h("div", {class: "card g7", style: "padding:14px 16px 10px;margin-top:12px", html: `${cfg.cab ? "" : ""}<div class="g7sc" style="--vis:${vis}"><div class="g7in" style="--n:${n}">
-     <div class="g7cols">${cols.join("")}</div>${espejo}<div class="g7ms">${etq}</div></div></div><div class="leyenda g7ley">${ley}</div>${peq.size && !desg ? `<button class="g7ver" data-desg="1">Ver desglose de ${capas.find((x) => x.k === "_otros").nombre.replace(/ \((\d+)\)$/, " · $1")} ›</button>` : ""}${desg}`});
+     <div class="g7cols">${cols.join("")}</div>${espejo}<div class="g7ms">${etq}</div></div></div><div class="leyenda g7ley">${ley}</div>${notaNeg()}${peq.size && !desg ? `<button class="g7ver" data-desg="1">Ver desglose de ${capas.find((x) => x.k === "_otros").nombre.replace(/ \((\d+)\)$/, " · $1")} ›</button>` : ""}${desg}`});
   if (cfg.cab) { const cb = h("div", {class: "evoCab"}, ...cfg.cab); card.prepend(cb); }
   // ---- comportamiento: deslizar con encaje, escala a lo visible, tocar trozos y leyenda
   const sc = card.querySelector(".g7sc");
@@ -6552,15 +6559,16 @@ function mesesR7() { return MESES_LISTA.filter((mm) => mm <= MES_HOY && mm !== M
 function seriesR7(dim, vista, filtro) {
   const ms = mesesR7(), S = {};
   for (const m of MOVS) { if (!ms.includes(mesDe(m)) || (filtro && !filtro(m))) continue; const v = valR7(m, vista); if (!v) continue;
-    // r12c: lo devuelto de un grupo va a la cuenta (banco, categoría) de sus gastos, con el mismo reparto que la fila de Mes.
-    // Personal / Conjunta no: ahí manda el grupo del movimiento, como en Mes y en el widget
-    const pg = ["cuenta", "banco", "categoria"].includes(dim) ? partesGrupo(m) : null, pts = pg ? pg.map(([x, w]) => [x, w * (v / (coste(m) || v))]) : [[m, v]];
+    // r12c: en categoría, lo devuelto de un grupo va a la categoría de sus gastos, con el mismo reparto que la fila de Mes.
+    // r13b: por cuenta y por banco, NO: cada cuenta refleja solo lo que pasó en ella (la devolución resta donde entró)
+    const pg = dim === "categoria" ? partesGrupo(m) : null, pts = pg ? pg.map(([x, w]) => [x, w * (v / (coste(m) || v))]) : [[m, v]];
     for (const [x, w] of pts) { const [k, nombre, color, txt] = claveR7(x, dim); const s = S[k] || (S[k] = {k, nombre, color, txt, vals: {}});
       s.vals[mesDe(m)] = (s.vals[mesDe(m)] || 0) + w; } }
   let out = Object.values(S);
   // r9 B-3: una devolución que cae sola en su categoría (o cuenta) daba un trozo negativo, que la gráfica no pinta: el total del mes
   // salía más alto que en Resumen y el Excel. Lo negativo se resta del trozo más grande de ese mes, y el total cuadra
-  for (const mm of ms) { const neg = out.filter((s) => (s.vals[mm] || 0) < 0); if (!neg.length) continue;
+  // r13b: por cuenta y por banco, lo negativo se queda en su cuenta (grafR7 lo resta del total con una nota): no se pasa a otra
+  for (const mm of ms) { if (dim === "cuenta" || dim === "banco") break; const neg = out.filter((s) => (s.vals[mm] || 0) < 0); if (!neg.length) continue;
     let q = neg.reduce((a, s) => a + s.vals[mm], 0); neg.forEach((s) => { delete s.vals[mm]; });
     for (const s of out.filter((x) => (x.vals[mm] || 0) > 0).sort((x, y) => y.vals[mm] - x.vals[mm])) { if (q >= 0) break; const d = Math.min(s.vals[mm], -q); s.vals[mm] -= d; q += d; } }
   out = out.filter((s) => ms.some((mm) => Math.abs(s.vals[mm] || 0) >= 0.5));
@@ -6783,7 +6791,7 @@ function vistaGastos8(cab0) {
   } else if (R8.t1 === "b") {   // dos desplegables iguales: «Mostrar» y «Ver por»
     cab.push(h("span", {class: "mu", style: "font-size:13px"}, "Mostrar"), menuR7(MOS.find(([k]) => k === vistaEvo)[1], MOS, vistaEvo, (v) => { vistaEvo = v; G7.aislar = {}; }), h("span", {style: "flex:1"}), ...menuVer);
   } else cab.push(...menuVer);
-  const card = grafR7({id, meses: ms, series, orden: ver !== "tipo", lim: limR7(vistaEvo, ver), limNombre: vistaEvo === "global" ? "Presupuesto + fijos" : "Presupuesto",
+  const card = grafR7({id, meses: ms, series, orden: ver !== "tipo", neto: ver === "cuenta" || ver === "banco", lim: limR7(vistaEvo, ver), limNombre: vistaEvo === "global" ? "Presupuesto + fijos" : "Presupuesto",
     otros: vistaEvo === "fijos" ? "Otros fijos" : ver === "categoria" ? "Otras categorías" : "Otros", colorOtros: vistaEvo === "fijos" ? "#E4E7F0" : "#D9DCE6", cab,
     alAislar: ver === "tipo" && vistaEvo === "global" ? (k) => { if (k !== "var" && k !== "fij") return false; G7.aislar = {}; ponV(k === "var" ? "variables" : "fijos"); return true; } : null,
     ing: R7.ing ? Object.fromEntries(ms.map((mm) => [mm, ingresosMes(mm)])) : null, ingModo: R7.ing, ingEscala: R7.ing === "E-8"});
