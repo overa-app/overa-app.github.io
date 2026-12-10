@@ -528,7 +528,7 @@ function alEvento(id, d) {
 // datos de ejemplo: entrar (desde Ajustes o la bienvenida) y salir. Van aparte (Gastos/demo/): tus datos no se tocan
 function entrarDemo(conj) { clearTimeout(tG); hostEnviar("gastos://demo?conjunta=" + (conj ? 1 : 0) + "&idioma=" + (AJ.idioma === "en" ? "en" : "es") + "&moneda=" + MON); }
 function salirDemo() { hostEnviar("gastos://salirdemo"); }
-const VERSION = "Overa 2";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
+const VERSION = "Overa 2026.12.10-3";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
 // Orden dentro de un mismo día (el banco solo manda la fecha): 1) la hora, si la hay; 2) en Revolut, su identificador,
 // que crece con el tiempo (comprobado: nunca contradice las fechas); 3) cuándo apareció al actualizar («visto»):
 // si refrescas y salen 2 nuevos, esos van por encima de los que ya estaban.
@@ -4621,6 +4621,7 @@ function tituloDe(v) {
   if (v.t === "cuadre") return "";
   if (v.t === "lista") return v.tf ? v.tf(v.sel) : v.titulo;
   if (v.t === "resumen") return "Resumen";
+  if (v.t === "desglose") return "Desglose";
   if (v.t === "reemb") return "Reembolsos";
   if (v.t === "extras") return "Próximamente";
   if (v.t === "ajustes") return "Ajustes";
@@ -4757,7 +4758,7 @@ function construye() {
           ? dLista("Te devuelven", fueraDeComercios(v.sel || mes).map((m) => m.id), "Lo que no va a ningún comercio: devoluciones de personas sin agrupar y compras que te devolvieron enteras. Resta de tu gasto.", v)
           : dLista("Te devuelven", MOVS.filter((m) => mesDe(m) === (v.sel || mes) && clas(m) === "neteo" && !catGasto(m)).map((m) => m.id), "Lo que te han devuelto amigos" + (PAREJA.nombre_largo || PAREJA.nombre ? " u " + (PAREJA.nombre_largo || PAREJA.nombre) : "") + " este mes. Resta de tu gasto.", v))
       : v.t === "proytabla" ? (() => { soloTablaProy = true; try { return vProyeccion(); } finally { soloTablaProy = false; } })()
-      : v.t === "ocultos" ? dOcultos() : v.t === "cuadre" ? dCuadre(v.cid) : v.t === "lista" ? dLista(tituloDe(v), v.fm ? MOVS.filter(v.fm(v.sel)).map((m) => m.id) : v.ids, null, v) : v.t === "resumen" ? vResumen(v) : v.t === "reemb" ? vReembolsos(v) : v.t === "dinero" ? vDinero() : v.t === "cuadremes" ? vCuadre() : v.t === "cuadremovs" ? dCuadreMovs(v.cid) : v.t === "revint" ? vRevisionInternos() : v.t === "conjunta" ? vConjunta() : v.t === "difaport" ? vDifAport() : v.t === "extras" ? vExtras() : v.t === "ajustes" ? vAjustes() : v.t === "ajwidget" ? vAjWidget() : v.t === "ajidioma" ? vAjIdioma() : v.t === "ajbancos" ? vAjBancos() : v.t === "ajbanco" ? vAjBanco(v) : v.t === "ajbancoadd" ? vAjBancoAdd() : v.t === "ajcuenta" ? vAjCuenta(v) : v.t === "ajnombre" ? vAjNombre() : v.t === "ajpareja" ? vAjPareja() : v.t === "ajmoneda" ? vAjMoneda() : v.t === "lorenz" ? vLorenz(v) : v.t === "proyfar" ? vProyeccion("far") : v.t === "proyaj" ? vProyeccion("aj") : v.t === "rlista" ? dResLista(v) : [];
+      : v.t === "ocultos" ? dOcultos() : v.t === "cuadre" ? dCuadre(v.cid) : v.t === "lista" ? dLista(tituloDe(v), v.fm ? MOVS.filter(v.fm(v.sel)).map((m) => m.id) : v.ids, null, v) : v.t === "resumen" ? vResumen(v) : v.t === "desglose" ? vDesglose(v) : v.t === "reemb" ? vReembolsos(v) : v.t === "dinero" ? vDinero() : v.t === "cuadremes" ? vCuadre() : v.t === "cuadremovs" ? dCuadreMovs(v.cid) : v.t === "revint" ? vRevisionInternos() : v.t === "conjunta" ? vConjunta() : v.t === "difaport" ? vDifAport() : v.t === "extras" ? vExtras() : v.t === "ajustes" ? vAjustes() : v.t === "ajwidget" ? vAjWidget() : v.t === "ajidioma" ? vAjIdioma() : v.t === "ajbancos" ? vAjBancos() : v.t === "ajbanco" ? vAjBanco(v) : v.t === "ajbancoadd" ? vAjBancoAdd() : v.t === "ajcuenta" ? vAjCuenta(v) : v.t === "ajnombre" ? vAjNombre() : v.t === "ajpareja" ? vAjPareja() : v.t === "ajmoneda" ? vAjMoneda() : v.t === "lorenz" ? vLorenz(v) : v.t === "proyfar" ? vProyeccion("far") : v.t === "proyaj" ? vProyeccion("aj") : v.t === "rlista" ? dResLista(v) : [];
   } else {
     const i = MESES_LISTA.indexOf(mes);
     // con los filtros abiertos, el mes se elige en «Periodo»; eligiendo categorías o cuentas, arriba a la derecha va «OK» (como en iOS)
@@ -6855,7 +6856,7 @@ function vEvolucion() {
   out.push(...[v].flat());
   if (R8.estilo === "T-2" && sel) out.push(sel);
   if (R8.estilo === "T-5" && R8.tipo === "gastos") out.push(h("div", {class: "sec"}, h("span", {}, "Más datos")), h("div", {class: "card", style: "padding:0 14px"}, ...["ingresos", "ahorro", "saldo"].map(filaResumen8)));
-  out.push(h("div", {class: "card", style: "padding:0 14px;margin-top:14px"}, h("div", {class: "row", style: "color:var(--ac)", onclick: () => abrir({t: "resumen"})}, h("span", {style: "flex:1"}, "Ver resumen por meses"), h("span", {class: "chev"}, "›")),
+  out.push(h("div", {class: "card", style: "padding:0 14px;margin-top:14px"}, h("div", {class: "row", style: "color:var(--ac)", onclick: () => abrir({t: "desglose"})}, h("span", {style: "flex:1"}, "Desglose por meses"),   /* r16 */ h("span", {class: "chev"}, "›")),
     HAY_CONJ ? h("div", {class: "row", style: "color:var(--ac)", onclick: () => abrir({t: "conjunta", entero: 1})}, h("span", {style: "flex:1"}, "Ver cuenta conjunta"), h("span", {class: "chev"}, "›")) : null));
   return out;
 }
@@ -7010,6 +7011,123 @@ function colorCuentaG(c) { const o = temaOscuro();
   return i === 0 ? base : o ? `color-mix(in srgb, ${base} ${i === 1 ? 62 : 40}%, #1C1C1E)` : `color-mix(in srgb, ${base} ${i === 1 ? 55 : 32}%, #fff)`; }
 // PY-2: «Con tu media de 3 meses: 7.220 € en agosto 2027» (una línea); en inglés «3-month average: €7,220 by August 2027»
 EN_RE.unshift([/^Con tu media de 3 meses: ([−\d.,]+)[  ](\S+) en (.+)$/, (m, v, s, x) => "3-month average: " + (v.startsWith("−") ? "−" : "") + s + v.replace("−", "") + " by " + trad(x)]);
+// ================= r16 · «Desglose por meses» (Evolución): una cuenta, dos tablas, meses en columnas (estilo de la tabla r15 I-2) =================
+// Tabla 1 «Como en el banco»: con las fechas reales, todo lo que entra (Ingresos) y todo lo que sale (Gastos) de la cuenta, y el Neto.
+// Tabla 2 «Sin devoluciones»: las devoluciones (neteo y abonos de grupos de reembolso) no son ingresos: restan de los gastos de ESA cuenta.
+// En las dos, «Ajuste de fechas» y «Neto ajustado» solo si algún movimiento de la cuenta cuenta en otro mes (movido a mano, o una
+// devolución agrupada que cuenta en el mes de su gasto). Cifras en la moneda de la app al cambio de hoy.
+// (a) decidido: en la tabla 2, los traspasos y cambios de divisa DENTRO DEL MISMO BANCO no cuentan (van a un bloque aparte, abajo);
+//     los traspasos con OTRO banco sí cuentan como ingreso o gasto. El banco de las dos puntas sale de parejasInt (cuenta.banco).
+const DESG_T2_MISMO_BANCO_APARTE = true;
+const DESG_CONJ_MITAD = true;     // (b) pendiente: las conjuntas, ¿al ½ (como el resto de la app) o al 100 %?
+const mesReal = (m) => String(m.fecha || "").slice(0, 7) || m.mes;
+// ¿es un traspaso o un cambio dentro del mismo banco? → {mismo, dudoso, por}. Con pareja (la otra punta en otra cuenta tuya), por su banco;
+// sin pareja, por el motivo: cambio de divisa o hucha/inversión del banco → dentro; aportación a la conjunta → dentro si la conjunta es del
+// mismo banco (la de tu pareja, de fuera); un traspaso suelto → cuenta (no se sabe a qué banco va): estos últimos son los «dudosos»
+function traspasoDentro(m, par) { if (clas(m) !== "fuera") return null; const c = CUENTAS[m.cid] || {}, o = par.get(m.id);
+  if (o) return {mismo: (CUENTAS[o.cid] || {}).banco === c.banco, dudoso: false, por: "pareja"};
+  // sin pareja de parejasInt (p. ej. dos cuentas del mismo banco con el mismo número de cliente): la otra punta por cuenta (cid), importe y fechas
+  const o2 = MOVS.find((x) => x.cid !== m.cid && x.signo !== m.signo && clas(x) === "fuera" && x.divisa === m.divisa && Math.abs(Math.abs(x.importe) - Math.abs(m.importe)) < 0.01
+    && Math.abs(new Date(x.fecha) - new Date(m.fecha)) <= 4 * 864e5);
+  if (o2) return {mismo: (CUENTAS[o2.cid] || {}).banco === c.banco, dudoso: false, por: "pareja por importe"};
+  const g = grupoInt(m);
+  if (g === "divisa") return {mismo: true, dudoso: false, por: "divisa"};
+  if (esAhorroRevolut(m) || g === "inv") return {mismo: true, dudoso: true, por: "hucha o inversión"};
+  if (g === "conj") { if (c.conjunta && typeof quienAporta === "function" && quienAporta(m) === "pareja") return {mismo: false, dudoso: false, por: "aporta la pareja"};
+    return {mismo: Object.values(CUENTAS).some((x) => x.conjunta && x.banco === c.banco), dudoso: true, por: "conjunta sin pareja"}; }
+  return {mismo: false, dudoso: true, por: "traspaso sin pareja"}; }
+function cuentasDesglose() { return Object.values(CUENTAS).filter((c) => MOVS.some((m) => m.cid === c.id))
+  .sort((a, b) => MOVS.filter((m) => m.cid === b.id).length - MOVS.filter((m) => m.cid === a.id).length); }
+function datosDesglose(cid, ms) {
+  const c = CUENTAS[cid] || {}, f = c.conjunta && DESG_CONJ_MITAD ? 0.5 : 1;
+  const val = (m) => Math.abs(m.importe) * (CAMBIO[m.divisa] || ratio(m)) * f;   // al cambio de hoy
+  const sg = (m) => (m.signo === "C" ? 1 : -1) * val(m);
+  const enGrupo = new Set(Object.values(AJ.grupos_reemb || {}).flatMap((g) => g.ids));
+  const esDev = (m) => m.signo === "C" && (clas(m) === "neteo" || enGrupo.has(m.id));
+  const ms0 = MOVS.filter((m) => m.cid === cid), par = parejasInt(MOVS.filter((m) => clas(m) === "fuera"));
+  const dentro = (m) => { const t = traspasoDentro(m, par); return !!(t && t.mismo); };
+  const tabla = (incluye) => {   // incluye(m) → ¿entra en esta tabla?
+    const F = {ing: {}, gas: {}, aj: {}, te: {}, ts: {}}, I = {ing: {}, gas: {}, neto: {}, aj: {}, te: {}, ts: {}, tn: {}};
+    const add = (k, mm, v, m) => { F[k][mm] = (F[k][mm] || 0) + v; (I[k][mm] = I[k][mm] || []).push(m.id); };
+    let hayAj = false;
+    for (const m of ms0) { if (!incluye(m)) continue; const mr = mesReal(m), mc = mesDe(m);
+      if (incluye === t2 && DESG_T2_MISMO_BANCO_APARTE && dentro(m)) {   // bloque aparte: no entra en el Neto de la tabla 2
+        if (ms.includes(mr)) { add(m.signo === "C" ? "te" : "ts", mr, val(m), m); (I.tn[mr] = I.tn[mr] || []).push(m.id); } continue; }
+      if (ms.includes(mr)) { (I.neto[mr] = I.neto[mr] || []).push(m.id);
+        if (incluye === t2 && esDev(m)) add("gas", mr, -val(m), m); else if (m.signo === "C") add("ing", mr, val(m), m); else add("gas", mr, val(m), m); }
+      if (mr !== mc) { if (ms.includes(mc)) { add("aj", mc, sg(m), m); hayAj = true; } if (ms.includes(mr)) { add("aj", mr, -sg(m), m); hayAj = true; } } }
+    const filas = [["Ingresos", "ing", (mm) => F.ing[mm] || 0], ["Gastos", "gas", (mm) => F.gas[mm] || 0], ["Neto", "neto", (mm) => (F.ing[mm] || 0) - (F.gas[mm] || 0)]];
+    if (hayAj) filas.push(["Ajuste de fechas", "aj", (mm) => F.aj[mm] || 0], ["Neto ajustado", "netoaj", (mm) => (F.ing[mm] || 0) - (F.gas[mm] || 0) + (F.aj[mm] || 0)]);
+    const bloque = incluye === t2 && ms.some((mm) => F.te[mm] || F.ts[mm]) ? [["Entra", "te", (mm) => F.te[mm] || 0], ["Sale", "ts", (mm) => F.ts[mm] || 0], ["Neto", "tn", (mm) => (F.te[mm] || 0) - (F.ts[mm] || 0)]] : [];
+    return {filas, I, bloque};
+  };
+  const t1 = () => true, t2 = () => true;
+  return {t1: tabla(t1), t2: tabla(t2), conj: !!c.conjunta && DESG_CONJ_MITAD, banco: c.banco || c.nombre || ""};
+}
+function vDesglose(v) {
+  const L = cuentasDesglose(); if (!L.length) return [h("div", {class: "card"}, h("div", {class: "vacio"}, "Aún no hay movimientos."))];
+  let cid = v.cid || AJ.desg_cta; if (!CUENTAS[cid] || !L.some((c) => c.id === cid)) cid = L[0].id; v.cid = cid;
+  const ms = meses8().slice(-4), D = datosDesglose(cid, ms), dos = innerWidth < 600;
+  const cab = h("div", {class: "evoCab", style: "display:flex;align-items:center;gap:6px;min-height:32px;margin:0 4px 12px"}, h("span", {class: "mu", style: "font-size:13px"}, "Cuenta"),
+    menuEvo(nombreCuentaG(CUENTAS[cid]), L.map((c) => [c.id, nombreCuentaG(c)]), cid, (x) => { v.cid = x; AJ.desg_cta = x; guardar(); }, "desg"));
+  const cifra = (k, x) => { if (Math.abs(x) < 0.5) return "–";
+    if (k === "ing" || k === "te") return "+" + miles(x);
+    if (k === "ts") return "−" + miles(x);
+    if (k === "gas") return x < 0 ? "+" + miles(-x) : miles(x);
+    return (x > 0 ? "+" : "−") + miles(Math.abs(x)); };
+  const color = (k, x) => Math.abs(x) < 0.5 || k === "te" || k === "ts" || k === "tn" ? "var(--te)" : (k === "ing" || ((k === "neto" || k === "netoaj") && x > 0)) ? "var(--verde)" : "var(--tx)";   // el bloque de traspasos, en gris: no es del Neto
+  const tabla = (T, titulo, nota, banco) => {
+    const cur = (mm) => mm === MES_HOY, th = (mm) => `<th class="${cur(mm) ? "cur" : ""}">${corto(mm)}${cur(mm) ? "<small>en curso</small>" : ""}</th>`;
+    const celdas = (k, fn) => ms.map((mm) => { const x = fn(mm), ids = k === "netoaj" ? [...(T.I.neto[mm] || []), ...(T.I.aj[mm] || [])] : (T.I[k] || {})[mm] || [];
+      const ids2 = k === "tn" ? T.I.tn[mm] || [] : ids;
+      return `<td class="${cur(mm) ? "cur" : ""}${ids2.length ? " toca" : ""}" data-k="${k}" data-mm="${mm}" style="color:${color(k, x)}">${cifra(k, x)}</td>`; }).join("");
+    const fuerte = (k) => k === "neto" || k === "netoaj";
+    const filas = T.filas.map(([n, k, fn]) => dos
+      ? `<tr class="n2${fuerte(k) ? " r16f" : ""}"><td colspan="${ms.length}">${n}</td></tr><tr class="v2${fuerte(k) ? " r16f" : ""}">${celdas(k, fn)}</tr>`
+      : `<tr class="${fuerte(k) ? "r16tot" : ""}"><td>${n}</td>${celdas(k, fn)}</tr>`).join("")
+      + (T.bloque.length ? (dos ? `<tr class="r16blq"><td colspan="${ms.length}">Traspasos y cambios dentro de ${banco}</td></tr>` : `<tr class="r16blq"><td colspan="${ms.length + 1}">Traspasos y cambios dentro de ${banco}</td></tr>`)
+        + T.bloque.map(([n, k, fn]) => dos ? `<tr class="n2 r16blf"><td colspan="${ms.length}">${n}</td></tr><tr class="v2 r16blf">${celdas(k, fn)}</tr>` : `<tr class="r16blf"><td>${n}</td>${celdas(k, fn)}</tr>`).join("") : "");
+    const card = h("div", {class: "card r16c", style: "padding:0 14px;overflow:hidden", html: `<table class="r16t${dos ? " dos" : ""}">${dos ? "" : `<colgroup><col style="width:150px">${ms.map(() => "<col>").join("")}</colgroup>`}
+      <tr>${dos ? "" : "<th></th>"}${ms.map(th).join("")}</tr>${filas}</table>`});
+    // tocar una cifra = sus movimientos
+    card.addEventListener("click", (e) => { const td = e.target.closest("td.toca"); if (!td) return; const k = td.dataset.k, mm = td.dataset.mm;
+      const ids = k === "netoaj" ? [...new Set([...(T.I.neto[mm] || []), ...(T.I.aj[mm] || [])])] : k === "tn" ? T.I.tn[mm] || [] : T.I[k][mm] || [];
+      const nom = k === "te" ? "Traspasos que entran" : k === "ts" ? "Traspasos que salen" : k === "tn" ? "Traspasos y cambios" : (T.filas.find((f) => f[1] === k) || [""])[0];
+      abrir({t: "lista", titulo: nom + " · " + nomMes(mm).toLowerCase(), ids}); });
+    return [h("div", {class: "sec"}, h("span", {}, titulo)), card, nota ? h("div", {class: "xs mu", style: "margin:6px 6px 0;line-height:1.4"}, nota) : null];
+  };
+  const pie = ["Fechas reales.", D.t1.filas.length > 3 ? "«Ajuste de fechas»: lo que la app cuenta en otro mes (lo moviste, o es una devolución agrupada que va al mes de su gasto)." : null,
+    D.conj ? "De la conjunta, tu mitad." : null, MS === "€" ? "Cifras en euros al cambio de hoy." : "Cifras en " + MS + " al cambio de hoy."].filter(Boolean).flatMap((x, i) => i ? [" ", h("span", {}, x)] : [h("span", {}, x)]);
+  return [h("div", {class: "sm mu", style: "margin:-4px 4px 10px"}, "Toca una cifra para ver sus movimientos."), cab,
+    ...tabla(D.t1, "Como en el banco", "Todo lo que entra y todo lo que sale de la cuenta, sin excepciones."),
+    ...tabla(D.t2, "Sin devoluciones", "Las devoluciones no cuentan como ingresos: restan de los gastos de esta cuenta. Los traspasos con otro banco cuentan; los de dentro de " + D.banco + " y los cambios de divisa van aparte, abajo, y no entran en el Neto.", D.banco),
+    h("div", {class: "xs mu", style: "margin:12px 6px 0;line-height:1.4"}, ...pie)];
+}
+(function () { const st = document.createElement("style"); st.textContent = `
+.r16t{width:100%;border-collapse:collapse;table-layout:fixed;font-size:14px;font-variant-numeric:tabular-nums}
+.r16t td,.r16t th{height:48px;padding:0 4px;text-align:right;white-space:nowrap;border-top:.5px solid var(--li);overflow:hidden;text-overflow:ellipsis}
+.r16t th{height:40px;border-top:0;font-weight:600;font-size:13px;color:var(--te);vertical-align:middle;line-height:14px}.r16t th small{display:block;font-weight:400;font-size:10px}
+.r16t td:first-child,.r16t th:first-child{text-align:left;padding-left:2px;font-size:15px}
+.r16t .cur{opacity:.55}
+.r16t tr.r16tot td{font-weight:700;border-top:1px solid var(--li)}
+.r16t.dos tr.n2 td{height:26px;text-align:left;padding:8px 2px 0;border-top:.5px solid var(--li);font-size:15px}
+.r16t.dos tr.v2 td{height:30px;border-top:0;padding-bottom:6px;text-align:right!important;font-size:14px}
+.r16t.dos th,.r16t.dos th:first-child{text-align:right!important}
+.r16t.dos tr.n2.r16f td{border-top:1px solid var(--li);font-weight:700}.r16t.dos tr.v2.r16f td{font-weight:700}
+.r16t tr{background:none!important}
+.r16t td.toca{cursor:pointer}
+.r16t tr.r16blq td{height:34px;border-top:1px solid var(--li);padding:12px 2px 0;text-align:left;font-size:12px;font-weight:600;color:var(--te);text-transform:uppercase;letter-spacing:.2px;white-space:normal}
+.r16t tr.r16blf td:first-child,.r16t.dos tr.n2.r16blf td{color:var(--te)}`; document.head.append(st); })();
+Object.assign(EN, {"Desglose por meses": "Breakdown by month", "Desglose": "Breakdown", "Como en el banco": "As in your bank", "Sin devoluciones": "Without refunds", "Ingresos": "Income",
+  "Gastos": "Spending", "Neto": "Net", "Ajuste de fechas": "Date adjustment", "Entra": "In", "Sale": "Out", "Neto ajustado": "Adjusted net", "Cuenta": "Account", "Toca una cifra para ver sus movimientos.": "Tap a figure to see its transactions.",
+  "Todo lo que entra y todo lo que sale de la cuenta, sin excepciones.": "Everything that comes in and goes out of the account, no exceptions.",
+  "Las devoluciones no cuentan como ingresos: restan de los gastos de esta cuenta.": "Refunds don't count as income: they reduce this account's spending."});
+EN_RE.unshift([/^Traspasos y cambios dentro de (.+)$/, (m, b) => "Transfers and exchanges within " + b]);
+Object.assign(EN, {"Fechas reales.": "Real dates.", "De la conjunta, tu mitad.": "Joint account: your half.", "Cifras en euros al cambio de hoy.": "Amounts in euros at today's rate.",
+  "«Ajuste de fechas»: lo que la app cuenta en otro mes (lo moviste, o es una devolución agrupada que va al mes de su gasto).": "“Date adjustment”: what the app counts in another month (you moved it, or it's a grouped refund that goes to its expense's month)."});
+EN_RE.unshift([/^Cifras en (\S+) al cambio de hoy\.$/, (m, s) => "Amounts in " + s + " at today's rate."],
+  [/^Las devoluciones no cuentan como ingresos: restan de los gastos de esta cuenta\. Los traspasos con otro banco cuentan; los de dentro de (.+) y los cambios de divisa van aparte, abajo, y no entran en el Neto\.$/,
+    (m, b) => "Refunds don't count as income: they reduce this account's spending. Transfers with other banks count; those within " + b + " and currency exchanges are shown apart, below, and aren't part of Net."]);
 //FIN-R7-JS
 if (ONB) BIENVENIDA.iniciar(); else { if (window.ONB_EVENTO) inicioBancoAj(); pintar(); }
 </script>
