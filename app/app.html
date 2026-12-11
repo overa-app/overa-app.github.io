@@ -451,6 +451,9 @@ body.onb #pagina,body.onb #tabs,body.onb #barra,body.onb #ptr,body.onb #debajo{d
 #onb .campos .v{font-family:ui-monospace,Menlo,monospace;font-size:10.5px;color:#1C1C1E;line-height:15px;letter-spacing:-.2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #onb .campos .v.tx{font-family:inherit;font-size:13px;color:var(--te)}
 #onb .campos button{grid-area:b;border:0;background:rgba(0,122,255,.12);color:var(--ac);font-weight:600;font-size:13px;border-radius:13px;height:26px;padding:0 12px}
+
+/* r21 · «Preparando tus movimientos…» en el botón del paso 7 */
+#onb .pie .bp .onbGira{display:inline-block;width:15px;height:15px;margin:0 8px -2px 0;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:gira .8s linear infinite}
 /*FIN-BIENVENIDA-CSS*/
 /* la misma hoja de acciones en la app (Ajustes › Bancos › Desconectar) */
 .velaj{position:fixed;inset:0;background:rgba(0,0,0,.32);z-index:60}
@@ -528,7 +531,7 @@ function alEvento(id, d) {
 // datos de ejemplo: entrar (desde Ajustes o la bienvenida) y salir. Van aparte (Gastos/demo/): tus datos no se tocan
 function entrarDemo(conj) { clearTimeout(tG); hostEnviar("gastos://demo?conjunta=" + (conj ? 1 : 0) + "&idioma=" + (AJ.idioma === "en" ? "en" : "es") + "&moneda=" + MON); }
 function salirDemo() { hostEnviar("gastos://salirdemo"); }
-const VERSION = "Overa 2026.12.11-2";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
+const VERSION = "Overa 2026.12.11-4";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
 // Orden dentro de un mismo día (el banco solo manda la fecha): 1) la hora, si la hay; 2) en Revolut, su identificador,
 // que crece con el tiempo (comprobado: nunca contradice las fechas); 3) cuándo apareció al actualizar («visto»):
 // si refrescas y salen 2 nuevos, esos van por encima de los que ya estaban.
@@ -1512,14 +1515,17 @@ function vReembPersonal(v) {
       h("span", {style: `font-size:12px;${on ? "font-weight:700;color:var(--tx)" : "color:var(--te)"}`}, corto(mm)),
       h("i", {style: `width:6px;height:6px;border-radius:3px;background:var(--ac);margin-top:-3px;visibility:${mm <= MES_HOY && reembPendiente(mm) ? "visible" : "hidden"}`})); });
   const cifra = (val, col, txt) => h("div", {}, h("div", {style: `font-size:24px;font-weight:700;letter-spacing:-.4px;color:${col}`}, dec(val) + (" " + MS)), h("div", {class: "xs mu"}, txt));   // r10a · H-5: las tres cifras con céntimos, como el neto
-  return [h("div", {class: "sm mu", style: "margin:-4px 4px 10px"}, "Toca un mes para ver debajo sus reembolsables y devoluciones."),
-    h("div", {class: "card", style: "padding:14px 14px 12px"},
-      h("div", {class: "xs mu", style: "font-weight:600;text-transform:uppercase"}, nomMes(sel)),
-      // arriba a la derecha, el neto del mes: lo que te quedó a ti (cambia al tocar otro mes)
-      h("div", {style: "display:flex;gap:22px;margin:2px 0 12px;align-items:flex-start"}, cifra(re(sel), "#E08A00", "pagaste por otros"), cifra(dvp(sel), "var(--verde)", "te devolvieron"),
-        // el neto con céntimos, como los grupos de debajo (si no, «+0,10 € de más» en un grupo y «0 €» aquí)
-        h("div", {style: "margin-left:auto;text-align:right"}, h("div", {style: "font-size:24px;font-weight:700;letter-spacing:-.4px"}, dec(Math.abs(re(sel) - dvp(sel))) + (" " + MS)),
-          h("div", {class: "xs mu"}, re(sel) - dvp(sel) >= -0.005 ? "neto · te quedó" : demas ? "neto · de más" : "neto · de otros meses"))),
+  // r21 · CB-2: tres filas tipo Cartera, nunca partidas (el nombre a la izquierda y la cifra a la derecha); sin naranja ni «Toca un mes…»
+  void cifra; const netoS = re(sel) - dvp(sel);
+  const filaCB = (n, val, col, ult) => h("div", {style: `display:flex;align-items:center;height:40px;gap:10px;white-space:nowrap;border-top:.5px solid var(--li)`},
+    h("span", {style: `flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:15px;${ult ? "font-weight:600" : ""}`}, n),
+    h("span", {style: `flex:none;font-size:16px;font-weight:${ult ? 700 : 600};color:${col}`}, val));
+  return [h("div", {class: "card", style: "padding:14px 14px 12px"},
+      h("div", {class: "xs mu", style: "font-weight:600;text-transform:uppercase;margin-bottom:6px"}, nomMes(sel)),
+      filaCB("Pagaste por otros", dec(re(sel)) + (" " + MS), "var(--tx)"),
+      filaCB("Te devolvieron", (dvp(sel) > 0.005 ? "−" : "") + dec(dvp(sel)) + (" " + MS), "var(--verde)"),
+      filaCB(netoS >= -0.005 ? "Te queda a ti" : demas ? "Te devolvieron de más" : "Te devolvieron de otros meses", (netoS >= -0.005 ? "" : "+") + dec(Math.abs(netoS)) + (" " + MS), "var(--tx)", true),
+      h("div", {style: "height:10px;border-top:.5px solid var(--li)"}),
       // r10b · D-5: las devoluciones de compras, aparte
       dvc(sel) > 0.005 ? h("div", {class: "xs mu", style: "margin:-4px 0 10px"}, "Devoluciones de compras " + dec(dvc(sel)) + (" " + MS) + " (no cuentan en el neto)") : null,
       (() => { const VIS = 4, desl = cols.length > VIS, fila = h("div", {style: "display:flex;gap:8px" + (desl ? `;box-sizing:content-box;padding:0 14px;width:calc(${cols.length / VIS} * (100% - 28px) + ${(cols.length / VIS - 1) * 8}px)` : "")}, ...cols);
@@ -1620,7 +1626,7 @@ function listaReemb(sel, ids, dif, nsr, demas = true) {
             if (aj) v.append(h("div", {style: "margin-top:4px", onclick: (e) => e.stopPropagation()}, h("input", {type: "text", inputmode: "decimal", class: "imp", style: "width:78px;font-size:14px;padding:3px 6px",
               value: (enIngles() ? String(+g.reparto[m.id] || 0) : String(+g.reparto[m.id] || 0).replace(".", ",")),
               onchange: (e) => { const x = +e.target.value.replace(",", ".").replace(/[^\d.]/g, ""); g.reparto[m.id] = isNaN(x) ? 0 : r2(x); repinta(); }})));
-            else if (v) v.append(h("div", {class: "v2", style: "color:var(--verde)"}, "↩ " + dec(eurParte(m)))); }
+            /* r21: sin «↩ x» en cada fila (cómo se reparte lo devuelto no se enseña; el reparto se calcula igual) */ }
           sg.append(f); }
         if (P && D > 0.005) { const sum = r2(P.reduce((a, [x]) => a + (+(g.reparto || {})[x.id] || 0), 0));
           sg.append(h("div", {class: "sm mu", style: "padding:8px 0;border-top:.5px solid var(--li);line-height:1.35"}, aj
@@ -1628,12 +1634,11 @@ function listaReemb(sel, ids, dif, nsr, demas = true) {
                h("div", {style: "display:flex;gap:18px;margin-top:6px"},
                  h("button", {class: "link", style: "padding:0;font-size:15px", onclick: (e) => { e.stopPropagation(); delete g.reparto; RV_AJ = null; guardar("Repartido en proporción"); repinta(); }}, "Repartir en proporción"),
                  h("button", {class: "link", style: "padding:0;font-size:15px;font-weight:600", onclick: (e) => { e.stopPropagation(); RV_AJ = null; guardar("Reparto guardado"); repinta(); }}, "Hecho"))]
-            : [(g.reparto ? "Los " + dec(D) + " " + MS + " se reparten como los ajustaste. "
-                : "Los " + dec(D) + " " + MS + " se reparten según lo que costó cada gasto (" + P.map(([, w]) => Math.round(w * 100) + "\u00a0%").join(" y ") + "). "),
-               h("button", {class: "link", style: "padding:0;font-size:inherit", onclick: (e) => { e.stopPropagation(); RV_AJ = gid; repinta(); }}, "Ajustar")])); }
+            : null)); }   /* r21: sin la línea «Los … se reparten…»; «Ajustar» va en la fila de botones */
         const acc = (t, col, fn) => h("button", {class: "link", style: `padding:0;font-size:15px;color:${col}`, onclick: (e) => { e.stopPropagation(); fn(); }}, t);
         sg.append(h("div", {style: "height:44px;display:flex;align-items:center;justify-content:space-around;border-top:.5px solid var(--li)"},
           acc("Añadir", "var(--ac)", () => { AGR = {sel: new Set(), base: b0 && esAdelanto(b0) ? b0.id : null, grupo: gid}; repinta(); }),
+          P && D > 0.005 && !aj ? acc("Ajustar", "var(--ac)", () => { RV_AJ = gid; repinta(); }) : null,
           acc(g.cerrado ? "Abrir de nuevo" : "Cerrar", "var(--ac)", () => { g.cerrado = !g.cerrado; guardar(); toast(g.cerrado ? "Grupo cerrado" : "Grupo abierto"); repinta(); }),
           acc("Deshacer", "var(--rojo)", () => { if (AGR && AGR.grupo === gid) AGR = null; deshazCat(g); delete G[gid]; REEMB_AB.delete(gid); guardar(); toast("Grupo deshecho"); repinta(); })));
       }
@@ -1867,7 +1872,8 @@ function vExtras() {
     META ? boton(META.nombre, META.sub || "", () => abrir({t: "proyfar"})) : null,
     boton("Dinero", "Saldo de tus cuentas", () => abrir({t: "dinero"})),
     boton("Cuadre de cuentas", "Saldo del banco frente a la app, mes a mes", () => abrir({t: "cuadremes"})),
-    boton("Saldos y movimientos", "Comprueba día a día el saldo con tus movimientos", () => abrir({t: "revsaldos"}))),   // r17
+    boton("Saldos y movimientos", "Comprueba día a día el saldo con tus movimientos", () => abrir({t: "revsaldos"})),   // r17
+    boton("Desglose por meses", "Gasto, ingresos y ahorro de cada mes", () => abrir({t: "desglose"}))),   // r21 · antes, en Evolución
   ];
 }
 // fondos (Ajustes): el degradado de arriba de la pantalla
@@ -2377,9 +2383,20 @@ function vAjBancos() {
   // r6 · con quién compartes (cambiar o quitar el nombre): misma fila que Idioma o Moneda
   const filaPareja = EDITA_CTA ? h("div", {class: "card", style: "padding:0 14px;margin-top:16px"}, h("div", {class: "row", onclick: () => abrir({t: "ajpareja"})},
     h("span", {style: "flex:1"}, "Compartes con"), h("span", {class: "mu", style: "margin-right:8px"}, PAREJA.nombre || "Nadie"), h("span", {class: "chev"}, "›"))) : null;
+  // r21 · cuentas conjuntas: una lista con ✓, una o varias (cada una cuenta a medias); al tocar, se reclasifica y la app se vuelve a abrir aquí
+  const todas = bs.flatMap((b) => b.cuentas.filter((c) => !c.no_usar).map((c) => Object.assign({banco: b.banco}, c)));
+  const marcaConj = async (c) => { if (GUARDANDO_AJ) return; GUARDANDO_AJ = c.id; pintar();
+    const r = await pedir("tipocuenta", {cid: c.id, tipo: c.conjunta ? "personal" : "conjunta"});
+    if (!r.ok) { GUARDANDO_AJ = null; toast("No se ha podido guardar"); pintar(); } };
+  const conjAj = EDITA_CTA && todas.length ? [h("div", {class: "sec"}, h("span", {}, "Cuentas conjuntas")),
+    h("div", {class: "card", style: "padding:0 14px"}, ...todas.map((c) => h("div", {class: "row", style: "height:56px", onclick: () => marcaConj(c)},
+      h("div", {class: "tx"}, h("div", {class: "t1", style: "font-weight:400"}, c.nombre || c.moneda), h("div", {class: "t2"}, c.banco + (c.fin ? " · ••" + c.fin : ""))),
+      GUARDANDO_AJ === c.id ? h("span", {class: "mu"}, "Guardando…") : c.conjunta ? h("span", {style: "color:var(--ac);font-weight:600"}, "✓") : null))),
+    notaAj("Marca todas las que compartes" + (PAREJA.nombre ? " con " + PAREJA.nombre : "") + ". De cada una cuenta tu mitad.")] : [];
   return [h("div", {class: "card", style: "padding:0 14px;margin-top:8px"}, ...filas),
     ...notasErrorAj([...new Set([...bs.map((b) => b.banco), ...Object.keys(CONEX_AJ)])]),
     notaAj(bs.length ? "El permiso de cada banco caduca solo (como mucho, a los 180 días). Renuévalo desde aquí y tus movimientos se conservan." : "Aún no hay ningún banco conectado."),
+    ...conjAj,
     filaPareja,
     // plan B: Safari no ha vuelto solo a Gastos
     pend ? h("div", {class: "sec"}, h("span", {}, "Conexión en curso")) : null,
@@ -2970,7 +2987,8 @@ function vRevisionInternos() {
   const lista = MOVS.filter((m) => mesDe(m) === mes && clas(m) === "fuera").sort(masReciente);
   if (!lista.length) return [h("div", {class: "card"}, h("div", {class: "vacio"}, "No hay traspasos este mes."))];
   const par = parejasInt(lista), vistos = new Set(), unidades = {};
-  for (const m of lista) { if (vistos.has(m.id)) continue; const o = par.get(m.id);
+  // r21 · una fila por movimiento: los dos lados de un traspaso ya no se juntan en una sola fila
+  for (const m of lista) { if (vistos.has(m.id)) continue; const o = null; void par;
     const ms = o ? [m, o].sort((a, b) => (a.signo === "C") - (b.signo === "C")) : [m]; ms.forEach((x) => vistos.add(x.id));
     const g = ms.map(grupoInt).sort((a, b) => GRUPOS_INT.findIndex((x) => x[0] === b) - GRUPOS_INT.findIndex((x) => x[0] === a))[0];
     (unidades[g] = unidades[g] || []).push(ms); }
@@ -3525,7 +3543,7 @@ function dOcultos() {
 }
 
 // ================= pestaña Movimientos =================
-const nuevoF = () => ({tipoS: "todos", orden: "reciente", periodo: "mes", desdeM: "", hastaM: "", desdeF: "", hastaF: "", min: "", max: "", cuentas: new Set(), cats: new Set(), tipos: new Set()});
+const nuevoF = () => ({tipoS: "todos", orden: "reciente", periodo: "todos",   /* r21 · por defecto, todos los meses */ desdeM: "", hastaM: "", desdeF: "", hastaF: "", min: "", max: "", cuentas: new Set(), cats: new Set(), tipos: new Set()});
 let F = nuevoF();
 // cada lista con buscador guarda su propia búsqueda y filtros (la de la pestaña Movimientos no se mezcla con la de una categoría)
 const CTX_BQ = {}; let ctxBQ = "tab", nBQ = 0;
@@ -3549,7 +3567,7 @@ const TIPOS_R = [["todos", "Todos"], ["gastos", "Gastos"], ["deben", "Te deben"]
 const pasaTipo = (m) => { const c = clas(m);
   switch (F.tipoS) { case "gastos": return c === "gasto" || c === "fijo"; case "devuelven": return c === "neteo"; case "ingresos": return c === "ingreso";
     case "internos": return c === "fuera"; case "deben": return !!AJ.marca[m.id] || !!(AJ.reparto[m.id] && AJ.reparto[m.id].deudas.length); default: return true; } };
-const nFiltros = () => (F.tipoS !== "todos") + (F.orden !== "reciente") + (F.periodo !== "mes") + (numF(F.min) != null) + (numF(F.max) != null) + F.cuentas.size + F.cats.size + F.tipos.size;
+const nFiltros = () => (F.tipoS !== "todos") + (F.orden !== "reciente") + (F.periodo !== "todos") + (numF(F.min) != null) + (numF(F.max) != null) + F.cuentas.size + F.cats.size + F.tipos.size;
 function textoPeriodo() {
   if (F.periodo === "todos") return "Todos los meses";
   if (F.periodo === "rango") return corto(F.desdeM || MESES_LISTA[0]) + " – " + corto(F.hastaM || MES_HOY);
@@ -3598,7 +3616,7 @@ function coincideBusq(m, q) {
 }
 let buscaMov = false;
 const busqCtx = {rev: "", ing: ""};
-const quitarFiltros = () => { Object.assign(F, {importeOn: false, tipoS: "todos", orden: "reciente", periodo: "mes", desdeM: "", hastaM: "", desdeF: "", hastaF: "", min: "", max: ""}); F.cuentas.clear(); F.cats.clear(); F.tipos.clear(); };
+const quitarFiltros = () => { Object.assign(F, {importeOn: false, tipoS: "todos", orden: "reciente", periodo: "todos", desdeM: "", hastaM: "", desdeF: "", hastaF: "", min: "", max: ""}); F.cuentas.clear(); F.cats.clear(); F.tipos.clear(); };
 // deja el buscador justo debajo de la cabecera, tapado; al deslizar hacia abajo aparece (como en Mail)
 function ocultaBusq() { verBusq = false; const b = document.getElementById("busqMov"); if (b && b.dataset.vacio) b.classList.remove("ver"); scrollTo(0, 0); }
 function revelaBusq() { const b = document.getElementById("busqMov"); if (b && b.dataset.vacio && !b.classList.contains("ver")) { b.classList.add("ver"); verBusq = true; } }
@@ -3699,7 +3717,7 @@ function vistaMovs(base) {
       fila("Ordenar", ORDENES.find((x) => x[0] === F.orden)[1], sel(ORDENES, F.orden, (v) => { F.orden = v; }), F.orden !== "reciente"),
       base ? null : fila("Periodo", F.periodo === "mes" ? nomMes(mes) : F.periodo === "rango" ? "Varios meses" : F.periodo === "fechas" ? "Entre fechas" : "Todos los meses",
         sel([["mes", nomMes(mes)], ["rango", "Varios meses"], ["fechas", "Entre fechas"], ["todos", "Todos los meses"]], F.periodo,
-          (v) => { F.periodo = v; if (v === "rango") { F.desdeM = F.desdeM || MESES_LISTA[0]; F.hastaM = F.hastaM || MES_HOY; } }), F.periodo !== "mes")];
+          (v) => { F.periodo = v; if (v === "rango") { F.desdeM = F.desdeM || MESES_LISTA[0]; F.hastaM = F.hastaM || MES_HOY; } }), F.periodo !== "todos")];
     if (F.periodo === "rango") filas.push(
       fila("Desde", nomMes(F.desdeM) + " " + F.desdeM.slice(0, 4), sel(mesesOpt, F.desdeM, (v) => { F.desdeM = v; }), false),
       fila("Hasta", nomMes(F.hastaM) + " " + F.hastaM.slice(0, 4), sel(mesesOpt, F.hastaM, (v) => { F.hastaM = v; }), false));
@@ -3724,7 +3742,7 @@ function vistaMovs(base) {
   } else if (nf) {
     const act = [];
     if (F.orden !== "reciente") act.push(["↕ " + ORDENES.find((x) => x[0] === F.orden)[1], () => { F.orden = "reciente"; }]);
-    if (F.periodo !== "mes") act.push([textoPeriodo(), () => { F.periodo = "mes"; }]);
+    if (F.periodo !== "todos") act.push([F.periodo === "mes" ? nomMes(mes) : textoPeriodo(), () => { F.periodo = "todos"; }]);
     if (numF(F.min) != null || numF(F.max) != null) act.push([(numF(F.min) != null ? "desde " + miles(numF(F.min)) + (" " + MS) : "") + (numF(F.min) != null && numF(F.max) != null ? " · " : "") + (numF(F.max) != null ? "hasta " + miles(numF(F.max)) + (" " + MS) : ""), () => { F.min = ""; F.max = ""; }]);
     for (const k of F.cats) act.push([catCorta(k), () => F.cats.delete(k)]);
     for (const k of F.tipos) act.push([TIPOS.find((x) => x[0] === k)[1], () => F.tipos.delete(k)]);
@@ -4249,7 +4267,8 @@ function grafProy(V, filas, ini, ya, hg) {
   filas.forEach((f, i) => { const x = f[V]; D.push({mm: f.mm, e: x.e + (i ? 0 : ahora.e), s: x.s + (i ? 0 : ahora.s), q: x.q, real: false}); });
   const iHoy = pas.length;
   if (selProy == null || selProy >= D.length) selProy = iHoy;
-  const MET = {gastos: ["Gastos", (d) => d.s, "#FF3B30", "#FF3B30"], ingresos: ["Ingresos", (d) => d.e, "#34C759", "#34C759"],   // r9 H-5: el orden de Evolución
+  const NEGRO = temaOscuro() ? "#FFFFFF" : "#000000";   // r21 · los gastos, en el color del texto (no en rojo), como en el resto de la app
+  const MET = {gastos: ["Gastos", (d) => d.s, NEGRO, NEGRO], ingresos: ["Ingresos", (d) => d.e, "#34C759", "#34C759"],   // r9 H-5: el orden de Evolución
     ahorro: ["Ahorro", (d) => d.e - d.s, "#34C759", "#FF3B30"], saldo: ["Saldo", (d) => d.q, acentoDe(AJ.fondo, temaOscuro()), "#FF3B30"]};   // r9 H-9: el acento del fondo elegido
   const mediaDe = (f) => pas.length ? pas.reduce((a, mm, i) => a + f(D[i]), 0) / pas.length : null;
   const nomL = (mm) => nomMes(mm) + " " + mm.slice(0, 4);
@@ -4643,6 +4662,7 @@ function tituloDe(v) {
   if (v.t === "resumen") return "Resumen";
   if (v.t === "desglose") return "Desglose";
   if (v.t === "revsaldos") return "Saldos y movimientos";
+  if (v.t === "ahorrocuadre") return "Cómo cuadra con tu saldo";   // r21
   if (v.t === "revsaldo") return CUENTAS[v.cid] ? nombreCuentaG(CUENTAS[v.cid]) : "";
   if (v.t === "reemb") return "Reembolsos";
   if (v.t === "extras") return "Próximamente";
@@ -4780,11 +4800,11 @@ function construye() {
           ? dLista("Te devuelven", fueraDeComercios(v.sel || mes).map((m) => m.id), "Lo que no va a ningún comercio: devoluciones de personas sin agrupar y compras que te devolvieron enteras. Resta de tu gasto.", v)
           : dLista("Te devuelven", MOVS.filter((m) => mesDe(m) === (v.sel || mes) && clas(m) === "neteo" && !catGasto(m)).map((m) => m.id), "Lo que te han devuelto amigos" + (PAREJA.nombre_largo || PAREJA.nombre ? " u " + (PAREJA.nombre_largo || PAREJA.nombre) : "") + " este mes. Resta de tu gasto.", v))
       : v.t === "proytabla" ? (() => { soloTablaProy = true; try { return vProyeccion(v.hogar && hogarHay20() ? "hogar" : undefined); } finally { soloTablaProy = false; } })()
-      : v.t === "ocultos" ? dOcultos() : v.t === "cuadre" ? dCuadre(v.cid) : v.t === "lista" ? dLista(tituloDe(v), v.fm ? MOVS.filter(v.fm(v.sel)).map((m) => m.id) : v.ids, null, v) : v.t === "resumen" ? vResumen(v) : v.t === "desglose" ? vDesglose(v) : v.t === "revsaldos" ? vRevSaldos() : v.t === "revsaldo" ? dRevSaldo(v) : v.t === "reemb" ? vReembolsos(v) : v.t === "dinero" ? vDinero() : v.t === "cuadremes" ? vCuadre() : v.t === "cuadremovs" ? dCuadreMovs(v.cid) : v.t === "revint" ? vRevisionInternos() : v.t === "conjunta" ? vConjunta() : v.t === "difaport" ? vDifAport() : v.t === "extras" ? vExtras() : v.t === "ajustes" ? vAjustes() : v.t === "ajwidget" ? vAjWidget() : v.t === "ajidioma" ? vAjIdioma() : v.t === "ajbancos" ? vAjBancos() : v.t === "ajbanco" ? vAjBanco(v) : v.t === "ajbancoadd" ? vAjBancoAdd() : v.t === "ajcuenta" ? vAjCuenta(v) : v.t === "ajnombre" ? vAjNombre() : v.t === "ajpareja" ? vAjPareja() : v.t === "ajmoneda" ? vAjMoneda() : v.t === "lorenz" ? vLorenz(v) : v.t === "proyfar" ? vProyeccion("far") : v.t === "proyaj" ? vProyeccion("aj") : v.t === "rlista" ? dResLista(v) : [];
+      : v.t === "ocultos" ? dOcultos() : v.t === "cuadre" ? dCuadre(v.cid) : v.t === "lista" ? dLista(tituloDe(v), v.fm ? MOVS.filter(v.fm(v.sel)).map((m) => m.id) : v.ids, null, v) : v.t === "resumen" ? vResumen(v) : v.t === "desglose" ? vDesglose(v) : v.t === "revsaldos" ? vRevSaldos() : v.t === "ahorrocuadre" ? vAhorroCuadre21(v) : v.t === "revsaldo" ? dRevSaldo(v) : v.t === "reemb" ? vReembolsos(v) : v.t === "dinero" ? vDinero() : v.t === "cuadremes" ? vCuadre() : v.t === "cuadremovs" ? dCuadreMovs(v.cid) : v.t === "revint" ? vRevisionInternos() : v.t === "conjunta" ? vConjunta() : v.t === "difaport" ? vDifAport() : v.t === "extras" ? vExtras() : v.t === "ajustes" ? vAjustes() : v.t === "ajwidget" ? vAjWidget() : v.t === "ajidioma" ? vAjIdioma() : v.t === "ajbancos" ? vAjBancos() : v.t === "ajbanco" ? vAjBanco(v) : v.t === "ajbancoadd" ? vAjBancoAdd() : v.t === "ajcuenta" ? vAjCuenta(v) : v.t === "ajnombre" ? vAjNombre() : v.t === "ajpareja" ? vAjPareja() : v.t === "ajmoneda" ? vAjMoneda() : v.t === "lorenz" ? vLorenz(v) : v.t === "proyfar" ? vProyeccion("far") : v.t === "proyaj" ? vProyeccion("aj") : v.t === "rlista" ? dResLista(v) : [];
   } else {
     const i = MESES_LISTA.indexOf(mes);
     // con los filtros abiertos, el mes se elige en «Periodo»; eligiendo categorías o cuentas, arriba a la derecha va «OK» (como en iOS)
-    const nav = CON_MES.includes(tab) ? (tab === "revision" && !ejer ? navRev() : navMes()) : null;
+    const nav = CON_MES.includes(tab) && !(tab === "movimientos" && F.periodo !== "mes") ? (tab === "revision" && !ejer ? navRev() : navMes()) : null;   // r21: en Movimientos, el mes arriba solo si filtras por mes
     const enEjer = tab === "revision" && ejer;
     if (enEjer && !soloVer) revisando = mes;
     if (enEjer) { atrasTxt = "‹ Revisión"; atrasFn = salirEjercicio; }
@@ -4796,7 +4816,7 @@ function construye() {
       onclick: () => abrir({t: "ajustes"})}, (AJ.nombre || YO.nombre || "").trim().charAt(0).toUpperCase()   // r9b · D-5: la inicial del nombre que diste; sin nombre, el icono de persona
         || h("span", {style: "display:flex", html: '<svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 20.5c.8-4 3.8-6.3 7.5-6.3s6.7 2.3 7.5 6.3z"/></svg>'})) : null;
     if (enHogar20()) sub = "Hogar";
-    cabN = [h("div", {class: "hrow"}, h("h1", {}, titulo, pillDemo()), nav || yo), ...(enEjer ? [] : lineasHogar20()), ...(enEjer ? [] : [sync])];
+    cabN = [h("div", {class: "hrow"}, h("h1", {}, titulo, pillDemo()), nav && hogarHay20() && !enEjer ? h("span", {style: "display:flex;align-items:center;gap:10px;flex:none"}, nav, botonJ20()) : nav || yo),   /* r21 · con pareja, tu inicial también junto al mes */ ...(enEjer ? [] : lineasHogar20()), ...(enEjer ? [] : [sync])];
     cuerpo = enEjer ? {gastos: () => vRevision(), ingresos: vIngresos, internos: vRevisionInternos, cuentas: vCuadre}[ejer]()
       : {evolucion: enHogar20() ? vEvolucionHogar20 : vEvolucion, mes: vMes, revision: vRevisionInicio, movimientos: vMovimientos, dinero: vDinero, proyeccion: vProyeccion, sugerencias: vSugerencias}[tab]();
   }
@@ -5273,8 +5293,9 @@ const S = {
   "6b.p3": ["Toca «Abrir» para volver", "Tap “Open” to come back"],
   "6b.btn": ["Continuar en Safari", "Continue in Safari"],
   // 7 · cuál es la conjunta
-  "7.titulo": ["¿Cuál compartes con {n}?", "Which one do you share with {n}?"],
-  "7.sub": ["Elige la cuenta conjunta.", "Choose the joint account."],
+  "7.titulo": ["¿Cuáles compartes con {n}?", "Which ones do you share with {n}?"],
+  "7.sub": ["Marca las cuentas conjuntas: una, varias o ninguna.", "Tick your joint accounts: one, several or none."],
+  "7.prep": ["Preparando tus movimientos…", "Preparing your transactions…"],
   "7.ninguna": ["Ninguna de estas", "None of these"],
   "7.nota": ["Sus gastos cuentan a medias: la mitad es tuya.", "Spending from this account is split 50/50: half counts as yours."],
   // 8 · presupuesto
@@ -5414,9 +5435,11 @@ const tienePareja = () => A().comparte === "si" && !!((AJ.perfil || {}).pareja |
 const nombrePareja = () => ((AJ.perfil || {}).pareja || {}).nombre || "";
 const bancosOk = () => (A().bancos || []).filter((b) => b.estado === "ok");
 const cuentasEncontradas = () => bancosOk().flatMap((b) => (b.cuentas || []).map((c) => Object.assign({banco: b.banco}, c)));
+// r21 · las cuentas conjuntas elegidas (ids en texto); lo de antes (una sola, «conjunta») vale igual
+const conjuntasOnb = () => { const a = A(); if (Array.isArray(a.conjuntas)) return a.conjuntas.map(String); return a.conjunta ? [String(a.conjunta)] : []; };
 function irA(p, sinHist) { const a = A(); if (!sinHist && a.paso !== p) a.hist = [...(a.hist || []), a.paso].slice(-20); a.paso = p; hojaOnb = null; guardar(); pintarOnb(true); }
 function atrasOnb() { const a = A(); const p = (a.hist || []).pop(); if (p == null) return; a.paso = p; hojaOnb = null; guardar(); pintarOnb(true); }
-function avisoOnb(txt) { toastOnb = txt; pintarOnb(); clearTimeout(avisoOnb.t); avisoOnb.t = setTimeout(() => { toastOnb = null; pintarOnb(); }, 2600); }
+function avisoOnb(txt) { banner21(txt); }   // r21 · AV-1: el banner de cristal de arriba (antes, el aviso negro de abajo)
 // el paso de la ayuda que se marca solo: 5 con la clave válida, 4 con el primer banco conectado
 const marcaAyuda = (i) => { const a = A(); a.ayuda = (a.ayuda || []).concat([false, false, false, false, false]).slice(0, 5); a.ayuda[i - 1] = true; };
 
@@ -5487,12 +5510,14 @@ P["6"] = () => {
   return `${nav(3)}<div class="cu">${cab(ic("banco"), t("6.titulo"), t("6.sub"))}${tarjeta([...bs.map(rBanco), anadir()])}${notaErr}${pegar}</div>${pie(t("btn.seguir"), "", enCurso || !bancosOk().length).replace(/<\/div>$/, sinNinguno ? `<div class="nota2" style="text-align:center;margin:10px 0 0">${t("6.nada")}</div></div>` : "</div>")}`;
 };
 P["7"] = () => {
-  const sel = A().conjunta;
-  const ctas = cuentasEncontradas().map((c) => fila(logo(c.banco), esc(c.nombre), c.id === sel ? marca : "", "", esc(c.banco) + (c.fin ? " · ••" + esc(c.fin) : ""), "conjunta", c.id));
-  ctas.push(fila(`<span class="ic">${ic("uno", 19, 2)}</span>`, t("7.ninguna"), sel === "" ? marca : "", "", "", "conjunta", ""));
+  // r21 · varias conjuntas: cada cuenta se marca y se desmarca (✓); «Ninguna de estas» las desmarca todas. «Continuar» siempre se puede
+  // tocar; mientras se preparan los movimientos, el botón lo dice y no se puede volver a tocar (antes parecía que no pasaba nada)
+  const sel = conjuntasOnb(), va = !!A().preparando;
+  const ctas = cuentasEncontradas().map((c) => fila(logo(c.banco), esc(c.nombre), sel.includes(String(c.id)) ? marca : "", "", esc(c.banco) + (c.fin ? " · ••" + esc(c.fin) : ""), "conjunta", c.id));
+  ctas.push(fila(`<span class="ic">${ic("uno", 19, 2)}</span>`, t("7.ninguna"), !sel.length ? marca : "", "", "", "conjunta", ""));
   return `${nav(3)}<div class="cu">${cab(ic("dos"), esc(t("7.titulo", {n: nombrePareja()})), t("7.sub"))}
   ${tarjeta(ctas)}
-  <div class="nota2">${t("7.nota")}</div></div>${pie(t("btn.seguir"), "", sel == null)}`;
+  <div class="nota2">${t("7.nota")}</div></div>${va ? `<div class="pie"><button class="bp dis" data-a="" aria-busy="true"><span class="onbGira"></span>${t("7.prep")}</button></div>` : pie(t("btn.seguir"))}`;
 };
 P["8"] = () => {
   const pr = propuesta(), conj = HAY_CONJ, r = rango3(MEDIA3);
@@ -5659,8 +5684,12 @@ function terminarOnb() {
 async function aPresupuesto() {
   const a = A();
   if (tienePareja()) {
-    const elegir = {}; for (const c of cuentasEncontradas()) elegir[c.id] = c.id === a.conjunta;
-    await pedir("cuentas", {d: elegir});
+    if (a.preparando) return;   // r21: un toque basta (antes, cada toque volvía a bajarlo todo)
+    a.preparando = true; pintarOnb();
+    const sel = conjuntasOnb(), elegir = {}; for (const c of cuentasEncontradas()) elegir[c.id] = sel.includes(String(c.id));
+    // si Gastos.js tarda (banco lento), se sigue igual a los 40 s: la clasificación ya está guardada y se ve al abrir la app
+    await Promise.race([pedir("cuentas", {d: elegir}), new Promise((r) => setTimeout(r, 40000))]);
+    delete a.preparando;
   } else await pedir("cuentas", {d: {}});
   a.hist = [...(a.hist || []), a.paso]; a.paso = "8"; delete a.ppto;
   clearTimeout(tG);
@@ -5707,7 +5736,8 @@ const ACC = {
   pegar: async () => { const r = await pedir("pegar");
     if (!r.ok) { avisoOnb(t(r.motivo === "ajeno" ? "6.pegar.ajeno" : "6.pegar.nada")); return; }
     if (r.banco) { delete A().pendiente; if (r.estado !== "ok" && r.estado !== "error") ponBanco(r.banco, {estado: "conectando", motivo: null}); guardar(); pintarOnb(); } },
-  conjunta: (v) => { A().conjunta = v; guardar(); pintarOnb(); },
+  conjunta: (v) => { const a = A(); if (a.preparando) return; let l = conjuntasOnb(); v = String(v == null ? "" : v);
+    l = !v ? [] : l.includes(v) ? l.filter((x) => x !== v) : [...l, v]; a.conjuntas = l; delete a.conjunta; guardar(); pintarOnb(); },
   usar: (v) => { const [id, x] = v.split(":"); const e = document.getElementById(id); if (e) e.value = miles(+x); },
   fondo: (v) => { accionApariencia("fondo", v); pintarOnb(); },
   tema: (v) => { accionApariencia("tema", v); pintarOnb(); },
@@ -5728,7 +5758,7 @@ const ACC = {
       return irA(bancosOk().length ? "6" : "4");
     }
     if (p === "5") return irA(bancosOk().length ? "6" : "6");
-    if (p === "6") { if (tienePareja()) { if (a.conjunta == null) { const s = cuentasEncontradas().find((c) => c.sugerida); a.conjunta = s ? s.id : ""; } return irA("7"); } return aPresupuesto(); }
+    if (p === "6") { if (tienePareja()) { if (a.conjuntas == null && a.conjunta == null) a.conjuntas = cuentasEncontradas().filter((c) => c.sugerida).map((c) => String(c.id)); return irA("7"); } return aPresupuesto(); }
     if (p === "7") return aPresupuesto();
     if (p === "8") {
       const per = leeCifra((document.getElementById("oPer") || {}).value || ""), con = HAY_CONJ ? leeCifra((document.getElementById("oCon") || {}).value || "") : 0;
@@ -5783,6 +5813,8 @@ return {iniciar: bienvenida, evento: eventoOnb};
 })();
 //FIN-BIENVENIDA-JS
 //R7-JS
+// r21 · la página «Cómo cuadra con tu saldo» (Ahorro › «i»), aparcada: false = no se ve nada de ella
+var AHORRO_CUADRE = false;
 // ================= r6 · tema claro / oscuro / automático y acento según el fondo =================
 // AJ.tema: "claro" | "oscuro" | "auto" (sigue al iPhone). AJ.fondo: azul | gris | verde | rosa | arena.
 // Cada fondo trae su paleta: degradado en claro y en oscuro, ACENTO (botones, enlaces, pestaña activa, selección, ✓ azul de revisión)
@@ -6421,12 +6453,13 @@ function grafR7(cfg) {
     const lim = (cfg.lim || {})[mm];
     const extra = cur && ["E-7", "E-9"].includes(cfg.ingModo) ? {} : g7Ing(cfg.ingModo, ing, aho, t, cur);
     return `<div class="g7c${cur ? " cur" : ""}" data-mm="${mm}" data-t="${t}" data-l="${lim || 0}" data-i="${ing}">
-      ${extra.detras || ""}<div class="g7p">${extra.arriba || ""}<b class="g7t">${tN ? miles(tN) + (tN < t - 0.5 ? "*" : "") : ""}</b><div class="g7b">${trozos}</div></div>${extra.lado || ""}
+      ${extra.detras || ""}<div class="g7p">${extra.arriba || ""}<b class="g7t">${tN ? miles(tN) : ""}</b><div class="g7b">${trozos}</div></div>${extra.lado || ""}
       ${lim ? `<i class="g7l" data-v="${lim}"></i><em class="g7lv" data-v="${lim}">${miles(lim)}</em>` : ""}${extra.encima || ""}</div>`; });
   const etq = meses.map((mm) => { const ing = (cfg.ing || {})[mm] || 0, aho = ing - totN(mm);
     return `<button class="g7m" data-mm="${mm}">${corto(mm)}${mm === MES_HOY ? "<small>en curso</small>" : ""}${mm === MES_HOY && cfg.ingModo === "E-9" ? "" : g7Ing(cfg.ingModo, ing, aho, tot(mm)).bajo || ""}</button>`; }).join("");
   const espejo = cfg.ingModo === "E-4" ? `<div class="g7esp">${meses.map((mm) => { const v = (cfg.ing || {})[mm] || 0; return `<div class="g7ec"><i data-v="${v}"></i><span>+${miles(v)}</span></div>`; }).join("")}</div>` : "";
-  const notaNeg = () => { if (!cfg.neto) return ""; const l = [];
+  // r21 · sin asteriscos ni notas de revisión en las gráficas: la cifra de arriba ya es el total neto (sin «*» ni «Ya restado…»)
+  const notaNeg = () => { if (true) return ""; const l = [];
     for (const mm of visibles()) for (const s of cfg.series) if ((s.vals[mm] || 0) <= -0.5) l.push(`${s.nombre} en ${corto(mm)}: −${miles(-s.vals[mm])}`);
     return l.length ? `<div class="xs mu g7neg" style="margin-top:6px;line-height:1.35">* Ya restado del total: ${l.join(" · ")} (devoluciones que entraron sin gastos suyos ese mes).</div>` : ""; };
   const ley = capasLey.map((s) => `<span class="g7k${G7.aislar[id] === s.k ? " on" : ""}" data-k="${s.k}"><i style="background:${s.color}"></i>${s.nombre}</span>`).join("")
@@ -6805,12 +6838,15 @@ function grafSigno8(meses, vals, sub) {
 function vistaGastos8(cab0) {
   const MOS = [["global", "Todos"], ["variables", "Variables"], ["fijos", "Fijos"]];
   if (!MOS.some(([k]) => k === vistaEvo)) vistaEvo = "global";
-  let ver = R7.ver; if (vistaEvo !== "global" && ver === "tipo") ver = "total";
+  // r21 · «Ver por» de cada uno por separado; por defecto: Todos › Variable / fijo · Variables › Personal / conjunta · Fijos › Categoría
+  const VER0 = {global: "tipo", variables: HAY_CONJ ? "persconj" : "total", fijos: "categoria"};
+  if (!AJ.evo_ver_v || !AJ.mig_r21_ver) { AJ.evo_ver_v = Object.assign({}, VER0); AJ.mig_r21_ver = 1; }   // (lo guardado antes pasa a estos valores, una vez)
+  let ver = AJ.evo_ver_v[vistaEvo] || VER0[vistaEvo]; if (vistaEvo !== "global" && ver === "tipo") ver = VER0[vistaEvo]; R7.ver = ver;
   const dims = DIM7.filter(([k]) => k !== "tipo" || vistaEvo === "global");
   const {ms, series} = seriesR7(ver, vistaEvo, null), id = "evo" + vistaEvo + ver;
   if (ver === "total" && series[0]) Object.assign(series[0], vistaEvo === "fijos" ? {nombre: "Fijos", color: temaOscuro() ? "#636366" : "#B9C0D8", txt: temaOscuro() ? "#fff" : "#3E4560"} : vistaEvo === "variables" ? {nombre: "Variables"} : {});
   const ponV = (k) => { vistaEvo = k; AJ.evo_mostrar = k; guardar(); G7.desg = null; G7.aislar = {}; pintar(); };
-  const menuVer = [h("span", {class: "mu", style: "font-size:13px"}, "Ver por"), menuR7((dims.find(([k]) => k === ver) || [, ""])[1], dims, ver, (v) => { R7.ver = v; AJ.evo_ver = v; guardar(); })];
+  const menuVer = [h("span", {class: "mu", style: "font-size:13px"}, "Ver por"), menuR7((dims.find(([k]) => k === ver) || [, ""])[1], dims, ver, (v) => { R7.ver = v; AJ.evo_ver_v = Object.assign({}, AJ.evo_ver_v, {[vistaEvo]: v}); guardar(); })];
   const cab = [...(cab0 || [])], fuera = [];
   if (R8.t1 === "a") {   // segmentado pequeño a lo ancho de la tarjeta y, debajo, «Ver por»
     fuera.push(h("div", {class: "seg segp t8b", style: "margin:0 0 10px"}, MOS.map(([k, t]) => h("button", {class: vistaEvo === k ? "on" : "", onclick: () => ponV(k)}, t))));
@@ -6849,7 +6885,11 @@ function vistaAhorro8(cab0) {
   // r10b · D-2: Ahorro sale de las mismas cuentas que Resumen (ingresos + gastos, sin redondear antes): Ahorro = Resultado − Traspasos, al euro
   const R = datosResumen().D, ms = meses8(), vals = ms.map((mm) => ((R.ing || {})[mm] || 0) + ((R.gas || {})[mm] || 0));
   const card = grafSigno8(ms, vals, (mm, i) => { const ing = (R.ing || {})[mm] || 0; return ing && mm !== MES_HOY ? Math.round(vals[i] / ing * 100) + " %" : ""; });   // el mes en curso, sin % (engañaría a mitad de mes)
-  if (cab0 && cab0.length) card.prepend(h("div", {class: "evoCab"}, ...cab0));
+  if (!AHORRO_CUADRE && cab0 && cab0.length) card.prepend(h("div", {class: "evoCab"}, ...cab0));   // como antes de r21
+  // r21 · «Ahorro al mes» con una «i» discreta: abre «Cómo cuadra con tu saldo» (una página, con los meses en columnas)
+  // (oculto por ahora con AHORRO_CUADRE = false: sin título ni «i»; el código de la página sigue en r21.js para retomarlo)
+  if (AHORRO_CUADRE) card.prepend(h("div", {class: "evoCab"}, ...(cab0 || []), h("span", {style: "font-size:15px;font-weight:600"}, "Ahorro al mes"),
+    h("button", {class: "ah21i", "aria-label": "Cómo cuadra con tu saldo", onclick: () => abrir({t: "ahorrocuadre"}), html: '<svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="10" cy="10" r="8.3"/><path d="M10 9v5" stroke-linecap="round"/><circle cx="10" cy="6.2" r=".9" fill="currentColor" stroke="none"/></svg>'})));
   return [card, h("div", {class: "xs mu", style: "margin:6px 6px 0"}, "Ahorro = ingresos − gastos (variables y fijos). Debajo, qué parte de lo que entró te quedó.")];
 }
 function vistaSaldo8(cab0) {
@@ -6861,7 +6901,7 @@ function vistaSaldo8(cab0) {
   if (!Object.keys(S).length) return [h("div", {class: "card", style: "padding:14px;margin-top:12px;color:var(--te)"}, "Tu banco no da el saldo.")];
   return [grafR7({id: "saldo" + por, meses: ms, series: Object.values(S), cab, otros: "Otras"}), h("div", {class: "xs mu", style: "margin:6px 6px 0"}, (HAY_CONJ ? "Dinero en tus cuentas el último día de cada mes (de la conjunta, tu mitad). El mes en curso, hoy." : "Dinero en tus cuentas el último día de cada mes. El mes en curso, hoy.")   /* r10a · H-7 */),
     sinSaldo.length ? h("div", {class: "xs mu", style: "margin:4px 6px 0"}, "Sin saldo de: " + sinSaldo.join(", ")) : null,
-    ...Object.entries(neg).map(([n, l]) => h("div", {class: "xs mu", style: "margin:4px 6px 0"}, "En " + l.map((mm) => corto(mm)).join(", ") + ", " + n + " saldría en negativo: faltan movimientos suyos. Se cuenta 0."))];
+    /* r21 · sin la nota «… saldría en negativo» (era para revisar nosotros): esa cuenta cuenta 0 */];
 }
 // ---- T-5: fila resumen con mini gráfica, para las vistas que no son la principal
 function filaResumen8(k) {
@@ -6887,8 +6927,9 @@ function vEvolucion() {
   out.push(...[v].flat());
   if (R8.estilo === "T-2" && sel) out.push(sel);
   if (R8.estilo === "T-5" && R8.tipo === "gastos") out.push(h("div", {class: "sec"}, h("span", {}, "Más datos")), h("div", {class: "card", style: "padding:0 14px"}, ...["ingresos", "ahorro", "saldo"].map(filaResumen8)));
-  out.push(h("div", {class: "card", style: "padding:0 14px;margin-top:14px"}, h("div", {class: "row", style: "color:var(--ac)", onclick: () => abrir({t: "desglose"})}, h("span", {style: "flex:1"}, "Desglose por meses"),   /* r16 */ h("span", {class: "chev"}, "›")),
+  out.push(h("div", {class: "card", style: "padding:0 14px;margin-top:14px"},   /* r21 · «Desglose por meses» pasa a Proyección › Echar un vistazo */
     HAY_CONJ ? h("div", {class: "row", style: "color:var(--ac)", onclick: () => abrir({t: "conjunta", entero: 1})}, h("span", {style: "flex:1"}, "Ver cuenta conjunta"), h("span", {class: "chev"}, "›")) : null));
+  if (!HAY_CONJ) out.pop();   // (sin conjunta, la tarjeta se quedaba vacía)
   return out;
 }
 (function () { const st = document.createElement("style"); st.textContent = `
@@ -7312,12 +7353,13 @@ const COL20 = () => { const o = temaOscuro(); return {con: COLOR_CONJ_G[o ? 1 : 
 const SVG_PERS20 = '<svg width="16" height="16" viewBox="0 0 24 24" fill="#111"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 20.5c.8-4 3.8-6.3 7.5-6.3s6.7 2.3 7.5 6.3z"/></svg>';
 function avatar20(txt, color, px) {
   const t = String(txt || "").charAt(0).toUpperCase();
-  return h("span", {class: "av20", style: `width:${px}px;height:${px}px;border-radius:${px / 2}px;background:${color};font-size:${Math.round(px * 0.43)}px`, html: t ? null : SVG_PERS20.replace(/16/g, String(Math.round(px * 0.55)))}, t || null);
+  // r21 · AVT-3: degradado pastel suave (más claro arriba a la izquierda), letra oscura y aro fino
+  return h("span", {class: "av20", style: `width:${px}px;height:${px}px;border-radius:${px / 2}px;background:linear-gradient(145deg,color-mix(in srgb,${color} 60%,#fff),${color});font-size:${Math.round(px * 0.41)}px`, html: t ? null : SVG_PERS20.replace(/16/g, String(Math.round(px * 0.55)))}, t || null);
 }
 function avatares20(px) {
   const C = COL20(), yo = avatar20(nomYo20(), C.yo, px);
   if (modo20() !== "hogar") return h("span", {class: "avs20"}, yo);
-  const par = avatar20(nomPar20(), C.par, px); par.style.marginLeft = -Math.round(px * 0.3) + "px";
+  const par = avatar20(nomPar20(), C.par, px); par.style.marginLeft = -Math.round(px * 0.32) + "px";
   return h("span", {class: "avs20"}, yo, par);
 }
 // la primera vez que se abre el menú, debajo de «Hogar», en gris: «En Evolución y Proyección. Lo demás es siempre tuyo.» (AJ.menu_hogar)
@@ -7331,36 +7373,33 @@ function botonHogar20() {
     ponModo20(tab, v); guardar(); G7.desg = null; G7.aislar = {}; selProy = null; anim = "funde"; pintar(); scrollTo(0, 0); }},
     opts.map(([v, t]) => { const o = h("option", {value: v}, t); if (v.startsWith("-")) o.disabled = true; if (v === (hog ? "hogar" : "yo")) o.selected = true; return o; }));
   sel.addEventListener("focus", visto); sel.addEventListener("pointerdown", visto);
-  return h("label", {class: "hg20b"}, avatares20(30), h("span", {class: "hg20ch"}, "⌄"), sel);
+  return h("label", {class: "hg20b"}, avatares20(34), h("span", {class: "hg20ch"}, "⌄"), sel);
 }
 // en las demás pestañas (donde arriba no hay otro mando), tu inicial sola, sin tinte; como el círculo de siempre, abre Ajustes
-const botonJ20 = () => h("button", {class: "hg20b", "aria-label": "Ajustes", style: "border:0;background:none;padding:0", onclick: () => abrir({t: "ajustes"})}, avatar20(nomYo20(), COL20().yo, 30));
+const botonJ20 = () => h("button", {class: "hg20b", "aria-label": "Ajustes", style: "border:0;background:none;padding:0", onclick: () => abrir({t: "ajustes"})}, avatar20(nomYo20(), COL20().yo, 34));
 // debajo del título: en Hogar, «Hogar · <tu nombre> y <pareja>»; en Yo, la primera vez, una línea discreta que lo enseña
 function lineasHogar20() {
   if (!HOGAR20 || !tabHogar20() || pila.length) return [];
   if (modo20() === "hogar") return [h("div", {class: "sm hg20sub"}, "Hogar · " + (nomYo20() || "Tú") + " y " + nomPar20())];
   if (AJ.hogar_visto) return [];
-  return [h("div", {class: "xs hg20aviso", onclick: () => { AJ.hogar_visto = 1; guardar(); pintar(); }},
-    h("span", {class: "avs20"}, avatar20(nomYo20(), COL20().yo, 16), (() => { const a = avatar20(nomPar20(), COL20().par, 16); a.style.marginLeft = "-5px"; return a; })()),
-    h("span", {style: "flex:1"}, "En Evolución y Proyección podéis ver vuestro hogar juntos"), h("span", {class: "hg20x", "aria-label": "Cerrar"}, "✕"))];
+  // r21 · AV-2: la primera vez, una burbuja que apunta a las iniciales (antes, una línea gris debajo del título)
+  tip21("hogar", "#cab .hg20b", "Vuestro hogar", "En Evolución y Proyección podéis ver vuestro hogar juntos.");
+  return [];
 }
 // tinte de Hogar: claro, el degradado arena; oscuro, el velo OT-1 con #B8873F. El acento y --per siguen siendo los del fondo elegido
 let HG20_TINTE = false, HG20_ANTES = null;
 function tinteHogar20() {
   const on = enHogar20(); document.documentElement.classList.toggle("hogar", on);
-  avisoSalida20(); HG20_ANTES = {tab, hogar: on, pila: pila.length};
+  quitaTips21(); avisoSalida20(); HG20_ANTES = {tab, hogar: on, pila: pila.length};
   if (!on) { if (HG20_TINTE) { HG20_TINTE = false; ponFondo(); } return; }
   HG20_TINTE = true; const mt = document.querySelector('meta[name="theme-color"]'); if (mt) mt.setAttribute("content", temaOscuro() ? "#463318" : "#F3E3C7");
 }
 // la primera vez que se sale de una pestaña en Hogar a otra que es solo tuya, un aviso breve abajo que se va solo (AJ.aviso_hogar)
-const GEN20 = {mes: "solo tuyo", revision: "solo tuya", movimientos: "solo tuyos", sugerencias: "solo tuyas", dinero: "solo tuyo"};
 function avisoSalida20() {
   const a = HG20_ANTES; if (!HOGAR20 || AJ.aviso_hogar || !a || !a.hogar || a.tab === tab || tabHogar20() || pila.length) return;
   AJ.aviso_hogar = 1; guardar();
-  const nom = (TABS.find(([k]) => k === tab) || [])[1] || TITULOS[tab] || "";
-  const t = h("div", {class: "toast hg20toast"}, T(nom + " es " + (GEN20[tab] || "solo tuyo") + " · Hogar está en Evolución y Proyección"));
-  document.body.append(t); requestAnimationFrame(() => t.classList.add("on"));
-  setTimeout(() => { t.classList.remove("on"); setTimeout(() => t.remove(), 300); }, 3600);
+  // r21 · AV-2: una burbuja que apunta a tu inicial de esta pestaña (antes, el aviso negro de abajo)
+  setTimeout(() => tip21("solo_tuyo", "#cab .hg20b", "Esta pestaña es solo tuya", "El modo Hogar está en Evolución y Proyección."), 30);
 }
 // ---- datos del hogar, por mes: Gastos (conjunta al 100 % + lo personal tuyo + el total de la pareja), Ingresos, Saldo
 // La conjunta, en la app, cuenta tu ½: aquí se pone entera (× 2). Las aportaciones a la conjunta son traspasos: no son gasto ni ingreso
@@ -7424,7 +7463,7 @@ function vistaSaldoHg20() {
   const {ms, falta, neg, series} = saldosHogar20();
   const card = marcaFalta20(grafR7({id: "saldoHg", meses: ms, series, sinOtros: true, otros: "Otras"}), falta);
   return [card, nota20("Dinero del hogar el último día de cada mes: tus cuentas, la conjunta entera y el total de las de " + nomPar20() + ". El mes en curso, hoy."),
-    ...Object.entries(neg).map(([n, l]) => nota20("En " + l.map((mm) => corto(mm)).join(", ") + ", " + n + " saldría en negativo: faltan movimientos suyos. Se cuenta 0.")), ...notasPar20(falta)];
+    ...notasPar20(falta)];   // r21: sin la nota de cuentas en negativo
 }
 function vEvolucionHogar20() {
   R7MENU_N = 0; const out = [], sel = selector8();
@@ -7484,14 +7523,14 @@ const yoDe20 = (t) => t.replace(/\bvuestra media\b/g, "tu media").replace(/^Ahor
 (function () { const st = document.createElement("style"); st.textContent = `
 .hg20b{position:relative;flex:none;display:inline-flex;align-items:center;gap:5px;cursor:pointer;height:34px}
 .hg20b .fsel{position:absolute;inset:0;opacity:0;width:100%;height:100%;font-size:16px}
-.hg20ch{color:var(--te);font-size:15px;font-weight:600;line-height:1;margin-top:-6px}
+.hg20ch{color:var(--te);font-size:12px;font-weight:600;line-height:1;margin-top:-4px}
 .avs20{display:inline-flex;align-items:center}
-.av20{display:inline-flex;align-items:center;justify-content:center;color:#111;font-weight:600;font-family:-apple-system,system-ui;box-shadow:0 0 0 2px var(--card);flex:none}
+.av20{display:inline-flex;align-items:center;justify-content:center;color:#1C1C1E;font-weight:600;font-family:-apple-system,system-ui;box-shadow:0 0 0 1.5px #fff,0 1px 4px rgba(0,0,0,.15);flex:none}
+html.oscuro .av20{box-shadow:0 0 0 1.5px #1C1C1E,0 1px 4px rgba(0,0,0,.3)}
 .hg20sub{color:var(--te);margin:-4px 0 2px}
 .hg20aviso{display:flex;align-items:center;gap:7px;color:var(--te);margin:-2px 0 4px;cursor:pointer}
 .hg20aviso .av20{font-size:8px;box-shadow:0 0 0 1.5px var(--card)}
 .hg20x{font-size:11px;opacity:.7;padding:0 2px}
-.hg20toast{white-space:normal;text-align:center;width:max-content;max-width:calc(100vw - 40px);font-size:14px;font-weight:500;line-height:1.3;padding:9px 16px;border-radius:20px;bottom:calc(98px + max(8px, calc(env(safe-area-inset-bottom) - 12px)))}
 html.hogar{--g1:#F3E3C7!important;--g2:#F7ECD9!important;--g3:#F6F1E8!important}
 html.oscuro.hogar::before,html.oscuro.hogar #pagina > .hoja{background:linear-gradient(180deg,color-mix(in srgb,#B8873F 38%,#000) 0%,color-mix(in srgb,#B8873F 14%,#000) 14%,#000 34%)!important}
 html.oscuro.hogar #barra.compacta{background:color-mix(in srgb,color-mix(in srgb,#B8873F 30%,#000) 80%,transparent)}
@@ -7517,6 +7556,203 @@ EN_RE.unshift([/^(.+) es solo (?:tuyo|tuya|tuyos|tuyas) · Hogar está en Evoluc
   [/^([+−])([\d.,]+) (\S+)\/mes$/, "$1$3$2/month"],
   [/^Dinero del hogar el último día de cada mes: tus cuentas, la conjunta entera y el total de las de (.+)\. El mes en curso, hoy\.$/, "Household money on the last day of each month: your accounts, the whole joint account and the total of $1's. The current month, today."],
   [/^Vuestro dinero: tus cuentas, la conjunta entera y el total de las de (.+)\. Lo que os pasáis entre vosotros no cuenta\.$/, "Your money: your accounts, the whole joint account and the total of $1's. What you move between you doesn't count."]);
+// ================= r21 · lote del usuario (bienvenida, varias conjuntas, filtros, widget…) =================
+// 2 · varias cuentas conjuntas (Ajustes › Bancos › «Cuentas conjuntas»): textos en inglés
+Object.assign(EN, {"Cuentas conjuntas": "Joint accounts", "Gasto, ingresos y ahorro de cada mes": "Spending, income and savings for each month"});
+EN_RE.unshift([/^Marca todas las que compartes(?: con (.+))?\. De cada una cuenta tu mitad\.$/, (m, n) => "Tick every account you share" + (n ? " with " + n : "") + ". Half of each one counts as yours."]);
+
+// 6 · Ajustes › Widget: la vista previa, igual que el widget de verdad (Presupuesto.js › pintarV2): las mismas fuentes, tamaños y huecos,
+// al tamaño real del widget de este iPhone (pequeño, mediano, grande) y sin saltos de línea (una línea por texto; si no cabe, la letra
+// se encoge hasta el 75 %, como hace iOS con lineLimit 1 y minimumScaleFactor 0,75)
+// tamaños de los widgets de iPhone en puntos, por el ancho de la pantalla en vertical: [pequeño, mediano (ancho × alto pequeño), grande (alto)]
+const DIM_W = [[430, 170, 364, 382], [428, 170, 364, 382], [414, 169, 360, 379], [393, 158, 338, 354], [390, 158, 338, 354], [375, 155, 329, 345], [360, 155, 329, 345], [0, 141, 292, 311]];
+function dimW() { const a = Math.min(innerWidth, innerHeight > 0 ? innerHeight : innerWidth, screen && screen.width ? Math.min(screen.width, screen.height || screen.width) : innerWidth);
+  const d = DIM_W.find(([w]) => a >= w) || DIM_W[DIM_W.length - 1]; return {peq: d[1], ancho: d[2], gra: d[3]}; }
+// colores del widget de verdad (claro / oscuro)
+const escW = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+function colW(osc) { const i = osc ? 1 : 0, K = (a, b) => [a, b][i];
+  return {texto: K("#000000", "#FFFFFF"), tenue: K("#8E8E93", "#98989D"), verde: K("#28A745", "#30D158"), ambar: K("#E08A00", "#FF9F0A"), rojo: K("#FF3B30", "#FF453A"), exceso: K("#9E2F2F", "#D0605A"),
+    tverde: K("#E4F4EA", "rgba(48,209,88,.18)"), tambar: K("#FFF1D6", "rgba(255,159,10,.18)"), trojo: K("#FDE7E6", "rgba(255,69,58,.18)"), marca: K("#3A3A3C", "#D1D1D6")}; }
+function vistaWidgetR6(W, tam) {
+  W = opcW(W); tam = tam || "mediano";
+  const D = datosW(W), en = enIngles(), dm = dimW(), grande = tam === "grande", peq = tam === "pequeno";
+  const osc = W.tema === "oscuro" || (W.tema === "auto" && temaOscuro()), pal = paletaDe(AJ.fondo), ac = pal.ac[osc ? 1 : 0], P = colW(osc);
+  const bg = W.color === "app" ? `linear-gradient(180deg,${(osc ? pal.o : pal.c)[0]},${(osc ? pal.o : pal.c)[2]})` : osc ? "#1C1C1E" : "#fff";
+  const pista = W.color === "app" ? (osc ? "rgba(255,255,255,.14)" : "rgba(0,0,0,.08)") : osc ? "#3A3A3C" : "#EDEDF2";
+  const sinP = !presupuestos(MES_HOY), dia = Math.max(1, D.dia), dias = D.dias;
+  const color = (g, t) => !t ? "gris" : colorPct(g, t, ritmoDe(g, t, MES_HOY));
+  const T = (t, st) => `<span class="wt" style="${st}">${escW(t)}</span>`;   // un texto: una línea
+  const sb = (px) => `font-weight:600;font-size:${px}px`, b = (px) => `font-weight:700;font-size:${px}px`, r = (px) => `font-weight:400;font-size:${px}px`;
+  const ancho = peq ? 126 : Math.min(306, dm.ancho - 32);
+  const marca = (g, t, hueco, an) => { const hh = Math.max(5, hueco);
+    if (!t || !(g <= t && g > t * dia / dias)) return `<div style="height:${hueco}px"></div>`;
+    const fr = Math.min(1, dia / dias), th = Math.min(6, hh), tw = th * 10 / 6, x = Math.min(Math.max(fr * an, tw / 2), an - tw / 2);
+    return `<svg width="${an}" height="${hh}" style="display:block"><path d="M${x - tw / 2},${hh - th} L${x + tw / 2},${hh - th} L${x},${hh} Z" fill="${P.marca}"/></svg>`; };
+  const barra = (g, t, c, alto, an) => { const col = P[c] || P.tenue;
+    if (g > t && t > 0) return `<div style="width:${an}px;height:${alto}px;border-radius:${alto / 2}px;overflow:hidden;background:${P.exceso};display:flex"><i style="width:${Math.max(2, an * t / g)}px;background:${col}"></i></div>`;
+    return `<div style="width:${an}px;height:${alto}px;border-radius:${alto / 2}px;overflow:hidden;background:${pista};display:flex">${t > 0 && g > 0 ? `<i style="width:${Math.max(alto, an * Math.min(1, g / t))}px;border-radius:${alto / 2}px;background:${col}"></i>` : ""}</div>`; };
+  const pild = (g, c, px) => `<span class="wt" style="${sb(px)};padding:2px 7px;border-radius:8px;background:${P["t" + c] || "rgba(128,128,128,.15)"};color:${P[c] || P.tenue}">${escW(eur(g / dia) + (en ? "/day" : "/día"))}</span>`;
+  const MES = nomMes(MES_HOY).toUpperCase(), quedanTx = D.resta === 0 ? "último día" : D.resta === 1 ? "queda 1 día" : "quedan " + D.resta + " días";
+  const cab = (izq, der, px) => `<div class="wf" style="display:flex;color:${P.tenue}">${T(izq, sb(px))}<span style="flex:1;min-width:6px"></span>${der ? T(der, sb(px)) : ""}</div>`;
+  const pieW = (px) => { const nota = sinP ? "Sin presupuesto" : DEMO ? "Datos de ejemplo" : null; return `<div style="flex:1"></div>` + (nota ? `<div class="wf" style="display:flex;justify-content:center;color:${P.tenue}">${T(nota, r(px))}</div>` : ""); };
+  const caja = (cls, html, w0, h0) => { const e = h("div", {class: "wdg " + cls, style: `background:${bg};color:${P.texto};width:${w0}px;${h0 ? `height:${h0}px;` : ""}padding:${grande ? 16 : 14}px 16px`, html}); ajustaW(e); return e; };
+  if (peq) {
+    const k = HAY_CONJ ? W.peq.cuenta : "personal", [n, g, t0] = D.todas[k] || D.todas.personal, t = sinP ? 0 : t0, c = color(g, t);
+    let cif = W.peq.cifra; if (!t && cif !== "dia") cif = "gastado";
+    const [a, bb] = !t ? [eur(g), "gastado"] : cif === "queda" ? [eur(Math.abs(t - g)), t - g >= 0 ? "te quedan" : "de más"] : cif === "dia" ? [eur(g / dia), "al día · límite " + eur(t / dias)] : [eur(g), "de " + eur(t)];
+    const rojo = t && g > t && cif === "queda" ? P.rojo : P.texto;
+    const linea = cif === "dia" ? eur(g) + (t ? " / " + eur(t) : "") : eur(g / dia) + "/día" + (t ? " · límite " + eur(t / dias) : "");
+    return caja("peq", cab((HAY_CONJ && n ? n : MES).toUpperCase(), W.quedan !== false ? D.resta + " d" : "", 11) + `<div style="flex:1"></div>`
+      + `<div class="wf">${T(a, b(30) + ";letter-spacing:-.6px;line-height:1.1;color:" + rojo)}</div><div class="wf" style="color:${P.tenue}">${T(bb, r(12))}</div>`
+      + (t ? `<div style="height:2px"></div>${marca(g, t, 6, 126)}${barra(g, t, c, 7, 126)}<div style="height:6px"></div>` : `<div style="height:8px"></div>`)
+      + `<div class="wf" style="color:${P.tenue}">${T(linea, r(10.5))}</div>` + pieW(9), dm.peq, dm.peq);
+  }
+  const ks = (HAY_CONJ ? ["personal", "conjunta", "global"].filter((k) => W[k]) : ["personal"]);
+  const filas = (ks.length ? ks : ["personal"]).map((k, i) => { const [n, g, t0] = D.todas[k], t = sinP ? 0 : t0, c = color(g, t), tam = grande ? 17 : 16;
+    const cif = !t ? T(eur(g), b(tam)) : W.cifra === "queda" ? T(eur(Math.abs(t - g)), b(tam) + ";color:" + (t - g < 0 ? P.rojo : P.texto)) + T(t - g >= 0 ? " te quedan" : " de más", r(tam - 5) + ";color:" + P.tenue)
+      : T(en ? eur(g) : miles(g), b(tam) + ";color:" + (g > t ? P.exceso : P.texto)) + T(" / " + eur(t), r(tam - 4) + ";color:" + P.tenue);
+    return (i ? `<div style="height:${grande ? 14 : 12}px"></div>` : "") + `<div class="wf" style="display:flex;align-items:center">${n ? T(n, sb(grande ? 15 : 14)) : ""}`
+      + (W.dia !== false ? (n ? `<span style="width:6px;flex:none"></span>` : "") + pild(g, c, grande ? 12 : 11) : "")
+      + (W.limite !== false && t ? `<span style="width:5px;flex:none"></span>` + T("límite " + eur(t / dias), r(grande ? 12 : 11) + ";color:" + P.tenue) : "")
+      + `<span style="flex:1;min-width:4px"></span><span class="wt" style="display:inline-flex;align-items:baseline">${cif}</span></div>`
+      + (t ? marca(g, t, grande ? 4 : 3, ancho) + barra(g, t, c, grande ? 10 : 9, ancho) : ""); }).join("");
+  let html = cab(MES + (en ? " · VARIABLE SPENDING" : " · GASTO VARIABLE"), W.quedan !== false ? quedanTx : "", grande ? 13 : 11) + (grande ? `<div style="height:10px"></div>` : `<div style="flex:1"></div>`) + filas;
+  if (grande && W.grafica !== false) { const k0 = ks[0] || "personal", s = serieW(HAY_CONJ ? k0 : "personal"), [n0, , p0] = D.todas[k0] || D.todas.personal;
+    if (s.length > 1) { const Wd = ancho, Hd = 72, hoyV = s[dia] || 0, x = (d) => 6 + (d - 1) / Math.max(1, dias - 1) * (Wd - 6 - 40), mx = Math.max(p0 || 0, hoyV, 1) * 1.08, y = (v) => 14 + (1 - Math.max(0, v) / mx) * (Hd - 28);
+      const pts = []; for (let d = 1; d <= dia; d++) pts.push(x(d).toFixed(1) + "," + y(s[d] || 0).toFixed(1));
+      html += `<div style="height:14px"></div><div class="wf" style="display:flex;color:${P.tenue}">${T((en ? "PACE · " : "RITMO · ") + (n0 || "Personal").toUpperCase(), sb(11))}<span style="flex:1;min-width:6px"></span>${p0 ? T(en ? "dashed = to finish on budget" : "discontinua = para acabar justo", r(11)) : ""}</div>
+        <div style="height:3px"></div><svg width="${Wd}" height="${Hd}" style="display:block;font-family:-apple-system,system-ui">
+        ${p0 ? `<line x1="${x(1)}" x2="${x(dias)}" y1="${y(p0)}" y2="${y(p0)}" stroke="${P.tenue}" stroke-width=".8" opacity=".5"/><text x="${x(dias) + 4}" y="${y(p0) + 3.5}" font-size="10" fill="${P.tenue}">${miles(p0)}</text>
+        <line x1="${x(1)}" y1="${y(0)}" x2="${x(dias)}" y2="${y(p0)}" stroke="${P.tenue}" stroke-width="1.2" stroke-dasharray="${(Math.hypot(x(dias) - x(1), y(p0) - y(0)) / 40).toFixed(2)}"/>` : ""}
+        <path d="M${x(1)},${y(0)} L${pts.join(" L")} L${x(dia)},${y(0)} Z" fill="${ac}" fill-opacity=".14"/>
+        <polyline points="${x(1)},${y(0)} ${pts.join(" ")}" fill="none" stroke="${ac}" stroke-width="2.2"/>
+        <circle cx="${x(dia)}" cy="${y(hoyV)}" r="3.6" fill="${ac}"/>
+        <text x="${x(dia)}" y="${Math.max(11, y(hoyV) - 8)}" font-size="11" font-weight="700" text-anchor="middle" fill="${P.texto}">${miles(hoyV)}</text>
+        <text x="${x(dia)}" y="${Hd - 2}" font-size="10" text-anchor="middle" fill="${P.tenue}">${en ? "today" : "hoy"}</text>
+        <text x="${x(1)}" y="${Hd - 2}" font-size="10" fill="${P.tenue}">1</text><text x="${x(dias)}" y="${Hd - 2}" font-size="10" text-anchor="end" fill="${P.tenue}">${dias}</text></svg>`; } }
+  if (grande && W.cats !== false) { const cs = catsW();
+    if (cs.length) html += `<div style="height:12px"></div><div class="wf" style="color:${P.tenue}">${T(en ? "TOP CATEGORIES" : "MÁS GASTO", sb(11))}</div>`
+      + cs.map(([c, v]) => `<div class="wf" style="display:flex;align-items:center;height:24px;width:${ancho}px"><span style="width:20px;text-align:center;font-size:13px;flex:none">${ICONO[c] || "•"}</span><span style="width:8px;flex:none"></span>${T(catCorta(c), r(13))}<span style="flex:1;min-width:6px"></span>${T(eur(v), sb(13))}</div>`).join(""); }
+  return caja(grande ? "gra" : "med", html + pieW(10), dm.ancho, grande ? dm.gra : dm.peq);
+}
+// una línea por texto: si una fila no cabe, sus letras se encogen a la vez hasta el 75 %; lo que aún sobre se corta (nunca baja de línea)
+function ajustaW(raiz) {
+  const hacer = () => { if (!raiz.isConnected) return; for (const f of raiz.querySelectorAll(".wf")) {
+    const ts = [...f.querySelectorAll(".wt")]; ts.forEach((t) => { if (!t.dataset.px) t.dataset.px = parseFloat(t.style.fontSize) || parseFloat(getComputedStyle(t).fontSize); });
+    for (let k = 1; k >= 0.75 && f.scrollWidth > f.clientWidth + 0.5; k -= 0.05) ts.forEach((t) => { t.style.fontSize = (+t.dataset.px * k).toFixed(2) + "px"; }); } };
+  requestAnimationFrame(hacer); setTimeout(hacer, 60);
+}
+// todos los widgets pequeños, a su tamaño real (también las miniaturas de «Estilo», a escala)
+(function () { const d = dimW(); document.documentElement.style.setProperty("--wpq", d.peq + "px"); document.documentElement.style.setProperty("--wk", (78 / d.peq).toFixed(4)); })();
+// la escena: el widget a su tamaño de verdad y, si en la pantalla no cabe a lo ancho, entero y a escala (como una foto)
+const _escenaWidget20 = escenaWidget;
+escenaWidget = function (W, tam) {
+  const esc0 = _escenaWidget20(W, tam), w = esc0.querySelector(".wdg"); if (!w) return esc0;
+  if (!w.querySelector(".wf") && tam !== "pequeno") { const dm = dimW(); w.style.width = dm.ancho + "px"; w.style.height = (tam === "grande" ? dm.gra : dm.peq) + "px"; }
+  w.classList.add("wnw");   // (los estilos anillo, cifra y gráfica: a su tamaño real y sin saltos de línea)
+  const marco = h("div", {class: "wmarco"}); w.replaceWith(marco); marco.append(w);
+  const ajusta = () => { if (!marco.isConnected) return; const disp = esc0.clientWidth - 32 - (tam === "pequeno" ? 0 : 0), an = w.offsetWidth, al = w.offsetHeight;
+    const k = tam === "pequeno" ? Math.min(1, (disp - 160) / an) : Math.min(1, disp / an);
+    marco.style.width = an * k + "px"; marco.style.height = al * k + "px"; w.style.transform = k < 1 ? `scale(${k})` : ""; };
+  requestAnimationFrame(ajusta); setTimeout(ajusta, 80);
+  return esc0;
+};
+(function () { const st = document.createElement("style"); st.textContent = `
+.wdg .wt{white-space:nowrap;flex:none;line-height:1.2}
+.wdg .wf{white-space:nowrap;overflow:hidden;min-width:0;max-width:100%}
+.wdg.peq,.wdg.med,.wdg.gra{min-height:0;flex:none;overflow:hidden}
+.wdg.peq{width:var(--wpq,158px)!important;height:var(--wpq,158px)!important}
+.wdg.wnw,.wdg.wnw *{white-space:nowrap}
+.wmarco{flex:none;position:relative}
+.wmarco > .wdg{transform-origin:0 0;position:absolute;left:0;top:0}
+.wEstM .wdg{transform:scale(var(--wk,.494))!important}
+`; document.head.append(st); })();
+
+// ================= r21 · decisiones de r22 (ficha del Diseñador: /tmp/disenador/propuestas_r22.md) =================
+// AV-1 · confirmaciones de una acción («Agrupado», «Grupo cerrado», «Banco conectado»…): banner de cristal arriba, como las
+// notificaciones de iOS. Baja, dura unos 3 s y sube. (El aviso negro de abajo ya no se usa en ninguna parte)
+function banner21(titulo, linea) {
+  document.querySelectorAll(".ban21").forEach((x) => x.remove());
+  const b = h("div", {class: "ban21", role: "status"}, h("span", {class: "ban21i", html: '<svg width="13" height="13" viewBox="0 0 12 12"><path d="M2.5 6.2 5 8.6l4.6-5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'}),
+    h("div", {class: "ban21t"}, h("div", {class: "ban21a"}, T(titulo)), linea ? h("div", {class: "ban21b"}, T(linea)) : null));
+  document.body.append(b); requestAnimationFrame(() => requestAnimationFrame(() => b.classList.add("on")));
+  setTimeout(() => { b.classList.remove("on"); setTimeout(() => b.remove(), 400); }, 3000);
+}
+const _toast21 = toast;
+toast = function (t) { if (/^Actualizado/.test(String(t || ""))) return _toast21(t); banner21(t); };   // «Actualizado…» sigue en su línea de arriba
+// AV-2 · explicaciones de una sola vez: burbuja con flecha (TipKit) anclada a un elemento, con ✕. No vuelve a salir (AJ.tips_vistos)
+function quitaTips21() { document.querySelectorAll(".tip21").forEach((x) => { const k = x.dataset.k; if (k) { AJ.tips_vistos = Object.assign({}, AJ.tips_vistos, {[k]: 1}); guardar(); } x.remove(); }); }
+function tip21(clave, ancla, titulo, texto) {
+  if ((AJ.tips_vistos || {})[clave]) return;
+  requestAnimationFrame(() => { const a = typeof ancla === "string" ? document.querySelector(ancla) : ancla; if (!a || !a.isConnected || document.querySelector('.tip21[data-k="' + clave + '"]')) return;
+    const r = a.getBoundingClientRect(), w = Math.min(290, innerWidth - 24), cx = r.left + r.width / 2;
+    const izq = Math.max(12, Math.min(innerWidth - 12 - w, r.right - w + 6));
+    const t = h("div", {class: "tip21", "data-k": clave, style: `left:${izq}px;top:${r.bottom + scrollY + 12}px;width:${w}px`},
+      h("i", {class: "tip21f", style: `left:${cx - izq - 7}px`}),
+      h("span", {class: "tip21s", html: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/></svg>'}),
+      h("div", {style: "flex:1;min-width:0"}, h("div", {class: "tip21a"}, T(titulo)), h("div", {class: "tip21b"}, T(texto))),
+      h("button", {class: "tip21x", "aria-label": "Cerrar", onclick: (e) => { e.stopPropagation(); quitaTips21(); }}, "✕"));
+    document.body.append(t);
+    const fuera = (e) => { if (t.contains(e.target)) return; document.removeEventListener("pointerdown", fuera, true); quitaTips21(); };
+    setTimeout(() => document.addEventListener("pointerdown", fuera, true), 400); });
+}
+// AH · Ahorro: «i» discreta junto a «Ahorro al mes» (solo en Yo) → página «Cómo cuadra con tu saldo», con los meses en columnas
+function aportesMes21(mm) {
+  const lista = MOVS.filter((m) => mesDe(m) === mm && clas(m) === "fuera"), par = parejasInt(lista), r = {yo: 0, pareja: 0};
+  for (const m of lista) { if (m.grupo !== "conjunta" || m.signo !== "C" || /exchang/i.test(m.concepto || "")) continue;
+    const o = par.get(m.id), q = quienAporta(m) || (o && !cuentaDe(o).conjunta ? "yo" : "pareja"); r[q] += m.eur; }
+  return r;
+}
+function vAhorroCuadre21(v) {
+  const R = datosResumen().D, ms = meses8().slice(-4), saldoFin = (mm) => Object.values(CUENTAS).reduce((a, c) => a + (saldoFin8(c, mm) || 0), 0);
+  const fila = ms.map((mm) => { const ing = (R.ing || {})[mm] || 0, gas = (R.gas || {})[mm] || 0, ap = aportesMes21(mm), aj = (ap.pareja - ap.yo) / 2, vari = ing + gas + aj;
+    const real = saldoFin(mm) - saldoFin(mesMas(mm, -1)); return {mm, ing, gas, ap, aj, vari, real, dif: real - vari}; });
+  const sel = fila.find((x) => x.mm === v.sel) || [...fila].reverse().find((x) => x.mm !== MES_HOY) || fila[fila.length - 1];
+  const sg = (x) => (x >= 0.5 ? "+" : x <= -0.5 ? "−" : "") + miles(Math.abs(x));
+  const hayDif = fila.some((x) => Math.abs(x.dif) > 1);
+  const plantilla = `grid-template-columns:minmax(0,1.55fr) repeat(${fila.length}, minmax(0,1fr));font-size:14px`;   // (la etiqueta puede ir en dos líneas; las cifras, nunca)
+  const c = (t, st) => h("div", {class: "rc", style: "white-space:nowrap;" + (st || "")}, t);
+  const fl = (n, f, cls, st) => h("div", {class: "rr" + (cls ? " " + cls : ""), style: plantilla + ";min-height:40px;height:auto"}, h("div", {class: "rc l", style: "white-space:normal;line-height:1.2;padding-right:6px;" + (st || "")}, n), ...fila.map((x) => c(f(x), (st || "") + (x.mm === MES_HOY ? ";color:var(--ac)" : ""))));
+  const tabla = h("div", {class: "card", style: "padding:0;overflow:hidden"},
+    h("div", {class: "rr hd", style: plantilla}, h("div", {class: "rc l"}, ""), ...fila.map((x) => h("button", {class: "rc" + (x.mm === MES_HOY ? " cur" : ""), style: "border:0;background:none;flex-direction:column;align-items:flex-end;justify-content:center;gap:1px;cursor:pointer;" + (x.mm === sel.mm ? "font-weight:700" : ""),
+      onclick: () => { v.sel = x.mm; const y = scrollY; pintar(); scrollTo(0, y); }}, corto(x.mm), x.mm === MES_HOY ? h("span", {style: "font-size:10px;font-weight:400"}, "en curso") : null))),
+    fl("Tus ingresos", (x) => sg(x.ing)),
+    fl("− Tus gastos", (x) => sg(x.gas)),
+    fl("± Ajuste conjunta", (x) => sg(x.aj)),
+    fl("= Variación de tu saldo", (x) => sg(x.vari), "t", "font-weight:700"),
+    fl("Saldo real", (x) => sg(x.real), "", "color:var(--te)"),
+    hayDif ? fl("Diferencia", (x) => Math.abs(x.dif) > 1 ? sg(x.dif) : "—", "", "color:var(--te)") : null);
+  const n = nomMes(sel.mm).toLowerCase().slice(0, 3), par = NOM_PAREJA;
+  return [h("div", {class: "sm mu", style: "margin:2px 4px 12px;line-height:1.4"}, "Variación de tu saldo = tus ingresos − tus gastos (personal + ½ conjunta) ± ajuste por aportaciones a la conjunta."),
+    tabla,
+    h("div", {class: "card", style: "padding:12px 14px;margin-top:12px;font-size:14px;line-height:1.4"},
+      h("b", {}, "Ajuste conjunta"), " = ½ × (lo que aporta " + par + " − lo que aportas tú). En " + n + ": ½ × (" + miles(sel.ap.pareja) + " − " + miles(sel.ap.yo) + ") = ", h("b", {}, sg(sel.aj)), ".")];
+}
+(function () { const st = document.createElement("style"); st.textContent = `
+.ban21{position:fixed;z-index:9999;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 8px);max-width:440px;margin:0 auto;display:flex;align-items:center;gap:11px;padding:11px 14px;border-radius:22px;
+  background:color-mix(in srgb,var(--card) 72%,transparent);-webkit-backdrop-filter:blur(20px) saturate(1.6);backdrop-filter:blur(20px) saturate(1.6);box-shadow:0 8px 30px rgba(0,0,0,.16),inset 0 0 0 .5px rgba(255,255,255,.6);
+  transform:translateY(calc(-100% - 30px));transition:transform .38s cubic-bezier(.32,.72,0,1);pointer-events:none}
+.ban21.on{transform:none}
+.ban21i{flex:none;width:26px;height:26px;border-radius:13px;background:var(--verde,#34C759);display:flex;align-items:center;justify-content:center}
+.ban21t{min-width:0}.ban21a{font:600 15px -apple-system,system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--tx)}.ban21b{font-size:13px;color:var(--mu)}
+html.oscuro .ban21{background:rgba(44,44,46,.78);box-shadow:0 8px 30px rgba(0,0,0,.4),inset 0 0 0 .5px rgba(255,255,255,.12)}
+.tip21{position:absolute;z-index:60;display:flex;align-items:flex-start;gap:10px;padding:12px 12px 12px 14px;border-radius:16px;
+  background:color-mix(in srgb,var(--card) 72%,transparent);-webkit-backdrop-filter:blur(20px) saturate(1.6);backdrop-filter:blur(20px) saturate(1.6);box-shadow:0 8px 30px rgba(0,0,0,.14),inset 0 0 0 .5px rgba(255,255,255,.6);animation:entraAb .25s ease-out}
+.tip21f{position:absolute;top:-7px;width:14px;height:14px;transform:rotate(45deg);background:inherit;border-radius:3px 0 0 0;box-shadow:inset .5px .5px 0 rgba(255,255,255,.6)}
+.tip21s{flex:none;color:var(--ac);margin-top:1px}
+.tip21a{font:600 15px -apple-system,system-ui;color:var(--tx)}.tip21b{font-size:13px;color:var(--mu);margin-top:2px;line-height:1.35}
+.tip21x{flex:none;border:0;background:none;color:var(--te);font-size:13px;padding:0 2px;cursor:pointer}
+html.oscuro .tip21{background:rgba(44,44,46,.78);box-shadow:0 8px 30px rgba(0,0,0,.4),inset 0 0 0 .5px rgba(255,255,255,.12)}
+.ah21i{border:0;background:none;padding:0 0 0 6px;color:var(--te);cursor:pointer;display:inline-flex;vertical-align:-2px}
+`; document.head.append(st); })();
+Object.assign(EN, {"Esta pestaña es solo tuya": "This tab is just yours", "El modo Hogar está en Evolución y Proyección.": "Household mode is in Trends and Forecast.",
+  "Vuestro hogar": "Your household", "En Evolución y Proyección podéis ver vuestro hogar juntos.": "In Trends and Forecast you can both see your household together.",
+  "Pagaste por otros": "You paid for others", "Te devolvieron": "Paid back to you", "Te queda a ti": "Left for you", "Te devolvieron de más": "Paid back too much", "Te devolvieron de otros meses": "Paid back from other months",
+  "Ahorro al mes": "Savings per month", "Cómo cuadra con tu saldo": "How it matches your balance", "Tus ingresos": "Your income", "− Tus gastos": "− Your spending", "± Ajuste conjunta": "± Joint adjustment",
+  "= Variación de tu saldo": "= Change in your balance", "Saldo real": "Actual balance", "Diferencia": "Difference", "Ajuste conjunta": "Joint adjustment",
+  "Variación de tu saldo = tus ingresos − tus gastos (personal + ½ conjunta) ± ajuste por aportaciones a la conjunta.": "Change in your balance = your income − your spending (personal + ½ joint) ± adjustment for joint account contributions.",
+  "Grupo cerrado": "Group closed", "Grupo abierto": "Group reopened", "Grupo deshecho": "Group undone"});
+EN_RE.unshift([/^= ½ × \(lo que aporta (.+) − lo que aportas tú\)\. En (\S+): ½ × \((.+)\) =$/, (m, p, n, x) => "= ½ × (what " + p + " puts in − what you put in). In " + trad(n) + ": ½ × (" + x + ") ="]);
 //FIN-R7-JS
 if (ONB) BIENVENIDA.iniciar(); else { if (window.ONB_EVENTO) inicioBancoAj(); pintar(); }
 </script>

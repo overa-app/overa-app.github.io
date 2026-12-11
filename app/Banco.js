@@ -1483,20 +1483,31 @@ async function atender(url, fs, ctx) {
       cuentas: mias.map(([u, c]) => ({id: cidDe(u, c), banco, nombre: c.nombre_banco || c.moneda, fin: (c.iban || "").slice(-4), moneda: c.moneda, sugerida: !!c.sugerida, conjunta: !!c.conjunta}))}]);
     return out;
   }
-  if (orden === "cuentas") {   // cuál es la conjunta: {cid: true|false}. Se vuelve a descargar para clasificar con eso
+  if (orden === "cuentas") {   // cuáles son las conjuntas (r21: una, varias o ninguna): {cid: true|false}
     const elegir = json(q.d, {}), est = fs.leer(estR, {cuentas: {}});
     for (const [u, c] of Object.entries(est.cuentas)) { const k = cidDe(u, c); if (k in elegir) c.conjunta = !!elegir[k]; }
     fs.escribir(estR, est);
     const cs = Object.values(est.cuentas), yo = ((cs.find((c) => !c.conjunta) || cs[0] || {}).titulares || [])[0];
     const c = cfg(); c.nombres_propios = yo ? [yo] : [];
-    const conj = cs.find((x) => x.conjunta), otro = conj ? (conj.titulares || []).filter((t) => t !== yo) : [];
+    const otro = [...new Set(cs.filter((x) => x.conjunta).flatMap((x) => (x.titulares || []).filter((t) => t !== yo)))];
     if (c.pareja) c.pareja.en_banco = otro;
     fs.escribir(cfgR, c);
     if (simulado()) { fs.borrar(RUTA.banco + "cache_bancos.json"); fs.borrar(RUTA.banco + "relleno.json"); await descargarSimulado(fs, hoy, sim); }
-    else if (R) {   // recién autorizado: se vuelve a bajar todo (con el historial) para clasificar con la conjunta ya marcada
-      fs.borrar(RUTA.banco + "cache_bancos.json"); fs.borrar(RUTA.banco + "relleno.json");
-      try { const r = await descargarReal(fs, hoy, R, pemDe(), null); errores.push(...(r.errores || [])); } catch (e) { errores.push("Descarga: " + (e && e.message || e)); }
-    } else { out.real = "descargar"; }
+    else {
+      // r21 · BUG de la bienvenida («se queda en el paso de la conjunta»): antes se volvía a bajar todo el historial del banco. Pasado el
+      // rato de la autorización, el banco ya no da más de 90 días (PSD2) y con varias cuentas (Revolut) tardaba o no acababa, con la app
+      // esperando. Lo de la primera descarga ya está guardado: se vuelve a clasificar aquí, sin llamar al banco (como «tipocuenta»)
+      try {
+        const cacheR = RUTA.banco + "cache_bancos.json", cache = fs.leer(cacheR, {}), bancos = [...new Set(cs.map((x) => x.banco))], porCid = {};
+        for (const [u, x] of Object.entries(est.cuentas)) porCid[cidDe(u, x)] = x;
+        for (const m of Object.values(cache)) { const x = porCid[m.cid]; if (!x) continue; const cj = !!x.conjunta;
+          m.grupo = cj ? "conjunta" : "personal"; m.parte = cj ? 0.5 : 1.0; m.cuenta = String(m.cuenta || "").replace(/^(Personal|Conjunta)/, cj ? "Conjunta" : "Personal");
+          const t = {credit_debit_indicator: m.signo === "D" ? "DBIT" : "CRDT", remittance_information: String(m.concepto || "").split(" | ")};
+          const [auto, motivo] = clasificar(c, cj, t, x.banco, bancos); m.auto = auto; m.motivo = motivo;
+          if ((m.signo === "D" || auto === "neteo") && !m.categoria) m.categoria = categoria(m.concepto || "", c); }
+        fs.escribir(cacheR, cache); reconstruirFs(fs, hoy);
+      } catch (e) { errores.push("Cuentas: " + (e && e.message || e)); }
+    }
     out.resp = {ok: true}; return out;
   }
   if (orden === "recargar" || orden === "listo") {
