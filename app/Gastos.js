@@ -108,6 +108,7 @@ async function paginaHtml() {
   const sinCarpeta = (x) => x.startsWith(INST.carpeta + "/") ? x.slice(INST.carpeta.length + 1) : x;
   const datos = await leer(sinCarpeta(r.movs), null);
   const ajustes = await leer(sinCarpeta(r.aj), {});
+  const hogar = r.hogar ? await leer(sinCarpeta(r.hogar), null) : null;   // r20 · totales de la pareja (si los hay)
   await fm.downloadFileFromiCloud(rutaHtml);
   guardarWidget(datos, ajustes);
   const seguro = (o) => JSON.stringify(o).replace(/</g, "\\u003c");
@@ -118,7 +119,7 @@ async function paginaHtml() {
     + (INST.prueba ? `window.INSTANCIA=${seguro({nombre: INST.nombre, widgetScript: INST.widgetScript})};` : `window.INSTANCIA=${seguro({widgetScript: INST.widgetScript})};`);
   eventosAlCargar = null;
   return {datos, html: fm.readString(rutaHtml).replace("<!--DATOS-->",
-    `<script>window.DATOS=${seguro(datos)};window.AJUSTES=${seguro(ajustes)};window.HOST="scriptable";${extra}</script>`)};
+    `<script>window.DATOS=${seguro(datos)};window.AJUSTES=${seguro(ajustes)};window.HOST="scriptable";${hogar ? `window.HOGAR=${seguro(hogar)};` : ""}${extra}</script>`)};
 }
 
 // r8 · «Another script is running in Scriptable»: al cerrar la app el script termina SIEMPRE (Script.complete en un finally) y no

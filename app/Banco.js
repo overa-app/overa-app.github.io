@@ -1077,7 +1077,15 @@ async function generarDemo(op) {
   aj.presupuestos[mesAtras(hoy, 3).slice(0, 7)] = {personal: med("Personal"), conjunta: conj ? med("Conjunta (total)") : 0};
   datos.config.presupuestos_por_defecto = {personal: aj.presupuestos[mesAtras(hoy, 3).slice(0, 7)].personal, conjunta: aj.presupuestos[mesAtras(hoy, 3).slice(0, 7)].conjunta};
   datos.config.presupuestos_por_defecto.global = datos.config.presupuestos_por_defecto.personal + datos.config.presupuestos_por_defecto.conjunta / 2;
-  return {datos, ajustes: aj};
+  // r20 · la pareja inventada del ejemplo comparte sus totales del mes (modo Hogar en Evolución y Proyección). Mismo formato que el
+  // fichero real hogar_pareja.json: {nombre, meses: {"aaaa-mm": {gastos, variables, fijos, ingresos, saldo}}}. El mes en curso, a medias
+  if (!conj) return {datos, ajustes: aj};
+  const k = mon === "GBP" ? 0.86 : 1, dHoy = hoy.getDate(), dMes = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0).getDate();
+  const P = [[640, 470, 2380, 9120], [710, 470, 2380, 10230], [585, 485, 2420, 11410], [620, 485, 2420, 12520]], meses = {};
+  P.forEach(([v, f, i, sal], j) => { const n = 3 - j, mm = mesAtras(hoy, n).slice(0, 7), fr = n ? 1 : dHoy / dMes, r = (x) => Math.round(x * k);
+    const vv = r(v * fr), ff = r(f * (n ? 1 : Math.min(1, fr * 1.6)));
+    meses[mm] = {gastos: vv + ff, variables: vv, fijos: ff, ingresos: n ? r(i) : r(i * (fr > 0.9 ? 1 : 0)), saldo: n ? r(sal) : r(P[2][3] + (i * (fr > 0.9 ? 1 : 0) - (v * fr + f * Math.min(1, fr * 1.6))))}; });
+  return {datos, ajustes: aj, hogar: {nombre: "Alex", meses}};
 }
 
 // ---- Puente simulado de la bienvenida (Fase 2) ----
@@ -1235,8 +1243,9 @@ const RUTA = {aj: C_ + "ajustes.json", movs: C_ + "movimientos.json", banco: C_ 
 const enDemo = (fs) => fs.existe(RUTA.demo + "activo.json");
 const modoDe = (fs) => modoInicio({hayMovs: fs.existe(RUTA.movs), aj: fs.leer(RUTA.aj, {}), demo: enDemo(fs)});
 // dónde están los datos que enseña la app ahora (los de ejemplo van aparte, nunca con los tuyos)
-const rutasDatos = (fs) => enDemo(fs) ? {aj: RUTA.demo + "ajustes.json", movs: RUTA.demo + "movimientos.json", widget: RUTA.demo + "presupuesto.json"}
-  : {aj: RUTA.aj, movs: RUTA.movs, widget: RUTA.widget};
+// r20 · hogar: los totales por mes de la pareja (gastos, ingresos, saldo; nunca movimientos). Sin ese fichero, la app no enseña el modo Hogar
+const rutasDatos = (fs) => enDemo(fs) ? {aj: RUTA.demo + "ajustes.json", movs: RUTA.demo + "movimientos.json", widget: RUTA.demo + "presupuesto.json", hogar: RUTA.demo + "hogar_pareja.json"}
+  : {aj: RUTA.aj, movs: RUTA.movs, widget: RUTA.widget, hogar: C_ + "hogar_pareja.json"};
 function guardarWidgetFs(fs, datos, aj, hoy) {
   if (!datos || !datos.movimientos) return;
   try { const w = calcular(datos, aj || {}, hoy); if (enDemo(fs)) w.demo = true; fs.escribir(rutasDatos(fs).widget, w); } catch (e) {}
@@ -1499,12 +1508,13 @@ async function atender(url, fs, ctx) {
     const d = await generarDemo({conjunta: q.conjunta !== "0", moneda: q.moneda, idioma: q.idioma, hoy});
     if (!fs.existe(RUTA.movs)) d.ajustes.sin_datos_propios = true;   // recién instalado: «Salir del ejemplo», sin «tus datos están intactos»
     fs.escribir(RUTA.demo + "movimientos.json", d.datos); fs.escribir(RUTA.demo + "ajustes.json", d.ajustes);
+    if (d.hogar) fs.escribir(RUTA.demo + "hogar_pareja.json", d.hogar); else fs.borrar(RUTA.demo + "hogar_pareja.json");
     fs.escribir(RUTA.demo + "activo.json", {desde: iso(hoy), conjunta: q.conjunta !== "0"});
     guardarWidgetFs(fs, d.datos, d.ajustes, hoy);
     out.recargar = true; return out;
   }
   if (orden === "salirdemo") {
-    for (const n of ["activo.json", "movimientos.json", "ajustes.json", "presupuesto.json"]) fs.borrar(RUTA.demo + n);
+    for (const n of ["activo.json", "movimientos.json", "ajustes.json", "presupuesto.json", "hogar_pareja.json"]) fs.borrar(RUTA.demo + n);
     out.recargar = true; return out;
   }
   if (orden === "actualizar") {
