@@ -528,7 +528,7 @@ function alEvento(id, d) {
 // datos de ejemplo: entrar (desde Ajustes o la bienvenida) y salir. Van aparte (Gastos/demo/): tus datos no se tocan
 function entrarDemo(conj) { clearTimeout(tG); hostEnviar("gastos://demo?conjunta=" + (conj ? 1 : 0) + "&idioma=" + (AJ.idioma === "en" ? "en" : "es") + "&moneda=" + MON); }
 function salirDemo() { hostEnviar("gastos://salirdemo"); }
-const VERSION = "Overa 2026.12.11-1";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
+const VERSION = "Overa 2026.12.11-2";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
 // Orden dentro de un mismo día (el banco solo manda la fecha): 1) la hora, si la hay; 2) en Revolut, su identificador,
 // que crece con el tiempo (comprobado: nunca contradice las fechas); 3) cuándo apareció al actualizar («visto»):
 // si refrescas y salen 2 nuevos, esos van por encima de los que ya estaban.
@@ -4235,16 +4235,17 @@ function barraSvg(x, y, w, hh, fill, r = 5, abajo = false, extra = "") {
     : `M${x},${y + hh} V${y + r} Q${x},${y} ${x + r},${y} H${x + w - r} Q${x + w},${y} ${x + w},${y + r} V${y + hh} Z`;
   return `<path d="${d}" fill="${fill}" ${extra}/>`;
 }
-function grafProy(V, filas, ini, ya) {
-  const {far} = supuestos(), FIN = filas[filas.length - 1].mm;
+// r20b · hg (modo Hogar): {real(mm) → {e, s} de los meses ya pasados, tx(texto) → «vuestra»…}; las mismas pantallas que en Yo
+function grafProy(V, filas, ini, ya, hg) {
+  const {far} = supuestos(), FIN = filas[filas.length - 1].mm, tx = hg ? hg.tx : (t) => t;
   const cuenta = (m) => V === "global" || !far.has(m.cid);
-  const real = (mm) => { const ms = MOVS.filter((m) => mesDe(m) === mm && cuenta(m));
+  const real = hg ? hg.real : (mm) => { const ms = MOVS.filter((m) => mesDe(m) === mm && cuenta(m));
     return {e: ms.filter((m) => clas(m) === "ingreso" && !far.has(m.cid)).reduce((a, m) => a + m.eur, 0), s: ms.reduce((a, m) => a + coste(m), 0)}; };
   const pas = MESES_LISTA.filter((x) => x < MES_HOY && x !== MES_PARCIAL).slice(-3), ahora = ya[V];   // lo mismo que «Todos los meses»
   const D = [];
   let q = ini[V] - (ahora.e - ahora.s);   // saldo al final del mes pasado
   const qs = []; for (let i = pas.length - 1; i >= 0; i--) { qs.unshift(q); const r = real(pas[i]); q -= r.e - r.s; }
-  pas.forEach((mm, i) => { const r = real(mm); D.push({mm, e: r.e, s: r.s, q: qs[i], real: true}); });
+  pas.forEach((mm, i) => { const r = real(mm); D.push({mm, e: r.e, s: r.s, q: hg && hg.q ? hg.q(mm, qs[i]) : qs[i], real: true}); });   // r20b · Hogar: el saldo de fin de mes que ya conocéis
   filas.forEach((f, i) => { const x = f[V]; D.push({mm: f.mm, e: x.e + (i ? 0 : ahora.e), s: x.s + (i ? 0 : ahora.s), q: x.q, real: false}); });
   const iHoy = pas.length;
   if (selProy == null || selProy >= D.length) selProy = iHoy;
@@ -4301,7 +4302,7 @@ function grafProy(V, filas, ini, ya) {
       zona.addEventListener("scroll", () => { PROY_SC = zona.scrollLeft; }, {passive: true}); }
     // cifras clave debajo
     const futuras = D.filter((x) => !x.real), sum = (f) => futuras.reduce((a, x) => a + f(x), 0);
-    const fl = (l, v2, col) => h("div", {class: "frow", style: "padding:0"}, h("span", {class: "fl", style: "flex:1"}, l), h("b", {style: col ? "color:" + col : ""}, v2));
+    const fl = (l, v2, col) => h("div", {class: "frow", style: "padding:0"}, h("span", {class: "fl", style: "flex:1"}, tx(l)), h("b", {style: col ? "color:" + col : ""}, v2));
     const finTxt = " " + corto(D[iHoy].mm) + "–" + mesAno(FIN);   // mismo periodo y mismo total que «Todos los meses»
     const pie = metProy === "saldo" ? [fl("Saldo hoy", eur(ini[V]))]   // r11a · H-5: sin «Al final (…)», que repetía la frase de arriba
       : metProy === "ingresos" ? [fl("Previsto" + finTxt, "+" + eur(sum((x) => x.e)), "var(--verde)")]
@@ -4309,9 +4310,9 @@ function grafProy(V, filas, ini, ya) {
       : [fl("Ahorro previsto" + finTxt, (sum((x) => x.e - x.s) < 0 ? "−" : "+") + eur(Math.abs(sum((x) => x.e - x.s))), sum((x) => x.e - x.s) < 0 ? "var(--rojo)" : "var(--verde)"),
          fl("Meses en negativo", futuras.filter((x) => x.e - x.s < 0).length + " de " + futuras.length)];
     const caja = h("div", {class: "card", style: "padding:12px 14px 0"}, seg,
-      h("div", {class: "xs mu", style: "font-weight:600;letter-spacing:.2px"}, k),
+      h("div", {class: "xs mu", style: "font-weight:600;letter-spacing:.2px"}, tx(k)),
       h("div", {style: "font-size:30px;font-weight:700;letter-spacing:-.6px;color:" + (v < 0 ? "var(--rojo)" : "var(--tx)")}, (v < 0 ? "−" : "") + (enIngles() ? MS : "") + miles(Math.abs(v)), enIngles() ? null : h("span", {class: "mu", style: "font-size:16px;font-weight:600"}, (" " + MS))),
-      h("div", {class: "sm mu", style: "margin-bottom:10px;min-height:20px;line-height:20px" + (temaOscuro() ? ";color:#AEAEB2" : "")}, sub),
+      h("div", {class: "sm mu", style: "margin-bottom:10px;min-height:20px;line-height:20px" + (temaOscuro() ? ";color:#AEAEB2" : "")}, tx(sub)),
       zona, h("div", {class: "leyenda", style: "margin-bottom:6px"},   // leyenda: Real · Estimado
         h("span", {style: "display:inline-flex;align-items:center;gap:5px"}, metProy === "saldo" ? muestraLE4(D.some((x) => x.real && x.q < 0) ? [cPos, cNeg] : [cPos]) : h("i", {style: `width:10px;height:10px;border-radius:3px;background:${v < 0 ? cNeg : cPos}`}), "Real"),
         h("span", {style: "display:inline-flex;align-items:center;gap:5px"}, metProy === "saldo" ? muestraLE4(D.some((x) => !x.real && x.q < 0) ? [estCol(cPos), estCol(cNeg)] : [estCol(cPos)]) : h("i", {style: `width:10px;height:10px;border-radius:3px;${temaOscuro() ? "background:" + estOsc(v < 0 ? cNeg : cPos) : "background:" + (v < 0 ? cNeg : cPos) + ";opacity:.4"}`}), "Estimado")),   // r12 · LE-4
@@ -4322,7 +4323,9 @@ function grafProy(V, filas, ini, ya) {
 }
 function vProyeccion(modo) {
   if (modo === "far" && !META) modo = null;   // sin meta en el perfil, no hay esa ventana: la proyección de siempre
-  const {p, filas, ini, ya} = proyeccion(), V = modo === "far" ? "far" : modo === "aj" ? "vida" : "global";
+  const hgP = modo === "hogar" || (!modo && enHogar20()) ? proyeccionHogar20() : null;   // r20b · Hogar: las cifras de los dos, mismas pantallas
+  if (hgP) modo = null;
+  const {p, filas, ini, ya} = hgP || proyeccion(), V = modo === "far" ? "far" : modo === "aj" ? "vida" : "global";
   vistaProy = V === "far" ? "far" : "global";
   const sec = (t, der) => h("div", {class: "sec"}, h("span", {}, t), der ? h("span", {}, der) : null);
   const nota = (t) => h("div", {class: "xs mu", style: "margin:6px 4px 0"}, t);
@@ -4376,7 +4379,7 @@ function vProyeccion(modo) {
     return h("div", {class: "card", style: "padding:0;overflow:hidden"}, h("div", {class: "rtw", "data-noswipe": desliza ? "1" : null, style: desliza ? `scroll-snap-type:x mandatory;scroll-padding-left:${wLab}px` : null, onscroll: (e) => ponAno(e.currentTarget.scrollLeft)}, rej));
   };
 
-  if (soloTablaProy) return [tablaMeses(), nota(nomMes(MES_HOY) + " entero: lo que ya ha pasado más lo que falta. «1 " + corto(MES_HOY) + "» es el saldo al empezar el mes.")];
+  if (soloTablaProy) return [tablaMeses(), nota(nomMes(MES_HOY) + " entero: lo que ya ha pasado más lo que falta. «1 " + corto(MES_HOY) + "» es el saldo al empezar el mes."), ...(hgP ? hgP.notas : [])];
   if (V === "far" && META) {
     // la meta: una sola tarjeta con su coste y sus cuentas; debajo los pagos y los tramos
     // lo ya pagado este mes también es «Pagado» (si no, el coste total se quedaba corto en ese pago)
@@ -4416,9 +4419,10 @@ function vProyeccion(modo) {
     nota("Con esto se calcula la proyección." + (META && META.nota ? " " + META.nota : ""))];
   // solo el gráfico; el detalle, en botones debajo
   const boton = (t, fn) => h("div", {class: "row", style: "color:var(--ac)", onclick: fn}, h("span", {style: "flex:1"}, t), h("span", {class: "chev"}, "›"));
-  const out = [grafProy(V, filas, ini, ya),
-    h("div", {class: "card", style: "padding:0 14px;margin-top:14px"}, boton("Ver todos los meses", () => abrir({t: "proytabla"})),
+  const out = [grafProy(V, filas, ini, ya, hgP && hgP.hg),
+    h("div", {class: "card", style: "padding:0 14px;margin-top:14px"}, boton("Ver todos los meses", () => abrir(hgP ? {t: "proytabla", hogar: 1} : {t: "proytabla"})),
       boton("Tus cifras", () => abrir({t: "proyaj"}))),
+    ...(hgP ? hgP.notas : []),
     // lo que aún está a medias, como una nota al pie
     h("div", {class: "sm mu", style: "margin:22px 8px 0;line-height:1.45"}, "Estamos preparando más cosas para la próxima versión. ",
       h("span", {style: "color:var(--ac);cursor:pointer", onclick: () => abrir({t: "extras"})}, "Echar un vistazo ›"))];
@@ -4775,7 +4779,7 @@ function construye() {
       : v.t === "dev" ? (v.com
           ? dLista("Te devuelven", fueraDeComercios(v.sel || mes).map((m) => m.id), "Lo que no va a ningún comercio: devoluciones de personas sin agrupar y compras que te devolvieron enteras. Resta de tu gasto.", v)
           : dLista("Te devuelven", MOVS.filter((m) => mesDe(m) === (v.sel || mes) && clas(m) === "neteo" && !catGasto(m)).map((m) => m.id), "Lo que te han devuelto amigos" + (PAREJA.nombre_largo || PAREJA.nombre ? " u " + (PAREJA.nombre_largo || PAREJA.nombre) : "") + " este mes. Resta de tu gasto.", v))
-      : v.t === "proytabla" ? (() => { soloTablaProy = true; try { return vProyeccion(); } finally { soloTablaProy = false; } })()
+      : v.t === "proytabla" ? (() => { soloTablaProy = true; try { return vProyeccion(v.hogar && hogarHay20() ? "hogar" : undefined); } finally { soloTablaProy = false; } })()
       : v.t === "ocultos" ? dOcultos() : v.t === "cuadre" ? dCuadre(v.cid) : v.t === "lista" ? dLista(tituloDe(v), v.fm ? MOVS.filter(v.fm(v.sel)).map((m) => m.id) : v.ids, null, v) : v.t === "resumen" ? vResumen(v) : v.t === "desglose" ? vDesglose(v) : v.t === "revsaldos" ? vRevSaldos() : v.t === "revsaldo" ? dRevSaldo(v) : v.t === "reemb" ? vReembolsos(v) : v.t === "dinero" ? vDinero() : v.t === "cuadremes" ? vCuadre() : v.t === "cuadremovs" ? dCuadreMovs(v.cid) : v.t === "revint" ? vRevisionInternos() : v.t === "conjunta" ? vConjunta() : v.t === "difaport" ? vDifAport() : v.t === "extras" ? vExtras() : v.t === "ajustes" ? vAjustes() : v.t === "ajwidget" ? vAjWidget() : v.t === "ajidioma" ? vAjIdioma() : v.t === "ajbancos" ? vAjBancos() : v.t === "ajbanco" ? vAjBanco(v) : v.t === "ajbancoadd" ? vAjBancoAdd() : v.t === "ajcuenta" ? vAjCuenta(v) : v.t === "ajnombre" ? vAjNombre() : v.t === "ajpareja" ? vAjPareja() : v.t === "ajmoneda" ? vAjMoneda() : v.t === "lorenz" ? vLorenz(v) : v.t === "proyfar" ? vProyeccion("far") : v.t === "proyaj" ? vProyeccion("aj") : v.t === "rlista" ? dResLista(v) : [];
   } else {
     const i = MESES_LISTA.indexOf(mes);
@@ -4794,7 +4798,7 @@ function construye() {
     if (enHogar20()) sub = "Hogar";
     cabN = [h("div", {class: "hrow"}, h("h1", {}, titulo, pillDemo()), nav || yo), ...(enEjer ? [] : lineasHogar20()), ...(enEjer ? [] : [sync])];
     cuerpo = enEjer ? {gastos: () => vRevision(), ingresos: vIngresos, internos: vRevisionInternos, cuentas: vCuadre}[ejer]()
-      : {evolucion: enHogar20() ? vEvolucionHogar20 : vEvolucion, mes: vMes, revision: vRevisionInicio, movimientos: vMovimientos, dinero: vDinero, proyeccion: enHogar20() ? vProyeccionHogar20 : vProyeccion, sugerencias: vSugerencias}[tab]();
+      : {evolucion: enHogar20() ? vEvolucionHogar20 : vEvolucion, mes: vMes, revision: vRevisionInicio, movimientos: vMovimientos, dinero: vDinero, proyeccion: vProyeccion, sugerencias: vSugerencias}[tab]();
   }
   return {cabN, cuerpo: [cuerpo].flat(Infinity).filter(Boolean), atrasTxt, atrasFn, titulo, sub};
 }
@@ -7433,60 +7437,50 @@ function vEvolucionHogar20() {
     const d = Math.round((R8.ejeHg || 46 + G7_H + 30) - bot); if (d > 0) c.prepend(h("div", {class: "t8hueco", style: `height:${d}px`})); });
   return out;
 }
-// ---- Proyección en Hogar: el saldo del hogar a fin de mes (3 meses reales y, desde este, lo que vendría con vuestra media de 3 meses)
-let selHg20 = null;
-function datosProyHg20() {
-  const I = ingresosHogar20(), G = gastosHogar20("global"), S = saldosHogar20();
-  const pas = MESES_LISTA.filter((x) => x < MES_HOY && x !== MES_PARCIAL).slice(-3);
-  const conPar = (mm) => !I.falta.includes(mm) && !G.falta.includes(mm);
-  const ahorros = pas.filter(conPar).map((mm) => sumaMes20(I.series, mm) - sumaMes20(G.series, mm));
-  const media = ahorros.length ? ahorros.reduce((a, x) => a + x, 0) / ahorros.length : null;
-  const saldoFin = (mm) => S.falta.includes(mm) ? null : sumaMes20(S.series, mm);
-  const D = pas.map((mm) => ({mm, q: saldoFin(mm), real: true}));
-  const base = pas.length ? saldoFin(pas[pas.length - 1]) : null;
-  mesesHasta(MES_HOY, FIN_PROY).forEach((mm, i) => D.push({mm, q: base == null || media == null ? null : base + media * (i + 1), real: false}));
-  const hoy = S.falta.includes(MES_HOY) ? null : sumaMes20(S.series, MES_HOY);
-  return {D, media, hoy, falta: [...new Set([...I.falta, ...G.falta, ...S.falta])].filter((mm) => pas.includes(mm) || mm === MES_HOY).sort(), iHoy: pas.length};
+// ---- Proyección en Hogar (r20b): las mismas pantallas que en Yo (Gastos · Ingresos · Ahorro · Saldo, «Ver todos los meses»), con las cifras
+// de los dos. Se parte de la proyección de Yo (tu ½ de la conjunta, tus ingresos y tus supuestos, la meta) y se suma:
+//   · la otra ½ de la conjunta, con la misma lógica que en Yo: la media de 3 meses de sus variables y de sus fijos; el mes en curso,
+//     lo ya pasado + la parte variable × los días que faltan ÷ los días del mes + los fijos que aún no se han pagado;
+//   · la pareja: solo hay totales por mes, así que su media de gastos y de ingresos de los mismos 3 meses (el mes en curso, lo que
+//     le falta para llegar a su media). Las aportaciones a la conjunta son traspasos: no cuentan.
+//   · el saldo: el de Yo + la otra ½ de la conjunta + el saldo de la pareja hoy.
+const V20_GLOBAL = ["dia", "conjunta"];
+function proyeccionHogar20() {
+  const P = proyeccion(), {far} = supuestos(), conj = (m) => m.grupo === "conjunta" && !far.has(m.cid);
+  const cuestaC = (mm, cl) => MOVS.filter((m) => mesDe(m) === mm && conj(m) && (cl === "fijo" ? clas(m) === "fijo" : clas(m) !== "fijo")).reduce((a, m) => a + coste(m), 0);
+  const cVar = media(MEDIA3.map((mm) => cuestaC(mm, "var"))) || 0, cFij = media(MEDIA3.map((mm) => cuestaC(mm, "fijo"))) || 0;
+  const yaC = cuestaC(MES_HOY, "var") + cuestaC(MES_HOY, "fijo"), yaCF = cuestaC(MES_HOY, "fijo"), dm = diasMes(MES_HOY);
+  const restoC = cVar * (dm - hoy.getDate()) / dm + Math.max(0, cFij - yaCF);
+  const conPar = MEDIA3.filter((mm) => parVal20(mm, "gastos") != null && parVal20(mm, "ingresos") != null);
+  const pm = (k) => conPar.length ? conPar.reduce((a, mm) => a + parVal20(mm, k), 0) / conPar.length : 0, pG = pm("gastos"), pI = pm("ingresos");
+  const yaPG = parVal20(MES_HOY, "gastos") || 0, yaPI = parVal20(MES_HOY, "ingresos") || 0;
+  const salPar = (() => { const ms = Object.keys(HOGAR20.meses).filter((mm) => mm <= MES_HOY && parVal20(mm, "saldo") != null).sort(); return ms.length ? parVal20(ms[ms.length - 1], "saldo") : 0; })();
+  const extraIni = (P.grupo.conjunta || 0) + salPar;
+  let acum = extraIni;
+  const filas = P.filas.map((f, i) => { const ad = i ? {e: pI, s: cVar + cFij + pG} : {e: Math.max(0, pI - yaPI), s: restoC + Math.max(0, pG - yaPG)}; acum += ad.e - ad.s;
+    return {mm: f.mm, vida: {e: f.vida.e + ad.e, s: f.vida.s + ad.s, q: f.vida.q + acum}, far: f.far, global: {e: f.global.e + ad.e, s: f.global.s + ad.s, q: f.global.q + acum}}; });
+  const yaAd = {e: yaPI, s: yaC + yaPG}, suma = (x) => ({e: x.e + yaAd.e, s: x.s + yaAd.s});
+  const ya = {vida: suma(P.ya.vida), far: P.ya.far, global: suma(P.ya.global)}, ini = {vida: P.ini.vida + extraIni, far: P.ini.far, global: P.ini.global + extraIni};
+  // los meses ya pasados: lo tuyo como en Yo + la otra ½ de la conjunta + los totales de la pareja (si falta un mes, su media)
+  const falta = MESES_LISTA.filter((x) => x < MES_HOY && x !== MES_PARCIAL).slice(-3).filter((mm) => parVal20(mm, "gastos") == null || parVal20(mm, "ingresos") == null);
+  if (parVal20(MES_HOY, "gastos") == null) falta.push(MES_HOY);
+  const real = (mm) => { const ms = MOVS.filter((m) => mesDe(m) === mm);
+    const e = ms.filter((m) => clas(m) === "ingreso" && !far.has(m.cid)).reduce((a, m) => a + m.eur, 0), s = ms.reduce((a, m) => a + coste(m), 0);
+    const pe = parVal20(mm, "ingresos"), ps = parVal20(mm, "gastos");
+    return {e: e + (pe == null ? pI : pe), s: s + cuestaC(mm, "var") + cuestaC(mm, "fijo") + (ps == null ? pG : ps)}; };
+  const notas = [nota20("Lo tuyo, la conjunta entera y " + nomPar20() + ". De " + nomPar20() + " solo hay totales: lo que viene, con su media de 3 meses. Lo que os pasáis entre vosotros no cuenta.")];
+  if (falta.length) notas.push(nota20(nomPar20() + " aún no ha compartido " + falta.map((mm) => nomMes(mm).toLowerCase()).join(", ") + ": se usa su media"));
+  if (HOGAR20.ficticio) notas.push(h("div", {class: "xs", style: "margin:4px 6px 0;color:#8E8E93"}, "Datos de " + nomPar20() + " de ejemplo"));
+  // saldo de fin de mes de los meses pasados: el que ya conocéis (las mismas cuentas que la proyección de Yo; la conjunta entera) + el de la pareja
+  const enProy = (c) => (V20_GLOBAL.includes(c.dinero) || (META && c.dinero === META.grupo));
+  const q = (mm, q0) => { const ps = parVal20(mm, "saldo"); if (ps == null) return q0;
+    return Object.values(CUENTAS).filter(enProy).reduce((a, c) => { const v = saldoFin8(c, mm); return a + (v == null ? 0 : c.conjunta ? 2 * v : v); }, 0) + ps; };
+  return {p: P.p, filas, ya, ini, grupo: P.grupo, notas, hg: {real, q, tx: txHogar20}};
 }
-function vProyeccionHogar20() {
-  const {D, media, hoy, falta, iHoy} = datosProyHg20(), FIN = D[D.length - 1].mm, nomL = (mm) => nomMes(mm) + " " + mm.slice(0, 4);
-  if (selHg20 == null || selHg20 >= D.length) selHg20 = iHoy;
-  const cPos = acentoDe(AJ.fondo, temaOscuro()), cNeg = "#FF3B30", grisB = temaOscuro() ? "#AEAEB2" : "#8E8E93";
-  const tarjeta = () => {
-    const d = D[selHg20], v = d.q;
-    const k = "SALDO DEL HOGAR · " + nomL(d.mm).toUpperCase() + (d.real ? "" : d.mm === MES_HOY ? " · EN CURSO" : " · ESTIMADO");
-    const ult = D[D.length - 1].q, c0 = D.find((x) => !x.real && x.q != null && x.q < 0);
-    const sub = ult == null ? "" : c0 ? "Con vuestra media de 3 meses: 0 " + MS + " en " + nomL(c0.mm).toLowerCase() : "Con vuestra media de 3 meses: " + miles(ult) + " " + MS + " en " + nomL(FIN).toLowerCase();
-    const W = 320, H = 150, vals = D.map((x) => x.q == null ? 0 : x.q), mx = Math.max(0, ...vals) * 1.24, mn = Math.min(0, ...vals), span = (mx - mn) || 1, z = H * mx / span, st = W / D.length, bw = Math.floor(st * .58);
-    const esc = 320 / Math.min(440, Math.max(260, innerWidth - 60)), fsB = 10 * esc;
-    const cifraB = (x) => D.length <= 6 || Math.abs(x) < 999.5 ? miles(x) : (x < 0 ? "−" : "") + (Math.abs(x) / 1000).toFixed(1).replace(".", enIngles() ? "." : ",") + "k";
-    let sv = "";
-    { const y0 = vals[selHg20], hh = Math.max(2, Math.abs(y0) / span * H);
-      sv += y0 >= 0 ? barraSvg(selHg20 * st + 2, z - hh - 12, st - 4, hh + 12, "#EEF0F5", 10) : barraSvg(selHg20 * st + 2, z, st - 4, hh + 12, "#EEF0F5", 10, true); }
-    D.forEach((x, i) => { const y0 = vals[i], hh = Math.max(2, Math.abs(y0) / span * H), y = y0 >= 0 ? z - hh : z, on = i === selHg20, c = y0 < 0 ? cNeg : cPos;
-      if (x.q != null) sv += x.real || !temaOscuro() ? barraSvg(i * st + (st - bw) / 2, y, bw, hh, c, 5, y0 < 0, `opacity="${x.real ? 1 : .4}"`) : barraSvg(i * st + (st - bw) / 2, y, bw, hh, estOsc(c), 5, y0 < 0, "");
-      sv += `<text x="${i * st + st / 2}" y="${x.q == null ? z - 3 : y0 >= 0 ? y - 3 : y + hh + fsB}" font-size="${fsB}" font-weight="600" text-anchor="middle" fill="${on ? "#1C1C1E" : grisB}">${x.q == null ? "–" : cifraB(y0)}</text>`;
-      sv += `<text x="${i * st + st / 2}" y="${H + (mn < 0 ? 25 : 15)}" font-size="10" text-anchor="middle" fill="${on ? "#000" : grisB}" font-weight="${on ? 700 : 400}">${corto(x.mm)}</text>`; });
-    sv += `<line x1="0" x2="${W}" y1="${z + .5}" y2="${z + .5}" stroke="#D1D1D6"/>`;
-    const lienzo = h("div", {style: "cursor:pointer;max-width:440px;margin:0 auto", html: `<svg viewBox="0 -20 ${W} ${H + (mn < 0 ? 50 : 40)}" width="100%" style="display:block;overflow:visible">${sv}</svg>`});
-    lienzo.addEventListener("click", (e) => { const r = lienzo.getBoundingClientRect(), i = Math.max(0, Math.min(D.length - 1, Math.floor((e.clientX - r.left) / r.width * D.length)));
-      if (i !== selHg20) { selHg20 = i; const n = tarjeta(); traduce(n); caja.replaceWith(n); } });
-    const caja = h("div", {class: "card", style: "padding:12px 14px 6px"},
-      h("div", {class: "xs mu", style: "font-weight:600;letter-spacing:.2px"}, k),
-      h("div", {style: "font-size:30px;font-weight:700;letter-spacing:-.6px;color:" + (v != null && v < 0 ? "var(--rojo)" : "var(--tx)")}, v == null ? "–" : (v < 0 ? "−" : "") + (enIngles() ? MS : "") + miles(Math.abs(v)), v == null || enIngles() ? null : h("span", {class: "mu", style: "font-size:16px;font-weight:600"}, " " + MS)),
-      h("div", {class: "sm mu", style: "margin-bottom:10px;min-height:20px;line-height:20px" + (temaOscuro() ? ";color:#AEAEB2" : "")}, sub),
-      h("div", {style: "padding-top:12px;margin-top:-12px"}, lienzo),
-      h("div", {class: "leyenda", style: "margin-bottom:6px"},
-        h("span", {style: "display:inline-flex;align-items:center;gap:5px"}, muestraLE4([cPos]), "Real"),
-        h("span", {style: "display:inline-flex;align-items:center;gap:5px"}, muestraLE4([estCol(cPos)]), "Estimado")));
-    return caja;
-  };
-  const fl = (l, v2) => h("div", {class: "frow", style: "padding:0 14px"}, h("span", {class: "fl", style: "flex:1"}, l), h("b", {}, v2));
-  return [tarjeta(),
-    h("div", {class: "card", style: "padding:0;margin-top:12px;overflow:hidden"}, fl("Saldo del hogar hoy", hoy == null ? "–" : eur(hoy)),
-      fl("Ahorro medio (3 meses)", media == null ? "–" : (media < 0 ? "−" : "+") + miles(Math.abs(media)) + " " + MS + "/mes")),
-    nota20("Vuestro dinero: tus cuentas, la conjunta entera y el total de las de " + nomPar20() + ". Lo que os pasáis entre vosotros no cuenta."), ...notasPar20(falta)];
-}
+// los textos de Yo, en plural («vuestra», «Ahorráis»…) y con «DEL HOGAR» arriba; en inglés se traducen como los de Yo
+const TX20 = [[/^SALDO · FINAL DE /, "SALDO DEL HOGAR · "], [/^(GASTOS|INGRESOS|AHORRO) · /, "$1 DEL HOGAR · "], [/\btu media\b/g, "vuestra media"], [/^Ahorras /, "Ahorráis "], [/^Gastas /, "Gastáis "], [/^Saldo hoy$/, "Saldo del hogar hoy"]];
+const txHogar20 = (t) => TX20.reduce((a, [re, r]) => a.replace(re, r), String(t || ""));
+const yoDe20 = (t) => t.replace(/\bvuestra media\b/g, "tu media").replace(/^Ahorráis /, "Ahorras ").replace(/^Gastáis /, "Gastas ");
 (function () { const st = document.createElement("style"); st.textContent = `
 .hg20b{position:relative;flex:none;display:inline-flex;align-items:center;gap:5px;cursor:pointer;height:34px}
 .hg20b .fsel{position:absolute;inset:0;opacity:0;width:100%;height:100%;font-size:16px}
@@ -7510,6 +7504,10 @@ Object.assign(EN, {"Yo": "Me", "Hogar": "Household",
   "Ingresos de los dos − gastos del hogar (la conjunta entera y lo personal de cada uno). Debajo, qué parte de lo que entró os quedó.": "Income of you both − household spending (the whole joint account and each person's own). Below, the share of what came in that you kept.",
   "En Evolución y Proyección. Lo demás es siempre tuyo.": "In Trends and Forecast. Everything else is always yours.", "Tu gasto variable": "Your variable spending",
   "Saldo del hogar hoy": "Household balance today", "Ahorro medio (3 meses)": "Average savings (3 months)"});
+EN_RE.unshift([/^(?:.*\bvuestra media\b.*|Ahorráis .+|Gastáis .+)$/, (m) => trad(yoDe20(m))],
+  [/^(GASTOS|INGRESOS|AHORRO) DEL HOGAR · (.+)$/, (m, a, x) => "HOUSEHOLD " + {GASTOS: "SPENDING", INGRESOS: "INCOME", AHORRO: "SAVINGS"}[a] + " · " + trad(x).replace(" · EN CURSO", " · IN PROGRESS").replace(" · ESTIMADO", " · ESTIMATED")],
+  [/^Lo tuyo, la conjunta entera y (.+)\. De (.+) solo hay totales: lo que viene, con su media de 3 meses\. Lo que os pasáis entre vosotros no cuenta\.$/, "Yours, the whole joint account and $1. For $2 there are only totals: what's ahead uses their 3-month average. What you move between you doesn't count."],
+  [/^(.+) aún no ha compartido (.+): se usa su media$/, (m, n, x) => n + " hasn't shared " + trad(x) + " yet: their average is used"]);
 EN_RE.unshift([/^(.+) es solo (?:tuyo|tuya|tuyos|tuyas) · Hogar está en Evolución y Proyección$/, (m, n) => trad(n) + (/s$/.test(trad(n)) ? " are" : " is") + " just yours · Household is in Trends and Forecast"],
   [/^Hogar · (.+) y (.+)$/, (m, a, b) => "Household · " + trad(a) + " and " + b],
   [/^(.+) aún no ha compartido (.+)$/, (m, n, x) => n + " hasn't shared " + trad(x) + " yet"],
