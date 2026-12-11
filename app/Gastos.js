@@ -101,6 +101,10 @@ function guardarWidget(datos, aj) {
 }
 
 let eventosAlCargar = null;   // avisos para la app nada más abrirse (Fase 3: la vuelta del banco con code y state)
+// r24 · Hogar: el buzón cifrado con los totales de cada mes de la pareja (red, llavero y azar del iPhone; ver Banco.js › Hogar)
+const HOG = Banco.hogarHost ? Banco.hogarHost() : null;
+let hogarQR = null;   // el código del QR escaneado con la cámara (scriptable:///run/Gastos?hogar=…)
+const hogarEst = () => { try { return Banco.hogarEstado(disco, HOG); } catch (e) { return {vinculado: false}; } };
 async function paginaHtml() {
   await bajarTodo();
   modo = Banco.modoDe(disco);
@@ -115,7 +119,11 @@ async function paginaHtml() {
   let idioma = "es"; try { idioma = /^en/i.test(Device.language()) ? "en" : "es"; } catch (e) {}
   // en la app, lo mismo de siempre; en la bienvenida y en el ejemplo, además el modo y el idioma del iPhone
   // (la copia de prueba, además, sus nombres: el script del widget; la vuelta del banco, su aviso «conexion»)
-  const extra = (modo === "app" ? "" : `window.MODO=${seguro(modo)};window.IDIOMA_IPHONE=${seguro(idioma)};`) + (eventosAlCargar ? `window.ONB_EVENTO=${seguro(eventosAlCargar)};` : "")
+  // (sin vincular no se añade nada: la página es la de siempre)
+  const he = modo === "app" && HOG ? hogarEst() : {vinculado: false};
+  const hg = modo === "app" ? (he.vinculado ? `window.HOGAR_EST=${seguro(he)};` : "") + (hogarQR ? `window.HOGAR_QR=${seguro(hogarQR)};` : "") : "";
+  hogarQR = null;
+  const extra = hg + (modo === "app" ? "" : `window.MODO=${seguro(modo)};window.IDIOMA_IPHONE=${seguro(idioma)};`) + (eventosAlCargar ? `window.ONB_EVENTO=${seguro(eventosAlCargar)};` : "")
     + (INST.prueba ? `window.INSTANCIA=${seguro({nombre: INST.nombre, widgetScript: INST.widgetScript})};` : `window.INSTANCIA=${seguro({widgetScript: INST.widgetScript})};`);
   eventosAlCargar = null;
   return {datos, html: fm.readString(rutaHtml).replace("<!--DATOS-->",
@@ -156,8 +164,17 @@ if (!fm.fileExists(rutaHtml)) {
     if (pend && qp.state && qp.state === pend.state) { vuelta = qp; vueltaBanco = pend.banco; eventosAlCargar = [{id: "conexion", datos: {banco: pend.banco, estado: "conectando"}}]; }
     else registrar(["Vuelta del banco con un state que no es el de la conexión en curso: ignorada"]);
   }
+  if (qp.hogar && !qp.state) hogarQR = String(qp.hogar).slice(0, 12);
   let {datos, html} = await paginaHtml();
   const wv = new WebView();
+  // r24 · lo de la pareja: se pide su buzón mientras la app se abre (3 s como mucho) y entra después, sin esperar a nada
+  let cargada = null; const pagina = new Promise((ok) => { cargada = ok; });
+  function leerHogar() {
+    if (modo !== "app" || !HOG || !hogarEst().vinculado) return null;
+    return seguir(Banco.hogarLeer(disco, HOG, 3).then(async (r) => { await pagina; if (CERRADO || !r || modo !== "app") return;
+      await wv.evaluateJavaScript(`typeof hogarNuevo24==="function"&&hogarNuevo24(${JSON.stringify(r.hogar || null).replace(/</g, "\\u003c")},${JSON.stringify(hogarEst()).replace(/</g, "\\u003c")},${r.estado === "red"})`).catch(() => {}); }).catch(() => {}));
+  }
+  leerHogar();
   let actualizando = false;
   const avisar = (t) => wv.evaluateJavaScript(`typeof toast==="function"&&toast(${JSON.stringify(t)})`).catch(() => {});
   const responder = (id, d) => wv.evaluateJavaScript(`typeof respuesta==="function"&&respuesta(${JSON.stringify(id)},${JSON.stringify(d).replace(/</g, "\\u003c")})`).catch(() => {});
@@ -191,6 +208,7 @@ if (!fm.fileExists(rutaHtml)) {
       registrar(r.errores || []);
       // (el banco pidió esperar —429— y no hay nada nuevo: se dice sin códigos; lo demás, como siempre)
       avisar(r.limite && r.limite.length && !r.nuevos ? "Actualizado · tu banco pide esperar para el resto" : `Actualizado · ${r.nuevos} movimientos nuevos`);
+      leerHogar();   // r24 · y lo de la pareja
     } catch (e) {
       wv.evaluateJavaScript(`typeof finActualizar==="function"&&finActualizar()`).catch(() => {});
       registrar([String(e.message || e)]);   // sin avisos en pantalla: queda apuntado
@@ -202,7 +220,7 @@ if (!fm.fileExists(rutaHtml)) {
   async function atender(url) {
     const id = (/[?&]id=([^&]+)/.exec(url) || [])[1];
     try {
-      const o = await Banco.atender(url, disco, {simular: SIMULAR, real: SIMULAR ? null : real, avisar: (ev, d) => responder(ev, d)});
+      const o = await Banco.atender(url, disco, {simular: SIMULAR, real: SIMULAR ? null : real, hogar: HOG, avisar: (ev, d) => responder(ev, d)});
       registrar(o.errores || []);   // el detalle técnico, solo al registro
       if (o.real) {   // algo que Banco.atender no sabe hacer: la app recibe «no se ha podido», el detalle va al registro
         registrar(["Gastos: «" + o.real + "» no está disponible"]);
@@ -275,6 +293,7 @@ if (!fm.fileExists(rutaHtml)) {
     return false;
   };
   await wv.loadHTML(html);
+  cargada();
   if (vuelta) seguir(terminarVuelta(vuelta));   // sin esperar: la app ya enseña «Conectando…» y recibe los avisos
   await wv.present(true);
 }

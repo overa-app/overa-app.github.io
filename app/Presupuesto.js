@@ -160,9 +160,21 @@ async function quizaActualizar() {
     est.limite = est.limite || {};
     for (const cid of r.limite || []) est.limite[cid] = hoy;
     fm.writeString(rEstado, JSON.stringify(est));
+    return r.nuevos || 0;
   } catch (e) { console.log("Sin actualizar: " + e); }
+  return 0;
 }
-await quizaActualizar();
+// r24 · Hogar: si estás vinculado con tu pareja, se sube tu mes en curso (si han llegado movimientos) y se lee lo suyo, para que la app
+// lo tenga al abrirse. 4 s como mucho: el widget nunca espera más por esto
+async function quizaHogar(nuevos) {
+  try {
+    if (DEMO || !Keychain.contains(INST.llavero + "_hogar")) return;
+    const Banco = importModule(INST.modulo);
+    if (!Banco.hogarWidget) return;
+    await Promise.race([Banco.hogarWidget({nuevos}), new Promise((ok) => Timer.schedule(4000, false, ok))]);
+  } catch (e) { console.log("Hogar: " + e); }
+}
+await quizaHogar(await quizaActualizar());
 const d = await leerJSON(ruta);
 if (d && d.simbolo) SIM = d.simbolo;
 if (d && d.idioma === "en") EN = true;

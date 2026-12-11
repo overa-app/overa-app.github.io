@@ -1485,6 +1485,8 @@ async function atender(url, fs, ctx) {
     const r = rutasDatos(fs); fs.escribir(r.aj, aj); guardarWidgetFs(fs, fs.leer(r.movs, null), aj, hoy);
     out.recargar = orden === "guardarrecarga"; return out;
   }
+  // r24 · Hogar (Ajustes › Hogar y los totales que sube la app): ctx.hogar = {http, llavero, azar} (hogarHost() en el iPhone)
+  if (orden === "hogar") { try { out.resp = await hogarOrden(fs, ctx && ctx.hogar, q); } catch (e) { errores.push("Hogar: " + (e.message || e)); out.resp = {ok: false, motivo: "otro"}; } return out; }
   if (orden === "config") {   // bienvenida: pareja, presupuestos… (null borra la clave)
     const c = fusionar(cfg(), json(q.d, {})); if (ctx && ctx.simular) c.simulado = true;
     if (c.reglas_genericas == null) c.reglas_genericas = true;   // solo la bienvenida manda «config»: es una instalación nueva
@@ -1756,7 +1758,318 @@ async function actualizarDesdeIphone(presente, opciones) {
   return {actualizado: r.actualizado, errores: r.errores, avisos: r.avisos, nuevos: r.nuevos, limite: r.limite};
 }
 
+// ================= r24 · Hogar: los totales de cada mes, cifrados, entre los dos =================
+// Cada uno sube SOLO sus totales por mes (gastos, variables, fijos, ingresos, saldo; nunca movimientos ni categorías) a un buzón
+// gratuito (Cloudflare Worker + D1) que solo guarda texto cifrado. El código de vinculación (8 letras) vive solo en el llavero.
+//   código → PBKDF2-SHA256 (100.000 vueltas, sal fija) → maestra (32 bytes)
+//   clave AES-256-GCM = HMAC(maestra, "clave"); buzón de cada uno = hex(HMAC(maestra, "caja A" | "caja B")) (64 hex)
+// Los buzones salen de la maestra (no de sha256(código)): con un código corto, un sha256 directo dejaría adivinar el código desde
+// el identificador del buzón en segundos; así cada intento cuesta las 100.000 vueltas.
+// Quien crea el código es «A»; quien lo escribe, «B». Llavero (INST.llavero + "_hogar"): {v, codigo, rol, clave, mio, suyo,
+// compartir, visto}. En iCloud solo van los totales: Gastos/hogar_pareja.json (los de la pareja, para abrir al momento) y
+// Gastos/banco/hogar.json (los tuyos y la huella de lo último subido, para no subir dos veces lo mismo).
+const HOGAR_URL = "https://overa-hogar.overa-app.workers.dev/v1/caja/";
+const HOGAR_ITER = 100000, HOGAR_SAL = "overa-hogar-v1", HOGAR_ALFA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const HOGAR_R = {pareja: C_ + "hogar_pareja.json", yo: RUTA.banco + "hogar.json"};
+
+// ---- SHA-256 rápido (para PBKDF2: un bloque por vuelta, sin crear arrays) ----
+const SHA_IV = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+function shaW(H, W) {   // H: 8 palabras (se cambian), W: 64 palabras con las 16 primeras puestas
+  for (let i = 16; i < 64; i++) {
+    const a = W[i - 15], b = W[i - 2];
+    const s0 = ((a >>> 7) | (a << 25)) ^ ((a >>> 18) | (a << 14)) ^ (a >>> 3), s1 = ((b >>> 17) | (b << 15)) ^ ((b >>> 19) | (b << 13)) ^ (b >>> 10);
+    W[i] = (W[i - 16] + s0 + W[i - 7] + s1) | 0;
+  }
+  let a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+  for (let i = 0; i < 64; i++) {
+    const t1 = (h + (((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7))) + ((e & f) ^ (~e & g)) + K[i] + W[i]) | 0;
+    const t2 = ((((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10))) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+    h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+  }
+  H[0] = (H[0] + a) | 0; H[1] = (H[1] + b) | 0; H[2] = (H[2] + c) | 0; H[3] = (H[3] + d) | 0;
+  H[4] = (H[4] + e) | 0; H[5] = (H[5] + f) | 0; H[6] = (H[6] + g) | 0; H[7] = (H[7] + h) | 0;
+}
+const unir = (...xs) => { const n = xs.reduce((a, x) => a + x.length, 0), o = new Uint8Array(n); let p = 0; for (const x of xs) { o.set(x, p); p += x.length; } return o; };
+function hmac(clave, msg) {
+  let k = clave.length > 64 ? sha256(clave) : clave; const ip = new Uint8Array(64), op = new Uint8Array(64); ip.set(k); op.set(k);
+  for (let i = 0; i < 64; i++) { ip[i] ^= 0x36; op[i] ^= 0x5c; }
+  return sha256(unir(op, sha256(unir(ip, msg))));
+}
+function pbkdf2(pass, sal, iter) {   // PBKDF2-HMAC-SHA256, 32 bytes
+  let k = pass.length > 64 ? sha256(pass) : pass; const ip = new Uint8Array(64), op = new Uint8Array(64); ip.set(k); op.set(k);
+  for (let i = 0; i < 64; i++) { ip[i] ^= 0x36; op[i] ^= 0x5c; }
+  const est = (blq) => { const H = Int32Array.from(SHA_IV), W = new Int32Array(64); for (let i = 0; i < 16; i++) W[i] = blq[4 * i] << 24 | blq[4 * i + 1] << 16 | blq[4 * i + 2] << 8 | blq[4 * i + 3]; shaW(H, W); return H; };
+  const Hi = est(ip), Ho = est(op), u1 = hmac(pass, unir(sal, Uint8Array.of(0, 0, 0, 1)));
+  const U = new Int32Array(8), T = new Int32Array(8), S = new Int32Array(8), W = new Int32Array(64);
+  for (let i = 0; i < 8; i++) U[i] = T[i] = u1[4 * i] << 24 | u1[4 * i + 1] << 16 | u1[4 * i + 2] << 8 | u1[4 * i + 3];
+  for (let n = 1; n < iter; n++) {
+    W.fill(0); W.set(U); W[8] = 0x80000000; W[15] = 768; S.set(Hi); shaW(S, W);
+    W.fill(0); W.set(S); W[8] = 0x80000000; W[15] = 768; U.set(Ho); shaW(U, W);
+    for (let i = 0; i < 8; i++) T[i] ^= U[i];
+  }
+  const out = new Uint8Array(32); for (let i = 0; i < 8; i++) { out[4 * i] = T[i] >>> 24; out[4 * i + 1] = T[i] >>> 16 & 255; out[4 * i + 2] = T[i] >>> 8 & 255; out[4 * i + 3] = T[i] & 255; }
+  return out;
+}
+// ---- AES-256 y GCM (lo justo para cifrar unos pocos KB) ----
+let AES_SB = null;
+function aesTablas() {
+  if (AES_SB) return AES_SB; const sb = new Uint8Array(256), ex = new Uint8Array(256), lg = new Uint8Array(256);
+  for (let i = 0, x = 1; i < 255; i++) { ex[i] = x; lg[x] = i; x ^= (x << 1) ^ (x & 0x80 ? 0x11b : 0); x &= 255; }
+  for (let i = 0; i < 256; i++) { let q = i ? ex[(255 - lg[i]) % 255] : 0, s = q; for (let r = 0; r < 4; r++) { q = ((q << 1) | (q >>> 7)) & 255; s ^= q; } sb[i] = s ^ 0x63; }
+  return (AES_SB = sb);
+}
+function aesExpandir(k) {   // 32 bytes → 240 bytes (15 claves de ronda)
+  const sb = aesTablas(), w = new Uint8Array(240); w.set(k); let rc = 1;
+  for (let i = 32; i < 240; i += 4) {
+    let t = [w[i - 4], w[i - 3], w[i - 2], w[i - 1]];
+    if (i % 32 === 0) { t = [sb[t[1]] ^ rc, sb[t[2]], sb[t[3]], sb[t[0]]]; rc = (rc << 1) ^ (rc & 0x80 ? 0x11b : 0); }
+    else if (i % 32 === 16) t = t.map((x) => sb[x]);
+    for (let j = 0; j < 4; j++) w[i + j] = w[i + j - 32] ^ t[j];
+  }
+  return w;
+}
+const xt = (x) => ((x << 1) ^ (x & 0x80 ? 0x1b : 0)) & 255;
+function aesBloque(w, inp) {
+  const sb = aesTablas(), s = new Uint8Array(16); for (let i = 0; i < 16; i++) s[i] = inp[i] ^ w[i];
+  for (let r = 1; r <= 14; r++) {
+    const t = new Uint8Array(16);
+    for (let c = 0; c < 4; c++) for (let f = 0; f < 4; f++) t[4 * c + f] = sb[s[4 * ((c + f) % 4) + f]];   // SubBytes + ShiftRows
+    if (r < 14) for (let c = 0; c < 4; c++) { const a0 = t[4 * c], a1 = t[4 * c + 1], a2 = t[4 * c + 2], a3 = t[4 * c + 3], x = a0 ^ a1 ^ a2 ^ a3;
+      t[4 * c] ^= x ^ xt(a0 ^ a1); t[4 * c + 1] ^= x ^ xt(a1 ^ a2); t[4 * c + 2] ^= x ^ xt(a2 ^ a3); t[4 * c + 3] ^= x ^ xt(a3 ^ a0); }
+    for (let i = 0; i < 16; i++) s[i] = t[i] ^ w[16 * r + i];
+  }
+  return s;
+}
+function gmul(X, Y) {
+  const Z = new Uint8Array(16), V = Uint8Array.from(Y);
+  for (let i = 0; i < 128; i++) {
+    if (X[i >> 3] & (0x80 >> (i & 7))) for (let j = 0; j < 16; j++) Z[j] ^= V[j];
+    const lsb = V[15] & 1; for (let j = 15; j > 0; j--) V[j] = (V[j] >>> 1) | ((V[j - 1] & 1) << 7); V[0] >>>= 1; if (lsb) V[0] ^= 0xe1;
+  }
+  return Z;
+}
+function gcm(clave, iv, datos) {   // → {sal: datos XOR flujo, tag(datos cifrados)} — el mismo para cifrar y descifrar
+  const w = aesExpandir(clave), H = aesBloque(w, new Uint8Array(16)), J = new Uint8Array(16); J.set(iv); J[15] = 1;
+  const sal = new Uint8Array(datos.length), ctr = Uint8Array.from(J);
+  for (let o = 0; o < datos.length; o += 16) {
+    for (let i = 15; i >= 12; i--) { ctr[i] = (ctr[i] + 1) & 255; if (ctr[i]) break; }
+    const ks = aesBloque(w, ctr); for (let i = 0; i < 16 && o + i < datos.length; i++) sal[o + i] = datos[o + i] ^ ks[i];
+  }
+  const tag = (C) => { let Y = new Uint8Array(16);
+    for (let o = 0; o < C.length; o += 16) { const b = new Uint8Array(16); b.set(C.subarray(o, Math.min(o + 16, C.length))); for (let i = 0; i < 16; i++) Y[i] ^= b[i]; Y = gmul(Y, H); }
+    const L = new Uint8Array(16), bits = C.length * 8; L[12] = bits >>> 24 & 255; L[13] = bits >>> 16 & 255; L[14] = bits >>> 8 & 255; L[15] = bits & 255; L[11] = Math.floor(bits / 2 ** 32) & 255;
+    for (let i = 0; i < 16; i++) Y[i] ^= L[i]; Y = gmul(Y, H); const E = aesBloque(w, J); for (let i = 0; i < 16; i++) Y[i] ^= E[i]; return Y; };
+  return {sal, tag};
+}
+const b64 = (b) => { const s = b64url(b).replace(/-/g, "+").replace(/_/g, "/"); return s + "=".repeat((4 - s.length % 4) % 4); };
+function deUtf8(b) { let s = ""; for (let i = 0; i < b.length;) { const c = b[i++];
+  if (c < 0x80) s += String.fromCharCode(c);
+  else if (c < 0xe0) s += String.fromCharCode((c & 31) << 6 | b[i++] & 63);
+  else if (c < 0xf0) { s += String.fromCharCode((c & 15) << 12 | (b[i++] & 63) << 6 | b[i++] & 63); }
+  else { const p = ((c & 7) << 18 | (b[i++] & 63) << 12 | (b[i++] & 63) << 6 | b[i++] & 63) - 0x10000; s += String.fromCharCode(0xd800 + (p >> 10), 0xdc00 + (p & 1023)); } }
+  return s; }
+const deHex = (s) => Uint8Array.from((String(s).match(/../g) || []).map((x) => parseInt(x, 16)));
+// texto del buzón: "1." + base64(iv 12 bytes ‖ cifrado ‖ tag 16 bytes)
+function hogarCifrar(claveHex, obj, ivBytes) {
+  const iv = ivBytes.slice(0, 12), {sal, tag} = gcm(deHex(claveHex), iv, utf8(JSON.stringify(obj)));
+  const t = tag(sal); return "1." + b64(unir(iv, sal, t));
+}
+function hogarDescifrar(claveHex, texto) {
+  if (typeof texto !== "string" || !texto.startsWith("1.")) return null;
+  const b = b64dec(texto.slice(2)); if (b.length < 29) return null;
+  const iv = b.slice(0, 12), C = b.slice(12, b.length - 16), t = b.slice(b.length - 16), {sal, tag} = gcm(deHex(claveHex), iv, C);
+  const t2 = tag(C); let dif = 0; for (let i = 0; i < 16; i++) dif |= t[i] ^ t2[i]; if (dif) return null;
+  try { return JSON.parse(deUtf8(sal)); } catch (e) { return null; }
+}
+// ---- código y claves ----
+const hogarNormal = (s) => String(s || "").toUpperCase().replace(/[\s\-·.]/g, "");
+const hogarValido = (s) => { const c = hogarNormal(s); return c.length === 8 && [...c].every((x) => HOGAR_ALFA.includes(x)); };
+const hogarBonito = (c) => c.slice(0, 4) + "-" + c.slice(4);
+function hogarCodigoNuevo(azar) {   // azar: texto aleatorio (dos UUID del iPhone) → 8 letras de 32 (40 bits)
+  const h = sha256(utf8(String(azar))); let s = "";
+  for (let i = 0; i < 8; i++) { const bit = i * 5, v = ((h[bit >> 3] << 8 | h[(bit >> 3) + 1]) >>> (11 - (bit & 7))) & 31; s += HOGAR_ALFA[v]; }
+  return s;
+}
+function hogarDerivar(codigo, iter) {
+  const m = pbkdf2(utf8(hogarNormal(codigo)), utf8(HOGAR_SAL), iter || HOGAR_ITER);
+  return {clave: hex(hmac(m, utf8("clave"))), A: hex(hmac(m, utf8("caja A"))), B: hex(hmac(m, utf8("caja B")))};
+}
+// ---- el anfitrión: red, llavero y azar (Scriptable de verdad; las pruebas pasan uno simulado) ----
+function hogarHost() {
+  const LL = INST.llavero + "_hogar";
+  return {
+    async http(metodo, url, cuerpo, seg) {
+      const req = new Request(url); req.method = metodo; req.timeoutInterval = seg || 8; req.headers = {"Content-Type": "application/json"};
+      if (cuerpo != null) req.body = cuerpo;
+      try { const texto = await req.loadString(); return {status: (req.response || {}).statusCode || 0, texto}; } catch (e) { return {status: 0, texto: String(e && e.message || e)}; }
+    },
+    llavero: {leer: () => Keychain.contains(LL) ? Keychain.get(LL) : null, guardar: (s) => Keychain.set(LL, s), borrar: () => { if (Keychain.contains(LL)) Keychain.remove(LL); }},
+    azar: () => UUID.string() + UUID.string(),
+  };
+}
+const hogarLlave = (H) => { try { const x = JSON.parse(H.llavero.leer() || "null"); return x && x.clave && x.mio && x.suyo ? x : null; } catch (e) { return null; } };
+const hogarGuardaLlave = (H, x) => H.llavero.guardar(JSON.stringify(x));
+const hogarIv = (H) => sha256(utf8(H.azar() + Date.now())).slice(0, 12);
+// lo que se sube: {v, compartir, nombre, moneda, meses: {"aaaa-mm": {gastos, variables, fijos, ingresos, saldo}}} (redondeado al euro)
+function hogarPaquete(p) {
+  const meses = {}; for (const mm of Object.keys((p && p.meses) || {}).filter((k) => /^\d{4}-\d\d$/.test(k)).sort()) { const x = p.meses[mm] || {}, o = {};
+    for (const k of ["gastos", "variables", "fijos", "ingresos", "saldo"]) if (typeof x[k] === "number" && isFinite(x[k])) o[k] = Math.round(x[k]);
+    meses[mm] = o; }
+  return {v: 1, compartir: true, nombre: String((p && p.nombre) || "").slice(0, 40), moneda: (p && p.moneda) || "EUR", meses};
+}
+const huella = (o) => hex(sha256(utf8(JSON.stringify(o)))).slice(0, 32);
+async function hogarPut(H, ll, obj) {
+  const r = await H.http("PUT", HOGAR_URL + ll.mio, JSON.stringify({data: hogarCifrar(ll.clave, obj, hogarIv(H))}), 8);
+  return r.status === 200;
+}
+// sube tus totales (si los compartes y han cambiado). paquete: {nombre, moneda, meses}; sin paquete, los últimos guardados
+async function hogarSubir(fs, H, paquete, forzar) {
+  const ll = hogarLlave(H), yo = fs.leer(HOGAR_R.yo, {}) || {};
+  if (paquete) { yo.mio = hogarPaquete(paquete); fs.escribir(HOGAR_R.yo, yo); }
+  if (!ll || ll.compartir === false || !yo.mio) return {subido: false, motivo: !ll ? "sin_vinculo" : "no_comparte"};
+  const h = huella(yo.mio); if (!forzar && yo.huella === h) return {subido: false, motivo: "igual"};
+  const ok = await hogarPut(H, ll, Object.assign({}, yo.mio, {hecho: Date.now()}));
+  if (ok) { const y2 = fs.leer(HOGAR_R.yo, {}) || {}; y2.huella = h; y2.subido = Date.now(); fs.escribir(HOGAR_R.yo, y2); }
+  return {subido: ok, motivo: ok ? "ok" : "red"};
+}
+// lee el buzón de la pareja (con poco tiempo: nunca se espera por esto) y deja hogar_pareja.json al día
+//   → {estado: "ok" | "esperando" | "pausado" | "desvinculado" | "red" | "sin_vinculo", hogar (lo que debe ver la app), cambio}
+async function hogarLeer(fs, H, seg) {
+  const ll = hogarLlave(H); if (!ll) return {estado: "sin_vinculo", hogar: null, cambio: false};
+  const antes = fs.leer(HOGAR_R.pareja, null), yo = fs.leer(HOGAR_R.yo, {}) || {};
+  const r = await H.http("GET", HOGAR_URL + ll.suyo, null, seg || 3);
+  const pon = (x) => { if (x) fs.escribir(HOGAR_R.pareja, x); else fs.borrar(HOGAR_R.pareja); return {cambio: JSON.stringify(antes) !== JSON.stringify(x || null), hogar: x}; };
+  const marca = (est) => { if (yo.pareja_estado !== est) { yo.pareja_estado = est; fs.escribir(HOGAR_R.yo, yo); } };
+  if (r.status === 404) {
+    if (ll.visto) { marca("desvinculado"); return Object.assign({estado: "desvinculado"}, pon(null)); }
+    marca("esperando"); return Object.assign({estado: "esperando"}, pon(null));
+  }
+  let d = null; try { d = JSON.parse(r.texto || "null"); } catch (e) {}
+  if (r.status !== 200 || !d || typeof d.data !== "string") return {estado: "red", hogar: antes, cambio: false};
+  const p = hogarDescifrar(ll.clave, d.data);
+  if (!p) return {estado: "red", hogar: antes, cambio: false};
+  if (!ll.visto) { ll.visto = true; hogarGuardaLlave(H, ll); }
+  if (p.compartir === false) { marca("pausado"); const o = pon(null); yo.pareja_nombre = p.nombre || yo.pareja_nombre; fs.escribir(HOGAR_R.yo, yo); return Object.assign({estado: "pausado"}, o); }
+  marca("ok"); if (p.nombre && yo.pareja_nombre !== p.nombre) { yo.pareja_nombre = p.nombre; fs.escribir(HOGAR_R.yo, yo); }
+  const x = {nombre: p.nombre || "", moneda: p.moneda || "EUR", meses: p.meses || {}, ts: d.ts || null, leido: Date.now()};
+  fs.escribir(HOGAR_R.pareja, x);
+  const sinL = (o) => o ? JSON.stringify(Object.assign({}, o, {leido: 0})) : "";
+  return {estado: "ok", hogar: x, cambio: sinL(antes) !== sinL(x)};
+}
+// para la app (sin red): en qué punto está el vínculo. El código solo se enseña mientras la pareja aún no lo ha usado
+function hogarEstado(fs, H) {
+  const ll = hogarLlave(H), yo = fs.leer(HOGAR_R.yo, {}) || {}, par = fs.leer(HOGAR_R.pareja, null);
+  if (!ll) return {vinculado: false};
+  const esperando = !ll.visto;
+  return {vinculado: true, rol: ll.rol, compartir: ll.compartir !== false, esperando, codigo: esperando && ll.rol === "A" ? hogarBonito(ll.codigo) : null,
+    pareja: yo.pareja_nombre || (par && par.nombre) || "", estado: esperando ? "esperando" : yo.pareja_estado || "ok", ts: par && par.ts || null, leido: par && par.leido || null, subido: yo.subido || null};
+}
+// dv: el código y sus claves, ya calculados en la app (crypto.subtle del WebView: en Scriptable, sin JIT, las 100.000 vueltas
+// tardarían segundos). Sin dv (pruebas), se calculan aquí
+const hogarDv = (dv, codigo) => dv && hogarValido(dv.codigo) && (!codigo || hogarNormal(codigo) === hogarNormal(dv.codigo)) && [dv.clave, dv.A, dv.B].every((x) => /^[0-9a-f]{64}$/.test(x || ""))
+  ? {codigo: hogarNormal(dv.codigo), clave: dv.clave, A: dv.A, B: dv.B} : null;
+async function hogarCrear(fs, H, paquete, dv) {
+  if (hogarLlave(H)) return {ok: false, motivo: "ya"};
+  const d0 = hogarDv(dv), codigo = d0 ? d0.codigo : hogarCodigoNuevo(H.azar()), k = d0 || hogarDerivar(codigo);
+  hogarGuardaLlave(H, {v: 1, codigo, rol: "A", clave: k.clave, mio: k.A, suyo: k.B, compartir: true, visto: false, desde: Date.now()});
+  const yo = {}; if (paquete) yo.mio = hogarPaquete(paquete); fs.escribir(HOGAR_R.yo, yo);
+  // el buzón tiene que existir ya: así, quien escriba el código sabe al momento si es bueno. Sin red, no se queda a medias
+  const ok = yo.mio ? (await hogarSubir(fs, H, null, true)).subido : await hogarPut(H, hogarLlave(H), {v: 1, compartir: true, nombre: "", moneda: "EUR", meses: {}});
+  if (!ok) { H.llavero.borrar(); fs.borrar(HOGAR_R.yo); return {ok: false, motivo: "red"}; }
+  return {ok: true, codigo: hogarBonito(codigo)};
+}
+async function hogarUnir(fs, H, codigo, paquete, dv) {
+  if (hogarLlave(H)) return {ok: false, motivo: "ya"};
+  if (!hogarValido(codigo)) return {ok: false, motivo: "codigo"};
+  const c = hogarNormal(codigo), k = hogarDv(dv, c) || hogarDerivar(c);
+  const r = await H.http("GET", HOGAR_URL + k.A, null, 8);
+  if (r.status === 404) return {ok: false, motivo: "codigo"};
+  let d = null; try { d = JSON.parse(r.texto || "null"); } catch (e) {}
+  if (r.status !== 200 || !d) return {ok: false, motivo: "red"};
+  const p = hogarDescifrar(k.clave, d.data); if (!p) return {ok: false, motivo: "codigo"};
+  hogarGuardaLlave(H, {v: 1, codigo: c, rol: "B", clave: k.clave, mio: k.B, suyo: k.A, compartir: true, visto: true, desde: Date.now()});
+  const yo = {pareja_nombre: p.nombre || "", pareja_estado: p.compartir === false ? "pausado" : "ok"}; if (paquete) yo.mio = hogarPaquete(paquete); fs.escribir(HOGAR_R.yo, yo);
+  if (p.compartir !== false) fs.escribir(HOGAR_R.pareja, {nombre: p.nombre || "", moneda: p.moneda || "EUR", meses: p.meses || {}, ts: d.ts || null, leido: Date.now()});
+  if (yo.mio) await hogarSubir(fs, H, null, true); else await hogarPut(H, hogarLlave(H), {v: 1, compartir: true, nombre: "", moneda: "EUR", meses: {}});
+  return {ok: true, pareja: p.nombre || ""};
+}
+async function hogarCompartir(fs, H, on) {
+  const ll = hogarLlave(H); if (!ll) return {ok: false};
+  ll.compartir = !!on; hogarGuardaLlave(H, ll);
+  const yo = fs.leer(HOGAR_R.yo, {}) || {}; delete yo.huella; fs.escribir(HOGAR_R.yo, yo);
+  if (!on) { const ok = await hogarPut(H, ll, {v: 1, compartir: false, nombre: (yo.mio || {}).nombre || "", moneda: (yo.mio || {}).moneda || "EUR", meses: {}}); return {ok: true, subido: ok}; }
+  const s = await hogarSubir(fs, H, null, true); return {ok: true, subido: s.subido};
+}
+async function hogarDesvincular(fs, H) {
+  const ll = hogarLlave(H);
+  let borrado = true; if (ll) { const r = await H.http("DELETE", HOGAR_URL + ll.mio, null, 8); borrado = r.status === 200; }
+  H.llavero.borrar(); fs.borrar(HOGAR_R.pareja); fs.borrar(HOGAR_R.yo);
+  return {ok: true, borrado};
+}
+// ---- el widget: tus totales del mes en curso (mismas reglas que calcular y que la app) ----
+function hogarMesBanco(datos, aj, ahora) {
+  const SIGNO = {gasto: 1, fijo: 1, neteo: -1, ingreso: 0, fuera: 0, empresa: 0}, TIPOS = {cargo: ["gasto", "fijo", "fuera", "empresa"], abono: ["ingreso", "neteo", "fuera", "empresa"]};
+  const hoy = ahora || new Date(), mes = iso(hoy).slice(0, 7), cambios = aj.cambios || {}, conv = convertidor(datos, aj.moneda || "EUR");
+  const bancoDe = {}; for (const c of datos.cuentas || []) bancoDe[c.id] = c.banco;
+  const fc = Object.keys(aj.fijo_comercio || {});
+  let vari = 0, fij = 0, ing = 0;
+  for (const m0 of datos.movimientos || []) {
+    if (((aj.mes_mov || {})[m0.id] || m0.mes) !== mes || m0.grupo === "conjunta") continue;
+    const eur = conv(m0), abono = m0.signo === "C", vale = (t) => TIPOS[abono ? "abono" : "cargo"].includes(t);
+    const rev = (bancoDe[m0.cid] || "") === "Revolut" && /revpoints|spare change|round[- ]?up/i.test(m0.concepto || "");
+    const auto = rev ? "fuera" : !abono && m0.auto === "gasto" && fc.some((k) => normaliza(m0.concepto).includes(k)) ? "fijo" : vale(m0.auto) ? m0.auto : abono ? "ingreso" : "gasto";
+    let c = cambios[m0.id]; c = c && vale(c) && (c !== "empresa" || aj.empresa_on) ? c : auto;
+    const ra = m0.importe ? eur / Math.abs(m0.importe) : 1, rep = (aj.reparto || {})[m0.id], cob = (aj.cobro || {})[m0.id];
+    let e = eur;
+    if (c === "gasto" && rep) e -= Math.min(rep.deudas.reduce((x, d) => x + (+d.v || 0), 0), Math.abs(m0.importe)) * ra;
+    else if (cob && abono) e -= Math.min(+cob.v || 0, Math.abs(m0.importe)) * ra;
+    if (c === "fijo") fij += e; else vari += SIGNO[c] * e;
+    if (c === "ingreso" && abono) ing += eur;
+  }
+  const mon = aj.moneda || "EUR", tasas = Object.assign({EUR: 1}, datos.cambios || {}), b = tasas[mon] || 1;
+  let saldo = 0, haySaldo = false;
+  for (const c of datos.cuentas || []) { if (c.conjunta || !c.saldo) continue; const v = c.saldo.importe * ((tasas[c.saldo.divisa || c.divisa] || 1) / b); if (isFinite(v)) { saldo += Math.max(0, v); haySaldo = true; } }
+  if (vari < 0) vari = 0;
+  return {[mes]: Object.assign({gastos: vari + fij, variables: vari, fijos: fij, ingresos: ing}, haySaldo ? {saldo} : {})};
+}
+// en el widget, al refrescarse: si han llegado movimientos, el mes en curso se recalcula y se sube; y se lee lo de la pareja
+async function hogarWidget(opc) {
+  const H = (opc && opc.H) || hogarHost(); if (!hogarLlave(H)) return {estado: "sin_vinculo"};
+  const fs = (opc && opc.fs) || discoScriptable();
+  const yo = fs.leer(HOGAR_R.yo, {}) || {}, tareas = [];
+  if (opc && opc.nuevos && yo.mio) {
+    const r = rutasDatos(fs), datos = fs.leer(r.movs, null), aj = fs.leer(r.aj, {}) || {};
+    if (datos) { const mes = hogarMesBanco(datos, aj, opc.hoy); const p = Object.assign({}, yo.mio, {meses: Object.assign({}, yo.mio.meses, mes)}); tareas.push(hogarSubir(fs, H, p)); }
+  } else tareas.push(hogarSubir(fs, H, null));
+  tareas.push(hogarLeer(fs, H, 3));
+  const [s, l] = await Promise.all(tareas);
+  return {subido: s.subido, estado: l.estado};
+}
+function discoScriptable() {
+  const fm = FileManager.iCloud(), raiz = fm.documentsDirectory(), ruta = (r) => fm.joinPath(raiz, r);
+  return {
+    leer(r, d) { const x = ruta(r); if (!fm.fileExists(x)) return d; try { return JSON.parse(fm.readString(x)); } catch (e) { return d; } },
+    escribir(r, datos) { const x = ruta(r), c = x.slice(0, x.lastIndexOf("/")); if (!fm.fileExists(c)) fm.createDirectory(c, true); fm.writeString(x, JSON.stringify(datos)); },
+    borrar(r) { const x = ruta(r); if (fm.fileExists(x)) fm.remove(x); },
+    existe(r) { return fm.fileExists(ruta(r)); },
+  };
+}
+// órdenes de la app: gastos://hogar?o=estado|crear|unir|compartir|desvincular|subir|leer
+async function hogarOrden(fs, H, q) {
+  const json = (x) => { try { return JSON.parse(x); } catch (e) { return null; } };
+  if (!H) return {ok: false, motivo: "otro"};
+  if (q.o === "estado") return hogarEstado(fs, H);
+  if (q.o === "crear") { const r = await hogarCrear(fs, H, json(q.d), json(q.k)); return Object.assign(r, {estado: hogarEstado(fs, H)}); }
+  if (q.o === "unir") { const r = await hogarUnir(fs, H, q.codigo, json(q.d), json(q.k)); return Object.assign(r, {estado: hogarEstado(fs, H), hogar: fs.leer(HOGAR_R.pareja, null)}); }
+  if (q.o === "compartir") { const r = await hogarCompartir(fs, H, q.on === "1"); return Object.assign(r, {estado: hogarEstado(fs, H)}); }
+  if (q.o === "desvincular") { const r = await hogarDesvincular(fs, H); return Object.assign(r, {estado: hogarEstado(fs, H)}); }
+  if (q.o === "subir") return hogarSubir(fs, H, json(q.d));
+  if (q.o === "leer") { const r = await hogarLeer(fs, H, 3); return Object.assign(r, {estado2: hogarEstado(fs, H)}); }
+  return {ok: false, motivo: "otro"};
+}
+
 module.exports = {historicoSaldos, reconstruirSaldos, fotosDemo, opcWidget, PALETA_WIDGET, CAT_WIDGET, renovarCuentas, infoCuentas, reglasCat, migrarRevolut, completarHistorico, actualizar, construir, calcular, convertidor, clasificar, categoria, claveRSA, firmar, tokenJWT, sha256, b64url, utf8, hex,
   entornoScriptable, actualizarDesdeIphone,
   modoInicio, generarDemo, movimientosDemo, textoDiagnostico, incompletos, descargaCuenta, httpSimulado, entornoMemoria, simBancos, simClave, simCuentas, simFallo, uidDe, UUID_RE, atender, modoDe, rutasDatos, guardarWidgetFs, descargarSimulado,
-  INST, RUTA, URL_PUENTE, leerVuelta, motivoEB, llamarEB, cuentasDeSesion, misBancos};
+  INST, RUTA, URL_PUENTE, leerVuelta, motivoEB, llamarEB, cuentasDeSesion, misBancos,
+  hogarCifrar, hogarDescifrar, hogarDerivar, hogarCodigoNuevo, hogarValido, hogarNormal, hogarHost, hogarEstado, hogarCrear, hogarUnir, hogarSubir, hogarLeer, hogarCompartir, hogarDesvincular, hogarMesBanco, hogarWidget, hogarOrden, hogarPaquete, pbkdf2, hmac, gcm, HOGAR_URL, HOGAR_R};

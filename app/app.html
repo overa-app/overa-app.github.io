@@ -533,7 +533,7 @@ function alEvento(id, d) {
 // datos de ejemplo: entrar (desde Ajustes o la bienvenida) y salir. Van aparte (Gastos/demo/): tus datos no se tocan
 function entrarDemo(conj) { clearTimeout(tG); hostEnviar("gastos://demo?conjunta=" + (conj ? 1 : 0) + "&idioma=" + (AJ.idioma === "en" ? "en" : "es") + "&moneda=" + MON); }
 function salirDemo() { hostEnviar("gastos://salirdemo"); }
-const VERSION = "Overa 2026.12.11-5";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
+const VERSION = "Overa 2026.12.11-6";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
 // Orden dentro de un mismo día (el banco solo manda la fecha): 1) la hora, si la hay; 2) en Revolut, su identificador,
 // que crece con el tiempo (comprobado: nunca contradice las fechas); 3) cuándo apareció al actualizar («visto»):
 // si refrescas y salen 2 nuevos, esos van por encima de los que ya estaban.
@@ -2524,7 +2524,7 @@ function vAjustes() {
   const filaMoneda = h("div", {class: "row", onclick: () => abrir({t: "ajmoneda"})}, h("span", {style: "flex:1"}, "Moneda principal"),
     h("span", {class: "mu", style: "margin-right:8px"}, MONEDAS[MON]), h("span", {class: "chev"}, "›"));
   const filaBancos = DEMO ? null : h("div", {class: "row", onclick: () => { BANCOS_AJ = null; abrir({t: "ajbancos"}); }}, h("span", {style: "flex:1"}, "Bancos"), h("span", {class: "chev"}, "›"));
-  return [h("div", {class: "sec"}, h("span", {}, "General")), h("div", {class: "card", style: "padding:0 14px"}, filaNombre, filaIdioma, filaMoneda, filaBancos),
+  return [h("div", {class: "sec"}, h("span", {}, "General")), h("div", {class: "card", style: "padding:0 14px"}, filaNombre, filaIdioma, filaMoneda, filaBancos, filaHogar24()),   /* r24 · Hogar */
     h("div", {class: "sec"}, h("span", {}, "Apariencia")), h("div", {class: "card", style: "padding:0 14px"}, ...filasApariencia(), filaWidget),
     h("div", {class: "sec"}, h("span", {}, "Reembolsos")),
     h("div", {class: "card", style: "padding:0 14px"}, h("div", {class: "row", style: "cursor:default"}, h("span", {style: "flex:1"}, "Separar gastos de empresa"), sw)),
@@ -4697,6 +4697,7 @@ function tituloDe(v) {
   if (v.t === "revsaldos") return "Saldos y movimientos";
   if (v.t === "ahorrocuadre") return "Cómo cuadra con tu saldo";   // r21
   if (v.t === "diag23") return "Diagnóstico";   // r23
+  if (v.t === "ajhogar") return "Hogar";   // r24
   if (v.t === "revsaldo") return CUENTAS[v.cid] ? nombreCuentaG(CUENTAS[v.cid]) : "";
   if (v.t === "reemb") return "Reembolsos";
   if (v.t === "extras") return "Próximamente";
@@ -4834,7 +4835,7 @@ function construye() {
           ? dLista("Te devuelven", fueraDeComercios(v.sel || mes).map((m) => m.id), "Lo que no va a ningún comercio: devoluciones de personas sin agrupar y compras que te devolvieron enteras. Resta de tu gasto.", v)
           : dLista("Te devuelven", MOVS.filter((m) => mesDe(m) === (v.sel || mes) && clas(m) === "neteo" && !catGasto(m)).map((m) => m.id), "Lo que te han devuelto amigos" + (PAREJA.nombre_largo || PAREJA.nombre ? " u " + (PAREJA.nombre_largo || PAREJA.nombre) : "") + " este mes. Resta de tu gasto.", v))
       : v.t === "proytabla" ? (() => { soloTablaProy = true; try { return vProyeccion(v.hogar && hogarHay20() ? "hogar" : undefined); } finally { soloTablaProy = false; } })()
-      : v.t === "ocultos" ? dOcultos() : v.t === "cuadre" ? dCuadre(v.cid) : v.t === "lista" ? dLista(tituloDe(v), v.fm ? MOVS.filter(v.fm(v.sel)).map((m) => m.id) : v.ids, null, v) : v.t === "resumen" ? vResumen(v) : v.t === "desglose" ? vDesglose(v) : v.t === "revsaldos" ? vRevSaldos() : v.t === "ahorrocuadre" ? vAhorroCuadre21(v) : v.t === "diag23" ? vDiag23() : v.t === "revsaldo" ? dRevSaldo(v) : v.t === "reemb" ? vReembolsos(v) : v.t === "dinero" ? vDinero() : v.t === "cuadremes" ? vCuadre() : v.t === "cuadremovs" ? dCuadreMovs(v.cid) : v.t === "revint" ? vRevisionInternos() : v.t === "conjunta" ? vConjunta() : v.t === "difaport" ? vDifAport() : v.t === "extras" ? vExtras() : v.t === "ajustes" ? vAjustes() : v.t === "ajwidget" ? vAjWidget() : v.t === "ajidioma" ? vAjIdioma() : v.t === "ajbancos" ? vAjBancos() : v.t === "ajbanco" ? vAjBanco(v) : v.t === "ajbancoadd" ? vAjBancoAdd() : v.t === "ajcuenta" ? vAjCuenta(v) : v.t === "ajnombre" ? vAjNombre() : v.t === "ajpareja" ? vAjPareja() : v.t === "ajmoneda" ? vAjMoneda() : v.t === "lorenz" ? vLorenz(v) : v.t === "proyfar" ? vProyeccion("far") : v.t === "proyaj" ? vProyeccion("aj") : v.t === "rlista" ? dResLista(v) : [];
+      : v.t === "ocultos" ? dOcultos() : v.t === "cuadre" ? dCuadre(v.cid) : v.t === "lista" ? dLista(tituloDe(v), v.fm ? MOVS.filter(v.fm(v.sel)).map((m) => m.id) : v.ids, null, v) : v.t === "resumen" ? vResumen(v) : v.t === "desglose" ? vDesglose(v) : v.t === "revsaldos" ? vRevSaldos() : v.t === "ahorrocuadre" ? vAhorroCuadre21(v) : v.t === "diag23" ? vDiag23() : v.t === "ajhogar" ? vAjHogar24() : v.t === "revsaldo" ? dRevSaldo(v) : v.t === "reemb" ? vReembolsos(v) : v.t === "dinero" ? vDinero() : v.t === "cuadremes" ? vCuadre() : v.t === "cuadremovs" ? dCuadreMovs(v.cid) : v.t === "revint" ? vRevisionInternos() : v.t === "conjunta" ? vConjunta() : v.t === "difaport" ? vDifAport() : v.t === "extras" ? vExtras() : v.t === "ajustes" ? vAjustes() : v.t === "ajwidget" ? vAjWidget() : v.t === "ajidioma" ? vAjIdioma() : v.t === "ajbancos" ? vAjBancos() : v.t === "ajbanco" ? vAjBanco(v) : v.t === "ajbancoadd" ? vAjBancoAdd() : v.t === "ajcuenta" ? vAjCuenta(v) : v.t === "ajnombre" ? vAjNombre() : v.t === "ajpareja" ? vAjPareja() : v.t === "ajmoneda" ? vAjMoneda() : v.t === "lorenz" ? vLorenz(v) : v.t === "proyfar" ? vProyeccion("far") : v.t === "proyaj" ? vProyeccion("aj") : v.t === "rlista" ? dResLista(v) : [];
   } else {
     const i = MESES_LISTA.indexOf(mes);
     // con los filtros abiertos, el mes se elige en «Periodo»; eligiendo categorías o cuentas, arriba a la derecha va «OK» (como en iOS)
@@ -7394,13 +7395,24 @@ EN_RE.unshift([/^Otras \((\d+)\)$/, "Other ($1)"]);
 // fijos?, ingresos, saldo}}, ficticio?}. Nunca movimientos. Sin ese fichero, nada de esto se ve y la app queda como estaba.
 // AJ.modo = {evolucion: "yo" | "hogar", proyeccion: "yo" | "hogar"}: se recuerda por pestaña (r20b). Mes, Revisión, Movimientos y lo demás
 // no cambian (con pareja enlazada, solo «J» donde no hay otro mando arriba y «Tu gasto variable» en Mes). Nada de «quién debe a quién».
-const HOGAR20 = window.HOGAR && typeof window.HOGAR === "object" && window.HOGAR.meses && typeof window.HOGAR.meses === "object" ? window.HOGAR : null;
+// r24 · ya no es fijo: lo de la pareja llega también después de abrir (hogarNuevo24). Si comparte en otra moneda, se pasa a la tuya con
+// el cambio de fin de cada mes (el mes en curso, el de hoy)
+function hogarPrep20(x) {
+  if (!x || typeof x !== "object" || !x.meses || typeof x.meses !== "object") return null;
+  if (!x.moneda || x.moneda === MON || x.ficticio) return x;
+  const hoyF = new Date().toISOString().slice(0, 10), meses = {};
+  for (const [mm, v] of Object.entries(x.meses)) { const f = mm < MES_HOY ? mm + "-" + String(diasMes(mm)).padStart(2, "0") : hoyF, k = tasaDia(f, x.moneda) / tasaDia(f, MON);
+    meses[mm] = {}; for (const [c, n] of Object.entries(v || {})) meses[mm][c] = typeof n === "number" ? n * k : n; }
+  return Object.assign({}, x, {meses});
+}
+let HOGAR20 = hogarPrep20(window.HOGAR);
 const hogarHay20 = () => !!HOGAR20;
 const tabHogar20 = () => tab === "evolucion" || tab === "proyeccion";
 const modo20 = (t) => typeof AJ.modo === "string" ? AJ.modo : ((AJ.modo || {})[t || tab] === "hogar" ? "hogar" : "yo");
 function ponModo20(t, v) { const m = typeof AJ.modo === "string" ? {evolucion: AJ.modo, proyeccion: AJ.modo} : Object.assign({}, AJ.modo); m[t] = v; AJ.modo = m; }
 const enHogar20 = () => !!HOGAR20 && !pila.length && tabHogar20() && modo20() === "hogar";
-const nomPar20 = () => String((HOGAR20 && HOGAR20.nombre) || "").trim() || "Pareja";
+// r24 · con la pareja de verdad, el nombre que tú le has puesto (Ajustes › Compartes con) y, si no, el que ella se ha puesto
+const nomPar20 = () => String((HOGAR20 && !HOGAR20.ficticio && PAREJA.nombre) || (HOGAR20 && HOGAR20.nombre) || "").trim() || "Pareja";
 const nomYo20 = () => String(AJ.nombre || YO.nombre || "").trim().split(/\s+/)[0] || "";
 const parMes20 = (mm) => { const x = HOGAR20 && HOGAR20.meses[mm]; return x && typeof x === "object" ? x : null; };
 const parVal20 = (mm, k) => { const x = parMes20(mm), v = x ? x[k] : null; return typeof v === "number" && isFinite(v) ? v : null; };
@@ -7901,6 +7913,291 @@ Object.assign(EN, {"Reintentar": "Try again", "Trayendo…": "Fetching…", "inc
   "Qué se pidió a cada banco y qué llegó: fechas, páginas, errores y cuántos movimientos hay cada mes. No lleva conceptos, nombres ni importes.": "What was requested from each bank and what arrived: dates, pages, errors and how many transactions each month. No descriptions, names or amounts.",
   "Enviar": "Send", "Copiar": "Copy", "Copiado": "Copied", "Ahorro del hogar": "Household savings"});
 EN_RE.unshift([/^Faltan (.+) de (.+)$/, (m, ms, b) => "Missing " + ms.split(/, | y /).map((x) => trad(x)).join(", ") + " from " + b]);
+// ================= r24 · Hogar de verdad: vincular con la pareja y compartir solo los totales de cada mes =================
+// Lo de la pareja llega en window.HOGAR (Gastos.js lo lee de hogar_pareja.json al abrir: se pinta al momento) y, en paralelo, Gastos.js
+// pide su buzón (3 s como mucho) y, si hay algo nuevo, llama a hogarNuevo24(): nada espera nunca a la red.
+// Lo tuyo (los mismos totales que ves como «Tú» en Hogar: gastos, variables, fijos, ingresos y saldo de cada mes; nunca movimientos ni
+// categorías) se manda a Gastos.js, que lo cifra y lo sube solo si ha cambiado. El código de vinculación y las claves salen de aquí
+// (crypto del WebView: rápido) y se guardan solo en el llavero del iPhone.
+let HOGAR_EST24 = window.HOGAR_EST && typeof window.HOGAR_EST === "object" ? window.HOGAR_EST : {vinculado: false};
+let HOGAR_RED24 = false;   // la última lectura del buzón de la pareja falló: se dice «actualizado hace X»
+const ALFA24 = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const hogarSi24 = () => !DEMO && !ONB && HOST === "scriptable";
+
+// ---- lo que llega de Gastos.js (después de pintar)
+function hogarNuevo24(x, est, red) {
+  try {
+    const antes = !!HOGAR20, tenia = JSON.stringify(HOGAR20 && HOGAR20.meses), nom = nomPar20();
+    if (est) HOGAR_EST24 = est;
+    HOGAR_RED24 = !!red;
+    if (!red) HOGAR20 = hogarPrep20(x);
+    const cambia = antes !== !!HOGAR20 || tenia !== JSON.stringify(HOGAR20 && HOGAR20.meses) || nom !== nomPar20();
+    const ver = cambia && (antes !== !!HOGAR20 || enHogar20()) || (pila.length && pila[pila.length - 1].t === "ajhogar") || (red && enHogar20());
+    if (!ver) return 0;
+    const repinta = () => { const y = scrollY; sinAnim = true; anim = null; pintar(); scrollTo(0, y); };
+    const escribe = document.activeElement && document.activeElement.matches("input,textarea,select");
+    if (escribe) document.activeElement.addEventListener("blur", () => setTimeout(repinta, 50), {once: true}); else repinta();
+    return 1;
+  } catch (e) { console.error(e); return 0; }
+}
+// ---- tus totales por mes: lo mismo que ves como «Tú» en Hogar (Evolución). Sin los meses a los que les faltan movimientos de un banco
+function totalesMios24() {
+  const ms = meses8().filter((mm) => !mesInc23(mm)).slice(-24), meses = {};
+  const yo = (s) => (s.find((x) => x.k === "yo") || {vals: {}}).vals;
+  const G = yo(gastosHogar20("global").series), V = yo(gastosHogar20("variables").series), F = yo(gastosHogar20("fijos").series);
+  const I = yo(ingresosHogar20().series), S = yo(saldosHogar20().series);
+  for (const mm of ms) meses[mm] = {gastos: G[mm] || 0, variables: V[mm] || 0, fijos: F[mm] || 0, ingresos: I[mm] || 0, ...(mm in S ? {saldo: S[mm]} : {})};
+  return {nombre: nomYo20() || "", moneda: MON, meses};
+}
+let SUBIDO24 = "", T_SUB24 = null;
+function subirHogar24(ya) {
+  clearTimeout(T_SUB24);
+  T_SUB24 = setTimeout(() => {
+    if (!hogarSi24() || !HOGAR_EST24.vinculado || HOGAR_EST24.compartir === false) return;
+    let p; try { p = totalesMios24(); } catch (e) { console.error(e); return; }
+    const txt = JSON.stringify(p); if (txt === SUBIDO24) return; SUBIDO24 = txt;
+    hostEnviar("gastos://hogar?o=subir&d=" + encodeURIComponent(txt));
+  }, ya ? 0 : 2500);
+}
+// después de pintar por primera vez, al guardar un cambio (clasificar, mover de mes…) y al llegar movimientos nuevos
+{ const g0 = guardar; guardar = function (msg) { g0(msg); subirHogar24(); }; }
+{ const n0 = nuevosDatos; nuevosDatos = function (nd) { const r = n0(nd); subirHogar24(); return r; }; }
+setTimeout(() => subirHogar24(true), 1500);
+
+// ---- código, claves e identificadores de los buzones (igual que Banco.hogarDerivar: PBKDF2-SHA256 100.000 vueltas + HMAC)
+const normal24 = (s) => String(s || "").toUpperCase().replace(/[\s\-·.]/g, "");
+const valido24 = (s) => { const c = normal24(s); return c.length === 8 && [...c].every((x) => ALFA24.includes(x)); };
+const bonito24 = (c) => c.slice(0, 4) + "-" + c.slice(4);
+const hex24 = (b) => Array.from(new Uint8Array(b), (x) => x.toString(16).padStart(2, "0")).join("");
+function codigoNuevo24() { const b = new Uint8Array(8); crypto.getRandomValues(b); return Array.from(b, (x) => ALFA24[x & 31]).join(""); }
+async function deriva24(codigo) {
+  const te = new TextEncoder(), c = normal24(codigo);
+  try {
+    const S = crypto.subtle; if (!S) throw 0;
+    const base = await S.importKey("raw", te.encode(c), "PBKDF2", false, ["deriveBits"]);
+    const m = await S.deriveBits({name: "PBKDF2", hash: "SHA-256", salt: te.encode("overa-hogar-v1"), iterations: 100000}, base, 256);
+    const k = await S.importKey("raw", m, {name: "HMAC", hash: "SHA-256"}, false, ["sign"]);
+    const f = async (t) => hex24(await S.sign("HMAC", k, te.encode(t)));
+    return {codigo: c, clave: await f("clave"), A: await f("caja A"), B: await f("caja B")};
+  } catch (e) { return deriva24js(c); }
+}
+// sin crypto.subtle (página sin contexto seguro): lo mismo en JavaScript (con JIT, unos 0,2 s)
+function deriva24js(c) {
+  const K = [0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2];
+  const IV = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+  const blq = (H, W) => { for (let i = 16; i < 64; i++) { const a = W[i - 15], b = W[i - 2];
+      W[i] = (W[i - 16] + (((a >>> 7) | (a << 25)) ^ ((a >>> 18) | (a << 14)) ^ (a >>> 3)) + W[i - 7] + (((b >>> 17) | (b << 15)) ^ ((b >>> 19) | (b << 13)) ^ (b >>> 10))) | 0; }
+    let [a, b, c2, d, e, f, g, h2] = H;
+    for (let i = 0; i < 64; i++) { const t1 = (h2 + (((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7))) + ((e & f) ^ (~e & g)) + K[i] + W[i]) | 0;
+      const t2 = ((((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10))) + ((a & b) ^ (a & c2) ^ (b & c2))) | 0; h2 = g; g = f; f = e; e = (d + t1) | 0; d = c2; c2 = b; b = a; a = (t1 + t2) | 0; }
+    H[0] += a; H[1] += b; H[2] += c2; H[3] += d; H[4] += e; H[5] += f; H[6] += g; H[7] += h2; for (let i = 0; i < 8; i++) H[i] |= 0; };
+  const sha = (m) => { const l = m.length, nb = ((l + 9 + 63) >> 6) << 6, x = new Uint8Array(nb); x.set(m); x[l] = 0x80; const bits = l * 8; x[nb - 4] = bits >>> 24; x[nb - 3] = bits >>> 16 & 255; x[nb - 2] = bits >>> 8 & 255; x[nb - 1] = bits & 255;
+    const H = Int32Array.from(IV), W = new Int32Array(64); for (let o = 0; o < nb; o += 64) { for (let i = 0; i < 16; i++) W[i] = x[o + 4 * i] << 24 | x[o + 4 * i + 1] << 16 | x[o + 4 * i + 2] << 8 | x[o + 4 * i + 3]; blq(H, W); }
+    const out = new Uint8Array(32); for (let i = 0; i < 8; i++) { out[4 * i] = H[i] >>> 24; out[4 * i + 1] = H[i] >>> 16 & 255; out[4 * i + 2] = H[i] >>> 8 & 255; out[4 * i + 3] = H[i] & 255; } return out; };
+  const cat = (...xs) => { const o = new Uint8Array(xs.reduce((a, x) => a + x.length, 0)); let p = 0; for (const x of xs) { o.set(x, p); p += x.length; } return o; };
+  const pads = (k) => { const ip = new Uint8Array(64), op = new Uint8Array(64); ip.set(k); op.set(k); for (let i = 0; i < 64; i++) { ip[i] ^= 0x36; op[i] ^= 0x5c; } return [ip, op]; };
+  const hm = (k, m) => { const [ip, op] = pads(k); return sha(cat(op, sha(cat(ip, m)))); };
+  const te = new TextEncoder(), P = te.encode(c), [ip, op] = pads(P);
+  const est = (b) => { const H = Int32Array.from(IV), W = new Int32Array(64); for (let i = 0; i < 16; i++) W[i] = b[4 * i] << 24 | b[4 * i + 1] << 16 | b[4 * i + 2] << 8 | b[4 * i + 3]; blq(H, W); return H; };
+  const Hi = est(ip), Ho = est(op), u1 = hm(P, cat(te.encode("overa-hogar-v1"), Uint8Array.of(0, 0, 0, 1)));
+  const U = new Int32Array(8), T = new Int32Array(8), S = new Int32Array(8), W = new Int32Array(64);
+  for (let i = 0; i < 8; i++) U[i] = T[i] = u1[4 * i] << 24 | u1[4 * i + 1] << 16 | u1[4 * i + 2] << 8 | u1[4 * i + 3];
+  for (let n = 1; n < 100000; n++) { W.fill(0); W.set(U); W[8] = 0x80000000; W[15] = 768; S.set(Hi); blq(S, W); W.fill(0); W.set(S); W[8] = 0x80000000; W[15] = 768; U.set(Ho); blq(U, W); for (let i = 0; i < 8; i++) T[i] ^= U[i]; }
+  const m = new Uint8Array(32); for (let i = 0; i < 8; i++) { m[4 * i] = T[i] >>> 24; m[4 * i + 1] = T[i] >>> 16 & 255; m[4 * i + 2] = T[i] >>> 8 & 255; m[4 * i + 3] = T[i] & 255; }
+  const f = (t) => hex24(hm(m, te.encode(t)));
+  return {codigo: c, clave: f("clave"), A: f("caja A"), B: f("caja B")};
+}
+
+// ---- QR (modo byte, corrección M, versiones 1–6): sin servicios de fuera
+function qr24(texto) {
+  const datos = Array.from(new TextEncoder().encode(texto));
+  const V = [null, [16, 1, 10], [28, 1, 16], [44, 1, 26], [64, 2, 18], [86, 2, 24], [108, 4, 16]];   // [datos, bloques, corrección por bloque]
+  let ver = 1; while (ver < 6 && datos.length + 2 > V[ver][0]) ver++;
+  const [nd, nb, ne] = V[ver], n = ver * 4 + 17;
+  // bits: modo 0100, longitud (8 bits), los bytes, fin y relleno
+  const bits = []; const pon = (v, l) => { for (let i = l - 1; i >= 0; i--) bits.push((v >>> i) & 1); };
+  pon(4, 4); pon(datos.length, 8); datos.forEach((b) => pon(b, 8)); pon(0, Math.min(4, nd * 8 - bits.length)); while (bits.length % 8) bits.push(0);
+  const cw = []; for (let i = 0; i < bits.length; i += 8) cw.push(parseInt(bits.slice(i, i + 8).join(""), 2)); for (let p = 0; cw.length < nd; p++) cw.push(p % 2 ? 0x11 : 0xEC);
+  // Reed-Solomon en GF(256) (0x11D)
+  const EXP = new Array(512), LOG = new Array(256); for (let i = 0, x = 1; i < 255; i++) { EXP[i] = x; LOG[x] = i; x <<= 1; if (x & 256) x ^= 0x11D; } for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+  const mul = (a, b) => a && b ? EXP[LOG[a] + LOG[b]] : 0;
+  let gen = [1]; for (let i = 0; i < ne; i++) { const g = new Array(gen.length + 1).fill(0); gen.forEach((c, j) => { g[j] ^= c; g[j + 1] ^= mul(c, EXP[i]); }); gen = g; }
+  const ecc = (blk) => { const r = blk.concat(new Array(ne).fill(0)); for (let i = 0; i < blk.length; i++) { const f = r[i]; if (f) for (let j = 1; j <= ne; j++) r[i + j] ^= mul(gen[j], f); } return r.slice(blk.length); };
+  const lb = nd / nb, bl = [], ec = []; for (let b = 0; b < nb; b++) { const x = cw.slice(b * lb, (b + 1) * lb); bl.push(x); ec.push(ecc(x)); }
+  const fin = []; for (let i = 0; i < lb; i++) bl.forEach((x) => fin.push(x[i])); for (let i = 0; i < ne; i++) ec.forEach((x) => fin.push(x[i]));
+  // matriz: patrones fijos
+  const M = Array.from({length: n}, () => new Array(n).fill(false)), F = Array.from({length: n}, () => new Array(n).fill(false));
+  const fija = (x, y, v) => { if (x < 0 || y < 0 || x >= n || y >= n) return; M[y][x] = v; F[y][x] = true; };
+  for (const [cx, cy] of [[3, 3], [n - 4, 3], [3, n - 4]]) for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) { const d = Math.max(Math.abs(dx), Math.abs(dy)); fija(cx + dx, cy + dy, d !== 2 && d !== 4); }
+  for (let i = 8; i < n - 8; i++) { fija(6, i, i % 2 === 0); fija(i, 6, i % 2 === 0); }
+  if (ver > 1) { const c = n - 7; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) fija(c + dx, c + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1); }
+  const formato = (mask, M2) => { const d = mask; let r = d; for (let i = 0; i < 10; i++) r = (r << 1) ^ ((r >>> 9) * 0x537); const b = ((d << 10) | r) ^ 0x5412, bit = (i) => ((b >>> i) & 1) === 1;
+    const s = (x, y, v) => { M2[y][x] = v; F[y][x] = true; };
+    for (let i = 0; i <= 5; i++) s(8, i, bit(i)); s(8, 7, bit(6)); s(8, 8, bit(7)); s(7, 8, bit(8)); for (let i = 9; i < 15; i++) s(14 - i, 8, bit(i));
+    for (let i = 0; i < 8; i++) s(n - 1 - i, 8, bit(i)); for (let i = 8; i < 15; i++) s(8, n - 15 + i, bit(i)); s(8, n - 8, true); };
+  formato(0, M);   // reserva las casillas del formato
+  // los datos, en zigzag
+  let k = 0; const tot = fin.length * 8;
+  for (let der = n - 1; der >= 1; der -= 2) { if (der === 6) der = 5;
+    for (let v = 0; v < n; v++) for (let j = 0; j < 2; j++) { const x = der - j, arriba = ((der + 1) & 2) === 0, y = arriba ? n - 1 - v : v;
+      if (!F[y][x] && k < tot) { M[y][x] = ((fin[k >>> 3] >>> (7 - (k & 7))) & 1) === 1; k++; } } }
+  const MASK = [(x, y) => (x + y) % 2 === 0, (x, y) => y % 2 === 0, (x) => x % 3 === 0, (x, y) => (x + y) % 3 === 0, (x, y) => (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0,
+    (x, y) => x * y % 2 + x * y % 3 === 0, (x, y) => (x * y % 2 + x * y % 3) % 2 === 0, (x, y) => ((x + y) % 2 + x * y % 3) % 2 === 0];
+  const pena = (Q) => { let p = 0;
+    for (let a = 0; a < n; a++) for (const fila of [true, false]) { let run = 1; for (let b = 1; b <= n; b++) { const ig = b < n && (fila ? Q[a][b] === Q[a][b - 1] : Q[b][a] === Q[b - 1][a]); if (ig) run++; else { if (run >= 5) p += run - 2; run = 1; } } }
+    for (let y = 0; y < n - 1; y++) for (let x = 0; x < n - 1; x++) { const c = Q[y][x]; if (c === Q[y][x + 1] && c === Q[y + 1][x] && c === Q[y + 1][x + 1]) p += 3; }
+    const os = Q.reduce((a, r) => a + r.filter(Boolean).length, 0); p += Math.floor(Math.abs(os * 20 - n * n * 10) / (n * n)) * 10; return p; };
+  let mejor = null, pm = Infinity;
+  for (let m = 0; m < 8; m++) { const Q = M.map((r, y) => r.map((v, x) => F[y][x] ? v : v !== MASK[m](x, y))); formato(m, Q); const p = pena(Q); if (p < pm) { pm = p; mejor = Q; } }
+  return mejor;
+}
+function qrSvg24(texto, px) {
+  const Q = qr24(texto), n = Q.length, q = 4, t = n + 2 * q; let d = "";
+  Q.forEach((r, y) => r.forEach((v, x) => { if (v) d += `M${x + q} ${y + q}h1v1h-1z`; }));
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 ${t} ${t}" shape-rendering="crispEdges"><rect width="${t}" height="${t}" fill="#FFFFFE"/><path d="${d}" fill="#000001"/></svg>`;
+}
+
+// (blanco y negro «casi»: el modo oscuro de la app cambia los fill="#fff" de los SVG; un QR tiene que seguir siendo negro sobre blanco)
+// ---- Ajustes › Hogar
+let HG24 = {paso: null, codigo: "", error: "", ocupado: false};   // paso: null | "unir"
+// el QR abre la app en el OTRO móvil, así que lleva el nombre del script de Overa (el que tiene quien se instala la app); la copia de
+// prueba, el suyo (se vincula con otra copia de prueba). Desde un móvil con otro nombre de script, el código se escribe a mano
+const scriptQR24 = () => (window.INSTANCIA && window.INSTANCIA.nombre) || "Overa";
+const enlaceQR24 = (c) => "scriptable:///run/" + encodeURIComponent(scriptQR24()) + "?hogar=" + normal24(c);
+// los textos con nombres van ya en los dos idiomas (L24): trad() no los toca
+const L24 = (es, en) => enIngles() ? en : es;
+function haceTxt24(ts) {
+  if (!ts) return ""; const m = Math.max(0, Math.round((Date.now() - ts) / 60000)), d = Math.round(m / 1440);
+  return m < 1 ? L24("ahora", "now") : m < 60 ? L24("hace " + m + " min", m + " min ago") : m < 60 * 24 ? L24("hace " + Math.round(m / 60) + " h", Math.round(m / 60) + " h ago") : L24("hace " + d + (d === 1 ? " día" : " días"), d + (d === 1 ? " day" : " days") + " ago");
+}
+const nomParAj24 = () => (HOGAR_EST24.pareja || "").trim() || PAREJA.nombre || L24("tu pareja", "your partner");
+async function hogarPide24(o, extra) {
+  HG24.ocupado = true; HG24.error = ""; pintar();
+  const r = await pedir("hogar", Object.assign({o}, extra || {}));
+  HG24.ocupado = false;
+  if (r && r.estado) HOGAR_EST24 = r.estado;
+  return r || {};
+}
+async function crearHogar24() {
+  const c = codigoNuevo24(), k = await deriva24(c); let p = null; try { p = totalesMios24(); } catch (e) {}
+  const r = await hogarPide24("crear", {k, d: p}); if (p) SUBIDO24 = JSON.stringify(p);
+  if (!r.ok) HG24.error = r.motivo === "red" ? "Sin conexión. Prueba otra vez." : "No se ha podido crear el código.";
+  pintar(); esperaPareja24();
+}
+async function unirHogar24() {
+  const c = HG24.codigo; if (!valido24(c)) { HG24.error = "Son 8 letras y números, como en el móvil de tu pareja."; pintar(); return; }
+  HG24.ocupado = true; HG24.error = ""; pintar();
+  const k = await deriva24(c); let p = null; try { p = totalesMios24(); } catch (e) {}
+  const r = await hogarPide24("unir", {codigo: c, k, d: p}); if (p) SUBIDO24 = JSON.stringify(p);
+  if (!r.ok) { HG24.error = r.motivo === "red" ? "Sin conexión. Prueba otra vez." : "No encontramos ese código. Revisa que sea el del móvil de tu pareja."; pintar(); return; }
+  HG24 = {paso: null, codigo: "", error: "", ocupado: false};
+  if (r.hogar) HOGAR20 = hogarPrep20(r.hogar);
+  pintar(); toast(L24("Vinculado con ", "Linked with ") + nomParAj24());
+}
+// mientras esperas a que tu pareja escriba el código (con esta pantalla abierta), se mira su buzón cada 4 s
+let T_ESP24 = null;
+function esperaPareja24() {
+  clearTimeout(T_ESP24);
+  const abierta = () => pila.length && pila[pila.length - 1].t === "ajhogar";
+  if (!HOGAR_EST24.vinculado || !HOGAR_EST24.esperando || !abierta()) return;
+  T_ESP24 = setTimeout(async () => { if (!abierta()) return; const r = await pedir("hogar", {o: "leer"});
+    if (r && r.estado2) HOGAR_EST24 = r.estado2;
+    if (r && r.estado === "ok") { HOGAR20 = hogarPrep20(r.hogar); toast(L24("Vinculado con ", "Linked with ") + nomParAj24()); }
+    if (abierta()) pintar(); esperaPareja24(); }, 4000);
+}
+function hojaDesvincular24() {
+  const cerrar = () => { velo.remove(); hoja.remove(); };
+  const velo = h("div", {class: "velaj", onclick: cerrar});
+  const hoja = h("div", {class: "accaj"}, h("div", {class: "accg"}, h("div", {class: "acct"}, h("b", {}, "Desvincular"), h("span", {}, "Dejaréis de ver el hogar juntos. Tus movimientos no se tocan.")),
+      h("button", {style: "color:#FF3B30", onclick: async () => { cerrar(); await hogarPide24("desvincular"); HOGAR20 = null; SUBIDO24 = ""; HG24 = {paso: null, codigo: "", error: "", ocupado: false}; pintar(); }}, "Desvincular")),
+    h("div", {class: "accg"}, h("button", {class: "accc", onclick: cerrar}, "Cancelar")));
+  document.body.append(velo, hoja); traduce(velo); traduce(hoja);
+}
+function campoCodigo24() {
+  const inp = h("input", {type: "text", value: HG24.codigo ? bonito24(normal24(HG24.codigo).slice(0, 8)).replace(/-$/, "") : "", placeholder: "XXXX-XXXX", autocapitalize: "characters", autocomplete: "off", autocorrect: "off", spellcheck: "false",
+    enterkeyhint: "go", maxlength: "9", class: "hg24in", "aria-label": "Código",
+    oninput: (e) => { const c = normal24(e.target.value).slice(0, 8); HG24.codigo = c; HG24.error = ""; const v = c.length > 4 ? bonito24(c) : c; if (e.target.value !== v) e.target.value = v;
+      const b = document.getElementById("hg24ir"); if (b) b.disabled = !valido24(c); },
+    onkeydown: (e) => { if (e.key === "Enter" && valido24(HG24.codigo)) { e.target.blur(); unirHogar24(); } }});
+  return inp;
+}
+function vAjHogar24() {
+  const E = HOGAR_EST24 || {}, nota = (t) => notaAj(t), err = HG24.error ? h("div", {class: "xs", style: "margin:8px 4px 0;color:#C77700;line-height:1.35"}, HG24.error) : null;
+  const QUE = "Cada uno comparte solo sus totales de cada mes: gastos, ingresos y saldo. Nunca movimientos ni en qué se gasta.";
+  // sin vincular: crear un código o escribir el de tu pareja
+  if (!E.vinculado) {
+    if (HG24.paso === "unir") return [h("div", {class: "sm mu", style: "margin:2px 4px 12px;line-height:1.4"}, "Escribe el código que sale en el móvil de tu pareja (Ajustes › Hogar)."),
+      h("div", {class: "card", style: "padding:14px"}, campoCodigo24()), err,
+      h("button", {id: "hg24ir", class: "bp hg24bp", disabled: !valido24(HG24.codigo) || HG24.ocupado, onclick: unirHogar24}, HG24.ocupado ? "Vinculando…" : "Vincular"),
+      h("button", {class: "link", style: "display:block;margin:14px auto 0;font-size:15px", onclick: () => { HG24 = {paso: null, codigo: "", error: "", ocupado: false}; pintar(); }}, "Cancelar")];
+    return [h("div", {class: "card hg24cab"}, h("div", {class: "hg24av"}, avatar20(nomYo20(), COL20().yo, 44), avatar20(PAREJA.nombre || "", COL20().par, 44)),
+        h("div", {style: "font-weight:600;font-size:17px;margin-top:10px"}, "Vuestro hogar, juntos"),
+        h("div", {class: "sm mu", style: "margin-top:4px;line-height:1.4"}, L24("En Evolución y Proyección, lo de los dos. " + QUE, "In Trends and Forecast, both of you. " + trad(QUE)))),
+      h("div", {class: "card", style: "padding:0 14px;margin-top:14px"},
+        h("div", {class: "row", style: "color:var(--ac)", onclick: () => { if (!HG24.ocupado) crearHogar24(); }}, h("span", {style: "flex:1"}, HG24.ocupado ? "Creando el código…" : "Vincular con mi pareja"), h("span", {class: "chev"}, "›")),
+        h("div", {class: "row", style: "color:var(--ac)", onclick: () => { HG24 = {paso: "unir", codigo: "", error: "", ocupado: false}; pintar(); setTimeout(() => { const i = document.querySelector(".hg24in"); if (i) i.focus(); }, 60); }},
+          h("span", {style: "flex:1"}, "Tengo un código"), h("span", {class: "chev"}, "›"))), err,
+      nota("Va cifrado con vuestro código, que solo se guarda en vuestros móviles: nadie más puede leerlo.")];
+  }
+  // creado, esperando a que tu pareja lo escriba
+  if (E.esperando) {
+    esperaPareja24();
+    return [h("div", {class: "card hg24cod"}, h("div", {class: "sm mu"}, "Tu código"), h("div", {class: "hg24c"}, E.codigo || ""),
+        E.codigo ? h("div", {class: "hg24qr", html: qrSvg24(enlaceQR24(E.codigo), 168)}) : null,
+        h("div", {class: "sm mu", style: "line-height:1.4;margin-top:10px"}, "En el móvil de tu pareja: Ajustes › Hogar › Tengo un código. O que escanee el código con la cámara.")),
+      h("div", {class: "card", style: "padding:0 14px;margin-top:14px"}, h("div", {class: "row", style: "cursor:default"}, h("span", {class: "hg24gira"}), h("span", {style: "flex:1"}, L24("Esperando a ", "Waiting for ") + nomParAj24() + "…"))),
+      h("div", {class: "card", style: "padding:0 14px;margin-top:14px"}, h("div", {class: "row", onclick: hojaDesvincular24}, h("span", {style: "flex:1;color:#FF3B30"}, "Cancelar"))),
+      nota(QUE)];
+  }
+  // vinculados
+  const par = nomParAj24(), sw = h("button", {class: "sw" + (E.compartir !== false ? " on" : ""), role: "switch", "aria-checked": E.compartir !== false ? "true" : "false",
+    onclick: async () => { const on = E.compartir === false; HOGAR_EST24.compartir = on; pintar(); const r = await hogarPide24("compartir", {on: on ? 1 : 0}); if (!r.ok) toast("No se ha podido guardar"); if (on) { SUBIDO24 = ""; subirHogar24(true); } pintar(); }});
+  const estPar = E.estado === "pausado" ? L24(par + " no comparte ahora sus totales.", par + " isn't sharing their totals right now.") : E.estado === "desvinculado" ? L24(par + " ha desvinculado su móvil.", par + " has unlinked their phone.") : "";
+  const act = HOGAR20 && HOGAR20.leido ? haceTxt24(HOGAR20.ts || HOGAR20.leido) : "";
+  return [h("div", {class: "card", style: "padding:0 14px"},
+      h("div", {class: "row", style: "cursor:default"}, h("span", {class: "hg24av", style: "margin-right:10px"}, avatar20(nomYo20(), COL20().yo, 30), avatar20(par, COL20().par, 30)), h("span", {style: "flex:1"}, L24("Con ", "With ") + par),
+        h("span", {class: "mu"}, estPar ? "" : act ? L24("Actualizado ", "Updated ") + act : "")),
+      h("div", {class: "row", style: "cursor:default"}, h("span", {style: "flex:1"}, "Compartir mis totales"), sw)),
+    estPar ? h("div", {class: "xs", style: "margin:8px 4px 0;color:#C77700;line-height:1.35"}, estPar) : null,
+    nota(E.compartir !== false ? L24(par + " ve tus gastos, ingresos y saldo de cada mes. Nunca tus movimientos ni en qué gastas.", par + " sees your monthly spending, income and balance. Never your transactions or what you spend on.")
+      : L24("No compartes tus totales: " + par + " no ve el hogar completo.", "You're not sharing your totals: " + par + " doesn't see the whole household.")),
+    h("div", {class: "card", style: "padding:0 14px;margin-top:22px"}, h("div", {class: "row", onclick: hojaDesvincular24}, h("span", {style: "flex:1;color:#FF3B30"}, "Desvincular")))];
+}
+// la fila de Ajustes (General): «Hogar · Con Marcos» / «Esperando…»
+const filaHogar24 = () => !hogarSi24() ? null : h("div", {class: "row", onclick: () => { HG24 = {paso: null, codigo: "", error: "", ocupado: false}; abrir({t: "ajhogar"}); }}, h("span", {style: "flex:1"}, "Hogar"),
+  h("span", {class: "mu", style: "margin-right:8px"}, !HOGAR_EST24.vinculado ? "" : HOGAR_EST24.esperando ? "Esperando…" : L24("Con ", "With ") + nomParAj24()), h("span", {class: "chev"}, "›"));
+// el QR escaneado con la cámara abre la app con el código (Gastos.js → window.HOGAR_QR): a Ajustes › Hogar, con el código puesto
+if (window.HOGAR_QR && hogarSi24() && !HOGAR_EST24.vinculado && valido24(window.HOGAR_QR)) setTimeout(() => { HG24 = {paso: "unir", codigo: normal24(window.HOGAR_QR), error: "", ocupado: false}; tab = "mes"; pila = [{t: "ajustes"}, {t: "ajhogar"}]; pintar(); }, 300);
+// en Hogar, si no se ha podido leer lo de la pareja: «actualizado hace X», discreto, junto a «Hogar · Carmen y Marcos»
+{ const l0 = lineasHogar20; lineasHogar20 = function () { const out = l0();
+    if (HOGAR_RED24 && out.length && HOGAR20 && HOGAR20.leido && modo20() === "hogar") out[0].append(h("span", {class: "hg24hace"}, L24(" · actualizado ", " · updated ") + haceTxt24(HOGAR20.leido)));
+    return out; }; }
+
+(function () { const st = document.createElement("style"); st.textContent = `
+.hg24cab{padding:18px 16px;text-align:center}
+.hg24av{display:inline-flex;align-items:center}.hg24av .av20+.av20{margin-left:-10px}
+.hg24cod{padding:16px;text-align:center}
+.hg24c{font:600 30px ui-monospace,Menlo,monospace;letter-spacing:2px;margin:4px 0 12px;color:var(--tx)}
+.hg24qr{display:flex;justify-content:center}.hg24qr svg{border-radius:8px}
+.hg24in{width:100%;border:0;outline:none;background:transparent;text-align:center;font:600 28px ui-monospace,Menlo,monospace;letter-spacing:2px;color:var(--tx);padding:4px 0;text-transform:uppercase}
+.hg24bp{display:block;width:100%;margin-top:16px;height:50px;border-radius:14px;border:0;background:var(--ac);color:#fff;font-size:17px;font-weight:600}
+.hg24bp:disabled{opacity:.4}
+.hg24gira{width:15px;height:15px;margin-right:10px;border:2px solid #8E8E93;border-right-color:transparent;border-radius:50%;animation:gira .8s linear infinite;flex:none}
+.hg24hace{color:#8E8E93}
+`; document.head.append(st); })();
+Object.assign(EN, {"Hogar": "Household", "Vuestro hogar, juntos": "Your household, together", "Vincular con mi pareja": "Link with my partner", "Tengo un código": "I have a code",
+  "Creando el código…": "Creating the code…", "Tu código": "Your code", "Vincular": "Link", "Vinculando…": "Linking…", "Desvincular": "Unlink", "Compartir mis totales": "Share my totals",
+  "Esperando…": "Waiting…", "Sin conexión. Prueba otra vez.": "No connection. Try again.", "No se ha podido crear el código.": "Couldn't create the code.",
+  "Son 8 letras y números, como en el móvil de tu pareja.": "It's 8 letters and numbers, as on your partner's phone.",
+  "No encontramos ese código. Revisa que sea el del móvil de tu pareja.": "We couldn't find that code. Check it's the one on your partner's phone.",
+  "Escribe el código que sale en el móvil de tu pareja (Ajustes › Hogar).": "Type the code shown on your partner's phone (Settings › Household).",
+  "Cada uno comparte solo sus totales de cada mes: gastos, ingresos y saldo. Nunca movimientos ni en qué se gasta.": "Each of you shares only your monthly totals: spending, income and balance. Never transactions or what it's spent on.",
+  "Va cifrado con vuestro código, que solo se guarda en vuestros móviles: nadie más puede leerlo.": "It's encrypted with your code, which is only kept on your phones: no one else can read it.",
+  "En el móvil de tu pareja: Ajustes › Hogar › Tengo un código. O que escanee el código con la cámara.": "On your partner's phone: Settings › Household › I have a code. Or scan this with the camera.",
+  "Dejaréis de ver el hogar juntos. Tus movimientos no se tocan.": "You'll stop seeing your household together. Your transactions aren't touched."});
 //FIN-R7-JS
 if (ONB) BIENVENIDA.iniciar(); else { if (window.ONB_EVENTO) inicioBancoAj(); pintar(); }
 </script>
