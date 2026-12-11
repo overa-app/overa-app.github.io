@@ -180,7 +180,11 @@ const familia = config.widgetFamily || "medium";
 w.setPadding(familia === "large" ? 16 : 14, 16, familia === "large" ? 16 : 14, 16);
 
 const SIN_PPTO = !!(d && d.sin_presupuesto);
-if (d && d.v === 2 && d.barras) pintarV2(w, d);   // r6 · el widget nuevo (instalaciones nuevas); lo de abajo, el de siempre, sin cambios
+if (d && d.cargando) {   // r23 · mientras se cargan tus movimientos por primera vez, ninguna cifra
+  w.addSpacer(); for (const [tx, f, col] of [[EN ? "Loading…" : "Cargando…", Font.semiboldSystemFont(15), C.texto], [EN ? "Your transactions are on their way" : "Tus movimientos están llegando", Font.systemFont(11), C.tenue]]) {
+    const r = w.addStack(); r.addSpacer(); texto(r, tx, f, col); r.addSpacer(); }
+  w.addSpacer();
+} else if (d && d.v === 2 && d.barras) pintarV2(w, d);   // r6 · el widget nuevo (instalaciones nuevas); lo de abajo, el de siempre, sin cambios
 else if (!d || !d.barras) {
   texto(w, EN ? "No data yet. Open the Gastos app." : "Aún no hay datos. Abre la app Gastos.", Font.systemFont(13), C.texto);
 } else {
@@ -228,6 +232,7 @@ else if (!d || !d.barras) {
   // datos de ejemplo: una línea gris al pie, para que no se confundan con los tuyos
   if (SIN_PPTO && !d.demo && !avisos.length) { const pie = w.addStack(); pie.addSpacer(); texto(pie, EN ? "No budget" : "Sin presupuesto", Font.systemFont(familia === "small" ? 9 : 10), C.tenue); pie.addSpacer(); }
   if (d.demo) { const pie = w.addStack(); pie.addSpacer(); texto(pie, EN ? "Sample data" : "Datos de ejemplo", Font.systemFont(familia === "small" ? 9 : 10), C.tenue); pie.addSpacer(); }
+  if ((d.faltan || []).length) { const pie = w.addStack(); pie.addSpacer(); texto(pie, (EN ? "Missing data from " : "Faltan datos de ") + d.faltan.join(", "), Font.systemFont(familia === "small" ? 9 : 10), C.tenue); pie.addSpacer(); }   // r23
   // Pie solo si hay algo que avisar (error al leer un banco, etc.)
   else if (avisos.length) {
     const pie = w.addStack(); pie.centerAlignContent(); pie.addSpacer();
@@ -353,7 +358,7 @@ function pintarV2(w, d) {
       texto(cc, (mide === "fijos" ? " / ~" : " / ") + eur(c.t), Font.systemFont(tam - 4), P.tenue); }
     if (c.t) { marcaV2(w, ancho, grande ? 4 : 3, c); pista(w, ancho, grande ? 10 : 9, c); }
   };
-  const pie = () => { w.addSpacer(); const nota = sinP && mide !== "fijos" ? (EN ? "No budget" : "Sin presupuesto") : d.demo ? (EN ? "Sample data" : "Datos de ejemplo") : null;
+  const pie = () => { w.addSpacer(); const nota = (d.faltan || []).length ? (EN ? "Missing data from " : "Faltan datos de ") + d.faltan.join(", ") : sinP && mide !== "fijos" ? (EN ? "No budget" : "Sin presupuesto") : d.demo ? (EN ? "Sample data" : "Datos de ejemplo") : null;
     if (nota) { const pi = w.addStack(); pi.addSpacer(); texto(pi, nota, Font.systemFont(peq ? 9 : 10), P.tenue); pi.addSpacer(); } };
   if (mide === "fijos") { cifraPeq = "gastado"; cifraMed = "gastado"; }
   if (!cPeq.t && cifraPeq !== "dia") cifraPeq = "gastado";

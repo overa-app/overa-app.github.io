@@ -448,6 +448,141 @@ const masDias = (s, n) => { const d = new Date(s + "T12:00:00"); d.setDate(d.get
 // ================= actualizar (descarga y prepara todo) =================
 // env: {http(metodo, url, cabeceras) -> {status, texto}, leer(nombre, defecto), escribir(nombre, datos),
 //       pem: texto de la clave, ahora: Date, presente: bool (lo lanzas tú), aviso(texto)}
+// ---- r23 · meses incompletos (para la app) y diagnóstico para compartir (sin conceptos, nombres ni importes) ----
+function mesesDe(a, b) { const o = []; for (let m = a.slice(0, 7); m <= b.slice(0, 7); m = mesSig(m)) o.push(m); return o; }
+function incompletos(diag) {
+  const out = [];
+  for (const [cid, d] of Object.entries(diag || {})) {
+    const huecos = [...new Set((d.huecos || []).flatMap((h) => mesesDe(h.desde, h.hasta)))].sort(), sosp = (d.sospechosos || []).filter((m) => !huecos.includes(m));
+    if (huecos.length) out.push({cid, banco: d.banco, moneda: d.moneda, meses: huecos, tipo: "hueco"});
+    if (sosp.length) out.push({cid, banco: d.banco, moneda: d.moneda, meses: sosp, tipo: "sospechoso"});
+    if (d.saldo_cuadra === false) out.push({cid, banco: d.banco, moneda: d.moneda, meses: [], tipo: "saldo"});
+  }
+  return out;
+}
+function textoDiagnostico(diag, estado) {
+  const L = ["Diagnóstico de la descarga · " + new Date().toISOString().slice(0, 10), "(sin conceptos, nombres ni importes)", ""];
+  const tipos = {}; for (const [u, c] of Object.entries((estado || {}).cuentas || {})) tipos[cidDe(u, c)] = c;
+  for (const [cid, d] of Object.entries(diag || {})) {
+    const c = tipos[cid] || {};
+    L.push(`Cuenta ${cid} · ${d.banco || c.banco || "?"} · ${d.moneda || c.moneda || "?"}${c.conjunta ? " · conjunta" : ""}${c.desconectada ? " · desconectada" : ""}`);
+    if (d.error) L.push("  error al descargar: " + d.error);
+    if (d.pedido) L.push(`  pedido: ${d.pedido[0]} – ${d.pedido[1]}`);
+    L.push("  recibido: " + (d.recibido ? d.recibido.join(" – ") : "nada"));
+    if (d.sin_historial) L.push("  el banco no da historial antes de " + d.sin_historial);
+    for (const v of d.ventanas || []) L.push(`  ventana ${v.desde} – ${v.hasta}: ${v.paginas} páginas, ${v.movimientos} movimientos${v.intentos > 1 ? ", " + v.intentos + " intentos" : ""}${v.error ? ", error " + v.error : ""}`);
+    for (const h of d.huecos || []) L.push(`  HUECO ${h.desde} – ${h.hasta} (${h.error})`);
+    if (d.duplicados) L.push("  repetidos descartados: " + d.duplicados);
+    if (d.colisiones) L.push("  ids repetidos con distinto contenido (se conservan los dos): " + d.colisiones);
+    if ((d.sospechosos || []).length) L.push("  meses con pocos movimientos: " + d.sospechosos.join(", "));
+    if (d.reintentos) L.push("  reintentos de meses: " + d.reintentos);
+    L.push("  saldo cuadra: " + (d.saldo_cuadra == null ? "sin saldo" : d.saldo_cuadra ? "sí" : "no"));
+    L.push("  movimientos por mes: " + Object.entries(d.por_mes || {}).sort().map(([m, n]) => m + ": " + n).join(" · "));
+    L.push("");
+  }
+  return L.join("\n");
+}
+// ---- r23 · descarga fiable de una cuenta ----
+// Causas de «meses vacíos» que se cubren aquí (todas reproducidas en pruebas/arnes_descarga.js):
+//  · ids repetidos: algunos bancos repiten transaction_id / entry_reference (p. ej. un número de orden que vuelve a empezar cada mes o
+//    cada página). Antes, «visto» descartaba como repetido todo lo que llevaba un id ya visto: con el banco mandando del más viejo al más
+//    nuevo, se quedaban los meses viejos y desaparecían los últimos. Ahora solo es repetido lo que es igual del todo (mismo id, fecha,
+//    importe, signo y concepto); con el mismo id y distinto contenido, son dos movimientos (el segundo lleva el id con su «firma»).
+//  · ventanas: con solo date_from, hay bancos que devuelven un tramo limitado (90 días desde date_from) y nada después. Las descargas
+//    largas se piden por ventanas de 90 días con date_from y date_to, de la más vieja a la más nueva, cada una con todas sus páginas.
+//  · paginación: se sigue continuation_key hasta el final (aunque una página venga vacía); si se repite, se para (nunca en bucle).
+//  · fallos: cada ventana se reintenta 2 veces (no con 429: el límite de consultas del día). La que no llega se apunta como hueco
+//    (diagnostico.json) y lo que ya había guardado de esas fechas se conserva; la app avisa del mes y del banco.
+//  · historial: si el banco no da más de 90 días (400/422 en las primeras ventanas), se empieza en la primera que sí llega: no es un hueco.
+//  · fechas: booking_date, y si no viene, transaction_date o value_date; los pendientes (PDNG) entran con su fecha y «pendiente».
+//  · comprobación: meses con muchos menos movimientos de lo normal o días seguidos sin nada en una cuenta con uso → se vuelve a pedir esa
+//    ventana; si sigue igual, queda en «sospechosos» (aviso discreto en la cuenta).
+const VENTANA_DIAS = 90;
+const motivoCorto = (m) => { const x = / (\d{3}) /.exec(String(m || "")); return x ? "HTTP " + x[1] : /offline|internet|timed? ?out|network/i.test(String(m)) ? "sin conexión" : "error"; };
+const firmaTx = (t) => [(t.booking_date || t.transaction_date || t.value_date || "").slice(0, 10), t.credit_debit_indicator, (t.transaction_amount || {}).amount, (t.transaction_amount || {}).currency,
+  (t.remittance_information || []).join("|"), ((t.creditor || t.debtor) || {}).name || "", t.status].join("#");
+async function descargaCuenta(llamar, uid, desdeC, desde, hoy, nueva, pendientes, progreso) {
+  const larga = desdeC < masDias(hoy, -(VENTANA_DIAS + 5));
+  const ventanas = [];
+  // lo que faltaba de otra vez (huecos): primero se vuelve a pedir, mes a mes
+  const previos = (pendientes || []).filter((h) => h.desde && h.desde < desdeC).flatMap((h) => mesesDe(h.desde, [h.hasta, masDias(desdeC, -1)].sort()[0]).map((m) => ({desde: [m + "-01", h.desde].sort().pop(), hasta: [masDias(mesSig(m) + "-01", -1), h.hasta].sort()[0], reintento: true})));
+  ventanas.push(...previos);
+  if (!larga) ventanas.push({desde: desdeC, hasta: null});
+  else for (let a = desdeC; a <= hoy; a = masDias(a, VENTANA_DIAS)) { const b = masDias(a, VENTANA_DIAS - 1); ventanas.push({desde: a, hasta: b < hoy ? b : hoy}); }
+  const bajar = async (v) => { const l = []; let ck = null, paginas = 0, bucle = false; const cks = new Set();
+    do { const r = await llamar(`/accounts/${uid}/transactions`, {date_from: v.desde, date_to: v.hasta || null, continuation_key: ck});
+      paginas++; for (const t of r.transactions || []) l.push(t);
+      ck = r.continuation_key || null; if (ck && cks.has(ck)) { bucle = true; break; } if (ck) cks.add(ck);
+    } while (ck && paginas < 400);
+    if (ck && paginas >= 400) bucle = true;
+    return {l, paginas, bucle}; };
+  const intenta = async (v) => { let e0;
+    for (let i = 0; i < 3; i++) { try { const r = await bajar(v); return Object.assign(r, {intentos: i + 1}); }
+      catch (e) { e0 = e; if (/ 429 /.test(e.message) || / 40[0-4] | 422 /.test(e.message)) break; } }
+    throw e0; };
+  const crudo = [], diagV = [], fallidas = []; let primera = null, limite = false, sinHistorial = null;
+  const anota = (v, r) => { crudo.push(...r.l); diagV.push({desde: v.desde, hasta: v.hasta || hoy, paginas: r.paginas, movimientos: r.l.length, intentos: r.intentos, ...(r.bucle ? {error: "paginación"} : {})});
+    if (r.bucle) fallidas.push({desde: v.desde, hasta: v.hasta || hoy, error: "paginación"}); };
+  for (const [i, v] of ventanas.entries()) {
+    if (progreso) try { progreso({desde: v.desde, hasta: v.hasta || hoy, hecho: i, total: ventanas.length}); } catch (e) {}
+    if (limite) { fallidas.push({desde: v.desde, hasta: v.hasta || hoy, error: "HTTP 429"}); continue; }   // con el límite del día, el resto, otro día
+    try { anota(v, await intenta(v)); if (primera == null && !v.reintento) primera = v.desde; }
+    catch (e) {
+      if (v.reintento) { if (/ 429 /.test(e.message)) limite = true; fallidas.push({desde: v.desde, hasta: v.hasta, error: motivoCorto(e.message)}); diagV.push({desde: v.desde, hasta: v.hasta, paginas: 0, movimientos: 0, error: motivoCorto(e.message)}); continue; }
+      if (/ 429 /.test(e.message)) { limite = true; if (primera == null) throw e; fallidas.push({desde: v.desde, hasta: v.hasta || hoy, error: "HTTP 429"}); continue; }
+      // el banco no da tanto historial: lo de antes de la primera ventana que llega no es un hueco
+      if (primera == null && nueva && larga && / 40\d | 422 /.test(e.message) && i < ventanas.length - 1) { sinHistorial = v.hasta; diagV.push({desde: v.desde, hasta: v.hasta, paginas: 0, movimientos: 0, error: motivoCorto(e.message), sin_historial: true}); continue; }
+      if (!larga) throw e;
+      // la ventana no llega: se prueba mes a mes, para que el hueco sea solo lo que de verdad falta
+      for (let a = v.desde; a <= (v.hasta || hoy); a = mesSig(a.slice(0, 7)) + "-01") {
+        const sub = {desde: a, hasta: [masDias(mesSig(a.slice(0, 7)) + "-01", -1), v.hasta || hoy].sort()[0]};
+        try { anota(sub, await intenta(sub)); if (primera == null) primera = sub.desde; }
+        catch (e2) { if (/ 429 /.test(e2.message)) limite = true;
+          fallidas.push({desde: sub.desde, hasta: sub.hasta, error: motivoCorto(e2.message)}); diagV.push({desde: sub.desde, hasta: sub.hasta, paginas: 0, movimientos: 0, error: motivoCorto(e2.message)}); } }
+      if (primera == null) primera = v.desde; }
+  }
+  if (primera == null) { if (fallidas.length) throw new Error("Enable Banking no respondió (" + fallidas[0].error + ")"); primera = desdeC; }
+  // repetidos y colisiones de id
+  const porId = new Map(), lista = []; let duplicados = 0, colisiones = 0;
+  for (const t of crudo) {
+    const raw = t.transaction_id || t.entry_reference || null, f = firmaTx(t);
+    if (!raw) { const id = hex(sha256(utf8(JSON.stringify(t)))).slice(0, 16); if (porId.has(id)) { duplicados++; continue; } porId.set(id, [f]); t._id = id; lista.push(t); continue; }
+    const vistas = porId.get(raw);
+    if (!vistas) { porId.set(raw, [f]); t._id = raw; lista.push(t); continue; }
+    if (vistas.includes(f)) { duplicados++; continue; }
+    vistas.push(f); colisiones++; t._id = raw + "~" + hex(sha256(utf8(f))).slice(0, 8); lista.push(t);
+  }
+  // comprobación: movimientos por mes y huecos de días en cuentas con uso habitual
+  const fd = (t) => (t.booking_date || t.transaction_date || t.value_date || "").slice(0, 10);
+  const porMes = {}; for (const t of lista) { const f = fd(t); if (f >= primera) porMes[f.slice(0, 7)] = (porMes[f.slice(0, 7)] || 0) + 1; }
+  const sospechosos = sospechosas(porMes, lista.map(fd).filter((f) => f >= primera).sort(), primera, hoy, fallidas);
+  let reintentos = 0;
+  for (const mm of sospechosos.slice()) {   // se vuelve a pedir ese mes una vez; si ahora llega algo nuevo, se añade
+    const v = {desde: mm + "-01", hasta: masDias(mesSig(mm) + "-01", -1)};
+    if (v.hasta > hoy) v.hasta = hoy;
+    try { const r = await intenta(v); reintentos++;
+      let n0 = 0; for (const t of r.l) { const raw = t.transaction_id || t.entry_reference || hex(sha256(utf8(JSON.stringify(t)))).slice(0, 16), f = firmaTx(t), vs = porId.get(raw);
+        if (vs && vs.includes(f)) continue; if (vs) { vs.push(f); t._id = raw + "~" + hex(sha256(utf8(f))).slice(0, 8); } else { porId.set(raw, [f]); t._id = raw; } lista.push(t); n0++; porMes[mm] = (porMes[mm] || 0) + 1; }
+      if (n0) sospechosos.splice(sospechosos.indexOf(mm), 1);
+    } catch (e) { if (/ 429 /.test(e.message)) break; }
+  }
+  const fechas = lista.map(fd).filter(Boolean).sort();
+  const reVent = ventanas.filter((v) => v.reintento && !fallidas.some((f) => f.desde === v.desde));   // huecos ya llenados
+  return {lista, desde: primera, rellenos: reVent, pedido: desdeC, recibido: fechas.length ? [fechas[0], fechas[fechas.length - 1]] : null, ventanas: diagV, fallidas, duplicados, colisiones, porMes, sospechosos, reintentos, limite, sinHistorial};
+}
+// meses raros en una cuenta con uso habitual (mediana ≥ 8 movimientos al mes): con menos de una cuarta parte de lo normal, o con más
+// de 21 días seguidos sin nada. Ni el primer mes (puede empezar a medias) ni el mes en curso cuentan
+const mesSig = (m) => m.slice(5) === "12" ? (+m.slice(0, 4) + 1) + "-01" : m.slice(0, 5) + String(+m.slice(5) + 1).padStart(2, "0");
+function sospechosas(porMes, fechas, primera, hoy, fallidas) {
+  const hueco = new Set((fallidas || []).flatMap((v) => mesesDe(v.desde, v.hasta)));   // lo de un hueco ya se avisa como hueco
+  const meses = []; for (let m = primera.slice(0, 7); m < hoy.slice(0, 7); m = mesSig(m)) meses.push(m);
+  const llenos = meses.slice(1).filter((m) => !hueco.has(m)), ns = llenos.map((m) => porMes[m] || 0).sort((a, b) => a - b), med = ns.length ? ns[Math.floor(ns.length / 2)] : 0;
+  if (med < 8) return [];
+  const out = new Set(llenos.filter((m) => (porMes[m] || 0) < med / 4));
+  for (let i = 1; i < fechas.length; i++) { const a = fechas[i - 1], b = fechas[i];
+    if ((new Date(b) - new Date(a)) / 864e5 > 21 && !mesesDe(a, b).some((m) => hueco.has(m))) for (let m = a.slice(0, 7); m <= b.slice(0, 7); m = mesSig(m)) if (llenos.includes(m)) out.add(m); }
+  return [...out].sort();
+}
 async function actualizar(env) {
   const ahora = env.ahora || new Date(), hoy = iso(ahora);
   const cfg = env.leer("config.json", null), estado = env.leer("estado.json", null);
@@ -501,6 +636,7 @@ async function actualizar(env) {
   const vistoAhora = iso(ahora) + "T" + [ahora.getHours(), ahora.getMinutes(), ahora.getSeconds()].map((x) => String(x).padStart(2, "0")).join(":");
   const relleno = env.leer("relleno.json", {});
   const avisos = [], errores = [], bloqueadas = new Set(), limite = [];
+  const diag = env.leer("diagnostico.json", {});   // r23 · por cuenta: qué se pidió, qué llegó, páginas, errores, movimientos por mes, saldo
   let nuevos = 0;
   // env.bancos: solo estos bancos (p. ej. ["Revolut"]); env.saltar: cuentas que hoy ya dieron «límite»
   // (desconectada: quitada en Ajustes › Bancos; sus movimientos se quedan, pero ya no se descarga)
@@ -516,38 +652,40 @@ async function actualizar(env) {
     const cid = cidDe(uid, c);
     const nueva = !conHistorico.includes(c.banco) && !cidsHistorico.has(cid) && !relleno[cid];
     if (nueva) { const d2 = masDias(hoy, -730); if (d2 < desdeC) desdeC = d2; }
-    let lista = [];
-    const bajar = async (dd) => {
-      const vistos = new Set(), l = [];
-      let ck = null;
-      do {
-        const r = await llamar(`/accounts/${uid}/transactions`, {date_from: dd, continuation_key: ck});
-        for (const t of r.transactions || []) {
-          const id = t.transaction_id || t.entry_reference || hex(sha256(utf8(JSON.stringify(t)))).slice(0, 16);
-          if (!vistos.has(id)) { vistos.add(id); t._id = id; l.push(t); }
-        }
-        ck = r.continuation_key;
-      } while (ck);
-      return l; };
-    try {
-      try { lista = await bajar(desdeC); }
-      catch (e1) {
-        if (!nueva || / 429 /.test(e1.message)) throw e1;
-        desdeC = masDias(hoy, -89); if (desde < desdeC) desdeC = desde;   // no dio más historial: 90 días
-        lista = await bajar(desdeC);
-      }
-    } catch (e) {
+    // r23 · descarga fiable: el historial completo y continuo de cada cuenta (ver «descargaCuenta»). Lo que no se ha podido traer
+    // queda apuntado (diagnostico.json › huecos) y la app lo dice; nunca se enseña un mes a medias como si estuviera bien
+    let res;
+    const pendientes = ((diag[cid] || {}).huecos || []);
+    const prog = env.progreso ? (v) => env.progreso({cid, banco: c.banco, cuenta: c.nombre || c.nombre_banco || c.moneda, moneda: c.moneda, ...v}) : null;
+    try { res = await descargaCuenta(llamar, uid, desdeC, desde, hoy, nueva, pendientes, prog); }
+    catch (e) {
       const fin = (c.iban || "").slice(-4);
       errores.push(`${c.banco} ${c.moneda} …${fin}: ${e.message}`);
       bloqueadas.add(cid);
       if (/ 429 /.test(e.message)) limite.push(cid);
+      diag[cid] = Object.assign({}, diag[cid], {banco: c.banco, moneda: c.moneda, fecha: hoy, error: motivoCorto(e.message), pedido: [desdeC, hoy]});
       continue;
     }
+    const lista = res.lista; desdeC = res.desde;
+    if (res.limite) limite.push(cid);
+    for (const v of res.fallidas) errores.push(`${c.banco} ${c.moneda}: ${v.desde}–${v.hasta}: ${v.error}`);
     const pref = cid + ":";
     const previa = cache;
     cache = {};
-    for (const [k, v] of Object.entries(previa)) if (!(k.startsWith(pref) && v.fecha >= desdeC)) cache[k] = v;
+    // de lo que ya estaba guardado, se rehace solo lo de las ventanas que han llegado bien (lo de una ventana que ha fallado se queda)
+    const bien = (f) => (f >= desdeC || res.rellenos.some((v) => f >= v.desde && f <= v.hasta)) && !res.fallidas.some((v) => f >= v.desde && f <= v.hasta);
+    for (const [k, v] of Object.entries(previa)) if (!(k.startsWith(pref) && bien(v.fecha))) cache[k] = v;
     if (desdeC < desde) relleno[cid] = desdeC;
+    // diagnóstico: la descarga larga (la primera) se guarda entera; las de cada día se suman (meses, huecos que quedan y la última ventana)
+    const d0 = diag[cid] || {}, larga = res.ventanas.length > 1 || !d0.por_mes;
+    const huecosPrev = (d0.huecos || []).filter((h) => !res.rellenos.some((v) => v.desde >= h.desde && v.hasta <= h.hasta) && h.desde < res.desde);
+    const huecosNuevos = res.fallidas.map((v) => ({desde: v.desde, hasta: v.hasta, error: v.error}));
+    diag[cid] = {banco: c.banco, moneda: c.moneda, fecha: hoy, pedido: larga ? [res.pedido, hoy] : d0.pedido || [res.pedido, hoy], recibido: larga || !d0.recibido ? res.recibido : [d0.recibido[0], (res.recibido || d0.recibido)[1]],
+      ventanas: larga ? res.ventanas : [...(d0.ventanas || []).slice(-20), ...res.ventanas],
+      huecos: [...huecosPrev.filter((h) => !huecosNuevos.some((x) => x.desde === h.desde)), ...huecosNuevos].sort((a, b) => a.desde < b.desde ? -1 : 1),
+      duplicados: (larga ? 0 : d0.duplicados || 0) + res.duplicados, colisiones: (larga ? 0 : d0.colisiones || 0) + res.colisiones, por_mes: Object.assign({}, larga ? {} : d0.por_mes, res.porMes),
+      sospechosos: larga ? res.sospechosos : [...new Set([...(d0.sospechosos || []).filter((m) => !res.porMes[m]), ...res.sospechosos])].sort(), reintentos: res.reintentos, sin_historial: res.sinHistorial || d0.sin_historial || null};
+
     // orden en que los manda el banco (Revolut: del más nuevo al más viejo; CaixaBank: al revés): se guarda con «visto»
     // para que, dentro de un día y de una misma actualización, los movimientos no cambien de sitio
     const fd = (t) => (t.booking_date || t.transaction_date || t.value_date || "").slice(0, 10);
@@ -555,7 +693,7 @@ async function actualizar(env) {
     for (const [i, t] of lista.entries()) {
       if (t.status === "RJCT" || t.status === "CNCL") continue;
       const fecha = (t.booking_date || t.transaction_date || t.value_date || hoy).slice(0, 10);
-      if (fecha < desdeC) continue;
+      if (!bien(fecha)) continue;   // r23: también lo de los huecos que se han vuelto a pedir (y nada de una ventana que no ha llegado entera)
       const id = pref + t._id, ant = previa[id] || {};
       const imp = Math.abs(parseFloat(t.transaction_amount.amount)), moneda = t.transaction_amount.currency || c.moneda;
       if (!(imp > 0)) continue;   // comprobaciones de tarjeta a 0: no son movimientos
@@ -597,6 +735,13 @@ async function actualizar(env) {
     } catch (e) { /* el saldo no es imprescindible */ }
   }
   env.escribir("saldos.json", saldos);
+  // r23 · ¿cuadra el saldo? saldo de hoy − la suma de los movimientos = saldo al empezar (si sale negativo en una cuenta corriente,
+  // faltan ingresos o sobran gastos). Solo para las cuentas descargadas hoy
+  for (const [uid, c] of Object.entries(estado.cuentas)) { const cid = cidDe(uid, c), d = diag[cid]; if (!d || d.fecha !== hoy || !saldos[cid]) continue;
+    const ms = Object.values(cache).filter((m) => m.cid === cid && !m.pendiente && m.divisa === saldos[cid].divisa);
+    const suma = ms.reduce((a, m) => a + (m.signo === "C" ? 1 : -1) * m.importe, 0), inicio = Math.round((saldos[cid].importe - suma) * 100) / 100;
+    d.saldo_cuadra = !(inicio < -1 && !/credit|tarjeta|card/i.test(c.tipo || c.nombre || "")); }
+  env.escribir("diagnostico.json", diag);
   try { historicoSaldos(env, fotos, hoy, avisos); } catch (e) { errores.push("Histórico de saldos: " + e.message); }
   // Solo si hay un historico.json con movimientos de Revolut sacados de sus CSV: una sola vez, cuando lo lanzas tú (no
   // cuenta en el límite), lo de Revolut de antes de «inicio» pasa a venir de la API
@@ -629,11 +774,14 @@ async function actualizar(env) {
 }
 
 // Junta histórico + bancos y prepara el contenido de movimientos.json (lo que lee la app)
+// r23 · B: instalaciones nuevas de verdad (la bienvenida pone reglas_genericas; el ejemplo lleva app_id «demo» y sigue como siempre)
+const esEstricto = (cfg) => !!cfg && cfg.reglas_genericas === true && cfg.app_id !== "demo" && cfg.propuestas !== false;
 function construir(env, estadoAct) {
   const cfg = env.leer("config.json", {}), estado = env.leer("estado.json", {});
   const movs = env.leer("historico.json", []).concat(Object.values(env.leer("cache_bancos.json", {})))
     .sort((a, b) => a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : a.id < b.id ? -1 : 1);
   const cuentas = infoCuentas(cfg, estado), saldos = env.leer("saldos.json", {});
+  const estricto = esEstricto(cfg);
   // r6 · cuentas que has marcado «No usar» en Ajustes › Bancos: sus movimientos no entran (en las de siempre no hay ninguna)
   const noUsar = new Set(Object.entries((estado || {}).cuentas || {}).filter(([, c]) => c.no_usar).map(([u, c]) => cidDe(u, c)));
   for (const c of Object.values(cuentas)) c.saldo = saldos[c.id] || null;
@@ -648,6 +796,10 @@ function construir(env, estadoAct) {
       if (m.signo === "D" && m.categoria === "Pagos a personas (Bizum/transfer.)" && /bizum purchase at/i.test(m.concepto || "")) m.categoria = null;
     }
     aplicarReglasExtra(m, cfg);
+    // r23 · B: en una instalación nueva (no en el ejemplo) solo se clasifica solo lo que es un movimiento interno (traspasos entre tus
+    // cuentas, aportaciones a la conjunta, cambios de divisa, hucha, ahorro, inversión y redondeos). Una devolución, lo que te paga tu
+    // pareja o un amigo, un Bizum…: entra como ingreso y queda como propuesta («¿Es una devolución?») hasta que la aceptas en Revisión
+    if (estricto && m.id.includes(":") && m.auto === "neteo") { m.sug = "neteo"; m.sug_motivo = m.motivo; m.auto = "ingreso"; m.motivo = "ingreso"; }
     if (m.id.includes(":") && m.signo === "D" && (m.categoria == null || m.categoria === "Otros")) m.categoria = categoria(m.concepto || "", cfg);
   }
   if (noUsar.size) for (let i = movs.length - 1; i >= 0; i--) if (noUsar.has(movs[i].cid)) movs.splice(i, 1);
@@ -662,8 +814,11 @@ function construir(env, estadoAct) {
       presupuestos_por_defecto: {personal: ppd.personal, conjunta: ppd.conjunta, global: ppd.personal + ppd.conjunta / 2},
       umbrales: Object.assign({ambar: 90, rojo: 100}, cfg.umbrales_color || {}), categorias: CATEGORIAS,
       inicio_bancos: cfg.inicio_bancos || null, nombres_propios: cfg.nombres_propios || [],
+      // r23 · meses que no han llegado enteros de algún banco (la app avisa y no los da por buenos)
+      ...(() => { const inc = incompletos(env.leer("diagnostico.json", {})); return inc.length ? {incompletos: inc} : {}; })(),
       // instalaciones nuevas: la app marca como fijos (una vez) los recibos conocidos y el alquiler que se repite
       ...(cfg.reglas_genericas === true ? {reglas_genericas: true, fijos_genericos: {recibos: RE_RECIBO.source, vivienda: RE_VIVIENDA.source}} : {}),
+      ...(estricto ? {propuestas: true} : {}),   // r23 · B: fijos, devoluciones…, solo como propuesta en Revisión
       caixa_desde: relleno.length ? relleno.sort()[0] : (cfg.inicio_bancos || null),
       // para la app: cómo se llama tu pareja (si la hay); lo demás de tu perfil lo guarda la app en ajustes.json
       ...(pj.nombre ? {perfil: {pareja: {nombre: pj.nombre, nombre_largo: pj.largo, en_banco: pj.en_banco}, yo: {en_banco: cfg.nombres_propios || []}}} : {}),
@@ -833,7 +988,10 @@ function calcular(datos, aj, ahora) {
     const kf = PALETA_WIDGET[aj.fondo] ? aj.fondo : "azul", pal = PALETA_WIDGET[kf];
     extra = {v: 2, cats, acento: {claro: pal.ac[0], oscuro: pal.ac[1]}, fondo: {clave: kf, claro: pal.c, oscuro: pal.o}, widget: opcWidget(aj.widget)};
   }
-  return {mes, dia, dias_mes: dias, fraccion_mes: dia / dias, ...(sinPpto ? {sin_presupuesto: true} : {}),
+  // r23 · A: mientras la bienvenida no ha acabado, el widget enseña «Cargando…» (no cifras); si al mes en curso le faltan movimientos de un
+  // banco, se dice debajo
+  const cargando = !!(aj.asistente && aj.configurado !== true), faltan = ((datos.config || {}).incompletos || []).filter((x) => x.tipo === "hueco" && x.meses.includes(mes)).map((x) => x.banco);
+  return {mes, dia, dias_mes: dias, fraccion_mes: dia / dias, ...(sinPpto ? {sin_presupuesto: true} : {}), ...(cargando ? {cargando: true} : {}), ...(faltan.length ? {faltan: [...new Set(faltan)]} : {}),
     barras,
     actualizado: datos.actualizado, avisos: datos.avisos || [], errores: datos.errores || [],
     widget: aj.widget || {}, fondo: aj.fondo || "azul", simbolo: {EUR: "€", GBP: "£", USD: "$"}[aj.moneda || "EUR"] || "€", idioma: aj.idioma || "es",   // opciones del widget (Ajustes › Widget de la app)
@@ -1210,9 +1368,9 @@ function cuentasDeSesion(s, banco, pais, previas) {
   return lista;
 }
 // descarga de verdad (solo los bancos pedidos) y deja movimientos.json y el widget como actualizarDesdeIphone()
-async function descargarReal(fs, hoy, real, pem, bancos) {
+async function descargarReal(fs, hoy, real, pem, bancos, progreso) {
   const leer = (n, d) => fs.leer(RUTA.banco + n, d);
-  const env = {leer, escribir: (n, d) => fs.escribir(RUTA.banco + n, d), presente: true, ahora: hoy, pem, bancos,
+  const env = {leer, escribir: (n, d) => fs.escribir(RUTA.banco + n, d), presente: true, ahora: hoy, pem, bancos, progreso,
     http: (m, u, c) => real.http(m, u, c, null)};
   const r = await actualizar(env);
   fs.escribir(RUTA.movs, r.datos);
@@ -1228,7 +1386,9 @@ function misBancos(fs, cfg) {
     const v = (c.valida_hasta || "").slice(0, 10); if (v && (!b.caduca || v < b.caduca)) b.caduca = v;
     // migración · con config.json › cuentas (instalación de antes), el mismo nombre que ves en la app (el de config o «Personal €»)
     const nc = Object.keys(cfg.cuentas || {}).length ? ((infoCuentas(cfg, est)[cidDe(u, c)] || {}).nombre) : null;   // (y las demás, como en la app)
-    b.cuentas.push({id: cidDe(u, c), nombre: nc || c.nombre || c.nombre_banco || c.moneda || "", fin: (c.iban || "").slice(-4), moneda: c.moneda || "", conjunta: !!c.conjunta, no_usar: !!c.no_usar});
+    const sd = (fs.leer(RUTA.banco + "saldos.json", {}))[cidDe(u, c)], dg = (fs.leer(RUTA.banco + "diagnostico.json", {}))[cidDe(u, c)] || {};
+    b.cuentas.push({id: cidDe(u, c), nombre: nc || c.nombre || c.nombre_banco || c.moneda || "", nombre_banco: c.nombre_banco || null, fin: (c.iban || "").slice(-4), moneda: c.moneda || "", conjunta: !!c.conjunta, no_usar: !!c.no_usar,
+      saldo: sd && sd.divisa === c.moneda ? sd.importe : null, segun_banco: !!c.sugerida, huecos: (dg.huecos || []).length ? [...new Set(dg.huecos.flatMap((h) => mesesDe(h.desde, h.hasta)))] : []});
   }
   return Object.values(por).sort((a, b) => a.banco.localeCompare(b.banco));
 }
@@ -1407,16 +1567,37 @@ async function atender(url, fs, ctx) {
     fs.escribir(cfgR, c0);
     aviso({estado: "bajando"});
     let r = null;
-    try { r = await descargarReal(fs, hoy, R, pemDe(), [banco]); errores.push(...(r.errores || [])); }
+    // r23 · el progreso de la primera descarga, cuenta a cuenta y tramo a tramo («Revolut € ✓ · Sabadell: cargando septiembre–noviembre…»)
+    const hechas = {}, prog = (p) => { hechas[p.cid] = hechas[p.cid] || {cuenta: p.cuenta, moneda: p.moneda}; Object.assign(hechas[p.cid], {desde: p.desde, hasta: p.hasta, hecho: p.hecho, total: p.total});
+      aviso({estado: "bajando", progreso: Object.values(hechas)}); };
+    try { r = await descargarReal(fs, hoy, R, pemDe(), [banco], prog); errores.push(...(r.errores || [])); }
     catch (e) { errores.push(banco + ": primera descarga: " + (e && e.message || e)); }
     const est = fs.leer(estR, {cuentas: {}}), mias = Object.entries(est.cuentas).filter(([, c]) => c.banco === banco && !c.desconectada);
     const cids = new Set(mias.map(([u, c]) => cidDe(u, c)));
-    const d = {banco, estado: "ok", movimientos: r ? r.datos.movimientos.filter((m) => cids.has(m.cid)).length : 0,
-      cuentas: mias.map(([u, c]) => ({id: cidDe(u, c), banco, nombre: c.nombre || c.nombre_banco || c.moneda, fin: (c.iban || "").slice(-4), moneda: c.moneda, sugerida: !!c.sugerida, conjunta: !!c.conjunta}))};
+    const faltan = incompletos(fs.leer(RUTA.banco + "diagnostico.json", {})).filter((x) => cids.has(x.cid) && x.tipo === "hueco").map((x) => ({cuenta: (est.cuentas[Object.keys(est.cuentas).find((u) => cidDe(u, est.cuentas[u]) === x.cid)] || {}).nombre || x.moneda, moneda: x.moneda, meses: x.meses}));
+    const d = {banco, estado: "ok", faltan, movimientos: r ? r.datos.movimientos.filter((m) => cids.has(m.cid)).length : 0,
+      cuentas: mias.map(([u, c]) => { const sd = (fs.leer(RUTA.banco + "saldos.json", {}))[cidDe(u, c)];   // r23 · C-2: el nombre del banco, el saldo y si el banco dice que es conjunta
+        return {id: cidDe(u, c), banco, nombre: c.nombre || c.nombre_banco || c.moneda, nombre_banco: c.nombre_banco || null, fin: (c.iban || "").slice(-4), moneda: c.moneda, sugerida: !!c.sugerida, conjunta: !!c.conjunta,
+          saldo: sd && sd.divisa === c.moneda ? sd.importe : null}; })};
     out.eventos.push([0, "conexion", d]); out.resp = {ok: true, banco, estado: "ok"}; out.nuevos = r ? r.nuevos : 0;
     return out;
   }
   if (orden === "vuelta" || orden === "pegar") { out.resp = {ok: false, motivo: "nada"}; return out; }   // banco simulado: no hay vuelta
+  // r23 · «Reintentar»: vuelve a pedir lo que falta de un banco (sus huecos) y avisa como la primera descarga
+  if (orden === "rellenar") {
+    const banco = q.banco, aviso = (d) => { if (ctx.avisar) ctx.avisar("conexion", Object.assign({banco}, d)); };
+    if (simulado() || !R) { out.resp = {ok: true}; out.eventos.push([300, "conexion", {banco, estado: "ok", faltan: []}]); return out; }
+    aviso({estado: "bajando"}); let r = null; const hechas = {};
+    try { r = await descargarReal(fs, hoy, R, pemDe(), [banco], (p) => { hechas[p.cid] = Object.assign({cuenta: p.cuenta, moneda: p.moneda}, p); aviso({estado: "bajando", progreso: Object.values(hechas)}); }); errores.push(...(r.errores || [])); }
+    catch (e) { errores.push(banco + ": reintento: " + (e && e.message || e)); }
+    const est = fs.leer(estR, {cuentas: {}}), cids = new Set(Object.entries(est.cuentas).filter(([, c]) => c.banco === banco).map(([u, c]) => cidDe(u, c)));
+    const faltan = incompletos(fs.leer(RUTA.banco + "diagnostico.json", {})).filter((x) => cids.has(x.cid) && x.tipo === "hueco").map((x) => ({moneda: x.moneda, meses: x.meses}));
+    out.eventos.push([0, "conexion", {banco, estado: "ok", faltan}]); out.resp = {ok: true, faltan}; out.recargar = modoDe(fs) === "app"; return out;
+  }
+  if (orden === "diagnostico") {   // r23 · Ajustes › Bancos › «Enviar diagnóstico»: texto sin conceptos, nombres ni importes
+    out.resp = {ok: true, texto: textoDiagnostico(fs.leer(RUTA.banco + "diagnostico.json", {}), fs.leer(estR, {cuentas: {}}))}; return out;
+  }
+  if (orden === "compartir") { out.compartir = String(q.t || ""); out.resp = {ok: true}; return out; }
   if (orden === "misbancos") {   // Ajustes › Bancos
     const pend = fs.leer(pendR, null), vivo = pend && hoy.getTime() - Date.parse(pend.creado) <= PENDIENTE_MAX_MS;
     out.resp = {ok: true, bancos: misBancos(fs, cfg()), pendiente: vivo ? {banco: pend.banco} : null, hoy: iso(hoy)}; return out;
@@ -1577,5 +1758,5 @@ async function actualizarDesdeIphone(presente, opciones) {
 
 module.exports = {historicoSaldos, reconstruirSaldos, fotosDemo, opcWidget, PALETA_WIDGET, CAT_WIDGET, renovarCuentas, infoCuentas, reglasCat, migrarRevolut, completarHistorico, actualizar, construir, calcular, convertidor, clasificar, categoria, claveRSA, firmar, tokenJWT, sha256, b64url, utf8, hex,
   entornoScriptable, actualizarDesdeIphone,
-  modoInicio, generarDemo, movimientosDemo, httpSimulado, entornoMemoria, simBancos, simClave, simCuentas, simFallo, uidDe, UUID_RE, atender, modoDe, rutasDatos, guardarWidgetFs, descargarSimulado,
+  modoInicio, generarDemo, movimientosDemo, textoDiagnostico, incompletos, descargaCuenta, httpSimulado, entornoMemoria, simBancos, simClave, simCuentas, simFallo, uidDe, UUID_RE, atender, modoDe, rutasDatos, guardarWidgetFs, descargarSimulado,
   INST, RUTA, URL_PUENTE, leerVuelta, motivoEB, llamarEB, cuentasDeSesion, misBancos};

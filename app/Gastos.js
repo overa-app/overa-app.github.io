@@ -224,6 +224,7 @@ if (!fm.fileExists(rutaHtml)) {
     for (const [ms, ev, d] of o.eventos || []) if (!CERRADO) TIMERS.push(Timer.schedule(Math.max(ms, 1), false, () => { if (!CERRADO) responder(ev, d); }));
     if (o.abrir) Safari.open(o.abrir);
     if (o.copiar) Pasteboard.copyString(o.copiar);
+    if (o.compartir) { try { await ShareSheet.present([o.compartir]); } catch (e) { try { Pasteboard.copyString(o.compartir); } catch (e2) {} } }   // r23 · «Enviar diagnóstico»
     if (o.recargar) await recargar();
   }
   // la vuelta del banco (ya comprobado que el state es el de la conexión pendiente): sesión, cuentas y primera descarga
