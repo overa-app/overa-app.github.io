@@ -579,10 +579,12 @@ var R27 = {
   busq26: true,
   // tanda B5
   g9: true,
-  dv1: true,          // regla 46 (DV-1): devoluciones solas solo si es seguro; el resto, «↩ ¿De …?» en la línea gris. Solo lo que llega desde que se enciende (AJ.dv1_desde) y todo en instalaciones nuevas           // G9 (regla 61): en la lista de bancos (bienvenida y Ajustes), el logotipo que da Enable Banking, cargado en el momento; si no llega, la pastilla       // regla 26: todos los buscadores iguales (el de «Añadir banco», como el de Movimientos)      // regla 32: «Enviar diagnóstico» sin nada a la vista: al tocar el texto de la versión (tras tocar «Actualizado…») se abre su página           // G6: el botón de empresa en gris         // regla 62: un trozo fino de menos de 5 px reales no se sube a 15 px: va a «Otras» de su columna (salvo «Otros», mientras quepa)          // regla 45 (GL-3): un solo ajuste, «Revisar desde»; los meses anteriores cuentan como revisados (las instalaciones nuevas empiezan en su mes)     // regla 55: en la bienvenida, el círculo con tu inicial al lado del nombre, mientras escribes; al vincular Hogar sin nombre, se pide          // regla 49 (NG-2): Bancos › Cuentas: «Compartidas con …» y «Personales», con su pastilla, «Banco · Cuenta» y «Editar» (un interruptor por fila)    // regla 62: lo que necesitan los trozos finos lo ceden todos los de más de 15 px de la columna, en proporción (como mucho ¼, sin bajar de 15)          // regla 60 (CA-1): lo que cae en «Otros» pregunta «¿Categoría?» en su línea gris; al elegir, «¿Igual en los 4?»         // reglas 59 y 60: categoría «Ocio» (🎟️, detrás de Deporte; en inglés «Entertainment»); recoge «Eventos y celebraciones»  // Resumen: la fila «Traspasos» y su explicación pasan a «Internos»        // regla 62: el trozo más grande cede como mucho ¼, nunca baja de 15 px ni del segundo; el más grande nunca va a «Otras»
+  dv1: true,
+  // tanda C
+  pk1: true,          // regla 17 (PK-1): en Ajustes › Hogar, «Tu color» con puntos (azul, rosa, turquesa); el de la pareja, apagado; viaja con los totales          // regla 46 (DV-1): devoluciones solas solo si es seguro; el resto, «↩ ¿De …?» en la línea gris. Solo lo que llega desde que se enciende (AJ.dv1_desde) y todo en instalaciones nuevas           // G9 (regla 61): en la lista de bancos (bienvenida y Ajustes), el logotipo que da Enable Banking, cargado en el momento; si no llega, la pastilla       // regla 26: todos los buscadores iguales (el de «Añadir banco», como el de Movimientos)      // regla 32: «Enviar diagnóstico» sin nada a la vista: al tocar el texto de la versión (tras tocar «Actualizado…») se abre su página           // G6: el botón de empresa en gris         // regla 62: un trozo fino de menos de 5 px reales no se sube a 15 px: va a «Otras» de su columna (salvo «Otros», mientras quepa)          // regla 45 (GL-3): un solo ajuste, «Revisar desde»; los meses anteriores cuentan como revisados (las instalaciones nuevas empiezan en su mes)     // regla 55: en la bienvenida, el círculo con tu inicial al lado del nombre, mientras escribes; al vincular Hogar sin nombre, se pide          // regla 49 (NG-2): Bancos › Cuentas: «Compartidas con …» y «Personales», con su pastilla, «Banco · Cuenta» y «Editar» (un interruptor por fila)    // regla 62: lo que necesitan los trozos finos lo ceden todos los de más de 15 px de la columna, en proporción (como mucho ¼, sin bajar de 15)          // regla 60 (CA-1): lo que cae en «Otros» pregunta «¿Categoría?» en su línea gris; al elegir, «¿Igual en los 4?»         // reglas 59 y 60: categoría «Ocio» (🎟️, detrás de Deporte; en inglés «Entertainment»); recoge «Eventos y celebraciones»  // Resumen: la fila «Traspasos» y su explicación pasan a «Internos»        // regla 62: el trozo más grande cede como mucho ¼, nunca baja de 15 px ni del segundo; el más grande nunca va a «Otras»
   circulos30: true,   // regla 30: los círculos de «Aportas tú / Aporta …», del nombre que cada uno ha puesto (si no, el icono)
 };
-const VERSION = "Overa 2026.12.15-8";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
+const VERSION = "Overa 2026.12.15-9";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
 // Orden dentro de un mismo día (el banco solo manda la fecha): 1) la hora, si la hay; 2) en Revolut, su identificador,
 // que crece con el tiempo (comprobado: nunca contradice las fechas); 3) cuándo apareció al actualizar («visto»):
 // si refrescas y salen 2 nuevos, esos van por encima de los que ya estaban.
@@ -7587,7 +7589,21 @@ const parVal20 = (mm, k) => { const x = parMes20(mm), v = x ? x[k] : null; retur
 // r26 · D-3: cada persona, su color en los dos móviles: quien creó el hogar (el código), en azul; quien lo escribió, en rosa
 const COL20 = () => { const o = temaOscuro(), az = o ? "#7FA6EC" : "#A7C1F4", ro = o ? "#E78FB3" : "#F5B4CC"; let b = false;
   try { b = !!(HOGAR_EST24 && HOGAR_EST24.vinculado && HOGAR_EST24.rol === "B") && !(HOGAR20 && HOGAR20.ficticio); } catch (e) {}
+  if (R27.pk1) { const e = coloresHogar27(b ? "B" : "A"); return {con: R27.lavanda ? LAV27() : o ? "#9EA3AE" : "#C9CDD6", yo: HEX_HG27[e.yo][o ? 1 : 0], par: HEX_HG27[e.par][o ? 1 : 0]}; }
   return {con: R27.lavanda ? LAV27() : o ? "#9EA3AE" : "#C9CDD6", yo: b ? ro : az, par: b ? az : ro}; };
+// r27 C · PK-1 (regla 17): tres colores que no significan otra cosa; quien crea el hogar empieza en azul y quien se une en rosa. El color
+// elegido viaja con los totales (campo «color», dentro del mismo cifrado). Un móvil sin actualizar no lo manda: se usa el de su papel.
+// Si coinciden (los dos eligen el mismo a la vez), se lo queda quien creó el hogar y el otro toma el primero libre; los dos móviles
+// hacen la misma cuenta, así que ven lo mismo
+const HEX_HG27 = {azul: ["#A7C1F4", "#7FA6EC"], rosa: ["#F5B4CC", "#E78FB3"], turquesa: ["#A3DDE5", "#5DB7C3"]};
+const COLS_HG27 = ["azul", "rosa", "turquesa"], DEF_HG27 = {A: "azul", B: "rosa"};
+function coloresHogar27(miRol) {
+  const parRol = miRol === "A" ? "B" : "A", ok = (k) => COLS_HG27.includes(k);
+  const mio = ok(AJ.color_hogar) ? AJ.color_hogar : DEF_HG27[miRol], suyo = HOGAR20 && ok(HOGAR20.color) ? HOGAR20.color : DEF_HG27[parRol];
+  const c = {[miRol]: mio, [parRol]: suyo};
+  if (c.A === c.B) c.B = [DEF_HG27.B, DEF_HG27.A, "turquesa"].find((k) => k !== c.A);
+  return {yo: c[miRol], par: c[parRol]};
+}
 // r27 · regla 17 (r27 M2, CC-1): la conjunta, lavanda en «Yo» y en «Hogar» (el pastel de su pastilla)
 function LAV27() { return temaOscuro() ? "#A994E0" : "#C4B2F0"; }
 // ---- cabecera: avatares en lugar del círculo gris, con ⌄; al tocar, el menú Yo / Hogar (formato de los desplegables) y Ajustes
@@ -8131,7 +8147,7 @@ function totalesMios24() {
   const G = yo(gastosHogar20("global").series), V = yo(gastosHogar20("variables").series), F = yo(gastosHogar20("fijos").series);
   const I = yo(ingresosHogar20().series), S = yo(saldosHogar20().series);
   for (const mm of ms) meses[mm] = {gastos: G[mm] || 0, variables: V[mm] || 0, fijos: F[mm] || 0, ingresos: I[mm] || 0, ...(mm in S ? {saldo: S[mm]} : {})};
-  return {nombre: nomYo20() || "", moneda: MON, meses};
+  return {nombre: nomYo20() || "", moneda: MON, meses, ...(R27.pk1 ? {color: COLS_HG27.includes(AJ.color_hogar) ? AJ.color_hogar : DEF_HG27[HOGAR_EST24 && HOGAR_EST24.rol === "B" ? "B" : "A"]} : {})};
 }
 let SUBIDO24 = "", T_SUB24 = null;
 function subirHogar24(ya) {
@@ -8400,8 +8416,10 @@ function vAjHogar24() {
   return [h("div", {class: "card", style: "padding:0 14px"},
       h("div", {class: "row", style: "cursor:default"}, h("span", {class: "hg24av", style: "margin-right:10px"}, avatar20(nomYo20(), C.yo, 30), avatar20(iniPar20(), C.par, 30)), h("span", {style: "flex:1"}, N24("Con " + par, "With " + par)),
         h("span", {class: "mu"}, act ? N24("Actualizado " + act, "Updated " + act) : "")),
-      h("div", {class: "row", style: "cursor:default"}, h("span", {style: "flex:1"}, "Compartir mis totales"), sw)),
+      h("div", {class: "row", style: "cursor:default"}, h("span", {style: "flex:1"}, "Compartir mis totales"), sw),
+      R27.pk1 ? filaColor27(par) : null),
     nota(estado),
+    R27.pk1 && HOGAR20 && COLS_HG27.includes(HOGAR20.color) ? nota(N24("Es tu color en las gráficas de Hogar, en los dos móviles. El de " + par + " no se puede elegir.", "It's your colour in the Household charts, on both phones. " + par + "'s can't be chosen.")) : null,
     h("div", {class: "card", style: "padding:0 14px;margin-top:22px"}, h("div", {class: "row", onclick: hojaDesvincular24}, h("span", {style: "flex:1;color:#FF3B30"}, "Desvincular")))];
 }
 // la fila de Ajustes (General): «Hogar · Con Marcos» / «Esperando…»
@@ -8869,6 +8887,19 @@ if (R27.dv1 && MODO === "app" && !AJ.dv1_desde && !CFG.propuestas) {
   AJ.dv1_desde = sig > hoy ? sig : hoy; setTimeout(() => guardar(), 0);
 }
 EN_RE.unshift([/^¿De (.+)\?$/, "From $1?"]);
+function filaColor27(par) {
+  const rol = HOGAR_EST24 && HOGAR_EST24.rol === "B" ? "B" : "A", e = coloresHogar27(rol), o = temaOscuro() ? 1 : 0;
+  const punto = (k) => { const suyo = k === e.par, mio = k === e.yo;
+    return h("button", {class: "fdb" + (mio ? " on" : ""), "aria-label": {azul: "Azul", rosa: "Rosa", turquesa: "Turquesa"}[k] + (suyo ? " (" + par + ")" : ""), disabled: suyo ? true : null,
+      style: suyo ? "opacity:.45;cursor:default" : null,
+      onclick: suyo || mio ? null : () => { AJ.color_hogar = k; guardar(); SUBIDO24 = ""; subirHogar24(true); pintar(); }},
+      h("span", {class: "fdc", style: `background:${HEX_HG27[k][o]};display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:#1C1C1E`}, suyo ? (iniPar20() || "").charAt(0).toUpperCase() : null)); };
+  // (mientras la pareja tenga una versión que no sabe de colores, cada móvil vería uno distinto: no se elige hasta que actualice)
+  if (!(HOGAR20 && COLS_HG27.includes(HOGAR20.color))) return h("div", {class: "row", style: "cursor:default"}, h("span", {style: "flex:1"}, "Tu color"),
+    h("span", {class: "mu", style: "font-size:15px"}, N24("Cuando " + par + " actualice la app", "When " + par + " updates the app")));
+  return h("div", {class: "row", style: "cursor:default"}, h("span", {style: "flex:1"}, "Tu color"), h("div", {class: "fdw"}, COLS_HG27.map(punto)));
+}
+Object.assign(EN, {"Tu color": "Your colour"});
 //FIN-R7-JS
 if (ONB) BIENVENIDA.iniciar(); else { if (window.ONB_EVENTO) inicioBancoAj(); pintar(); }
 </script>

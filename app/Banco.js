@@ -2031,7 +2031,9 @@ function hogarPaquete(p) {
   const meses = {}; for (const mm of Object.keys((p && p.meses) || {}).filter((k) => /^\d{4}-\d\d$/.test(k)).sort()) { const x = p.meses[mm] || {}, o = {};
     for (const k of ["gastos", "variables", "fijos", "ingresos", "saldo"]) if (typeof x[k] === "number" && isFinite(x[k])) o[k] = Math.round(x[k]);
     meses[mm] = o; }
-  return {v: 1, compartir: true, nombre: String((p && p.nombre) || "").slice(0, 40), moneda: (p && p.moneda) || "EUR", meses};
+  // r27 C · PK-1 (regla 17): el color que cada uno elige para Hogar viaja con sus totales (un móvil de antes no lo manda ni lo lee)
+  const color = p && ["azul", "rosa", "turquesa"].includes(p.color) ? {color: p.color} : {};
+  return {v: 1, compartir: true, nombre: String((p && p.nombre) || "").slice(0, 40), moneda: (p && p.moneda) || "EUR", meses, ...color};
 }
 const huella = (o) => hex(sha256(utf8(JSON.stringify(o)))).slice(0, 32);
 async function hogarPut(H, ll, obj) {
@@ -2099,7 +2101,8 @@ async function hogarLeer(fs, H, seg) {
   if (yo.pareja_estado === "pausado") hogarAviso(yo, "vuelve", false, yo.pareja_nombre);
   yo.pareja_estado = "ok"; fs.escribir(HOGAR_R.yo, yo);
   if (ll.compartir === false) return Object.assign({estado: "pausa_mia"}, pon(null));
-  const x = {nombre: p.nombre || "", moneda: p.moneda || "EUR", meses: p.meses || {}, ts: d.ts || null, leido: Date.now()};
+  const x = {nombre: p.nombre || "", moneda: p.moneda || "EUR", meses: p.meses || {}, ts: d.ts || null, leido: Date.now(),
+    ...(["azul", "rosa", "turquesa"].includes(p.color) ? {color: p.color} : {})};   // r27 C · PK-1: el color de la pareja (si lo manda)
   fs.escribir(HOGAR_R.pareja, x);
   const sinL = (o) => o ? JSON.stringify(Object.assign({}, o, {leido: 0})) : "";
   return {estado: "ok", hogar: x, cambio: sinL(antes) !== sinL(x)};
@@ -2140,7 +2143,8 @@ async function hogarUnir(fs, H, codigo, paquete, dv, ses) {
   hogarGuardaLlave(H, {v: 1, codigo: c, rol: "B", clave: k.clave, mio: k.B, suyo: k.A, compartir: true, visto: true, desde: Date.now()});
   const yo = {pareja_nombre: p.nombre || "", pareja_estado: p.compartir === false ? "pausado" : "ok"}; if (paquete) yo.mio = hogarPaquete(paquete);
   hogarAviso(yo, "unio", true, yo.pareja_nombre, ses); fs.escribir(HOGAR_R.yo, yo);
-  if (p.compartir !== false) fs.escribir(HOGAR_R.pareja, {nombre: p.nombre || "", moneda: p.moneda || "EUR", meses: p.meses || {}, ts: d.ts || null, leido: Date.now()});
+  if (p.compartir !== false) fs.escribir(HOGAR_R.pareja, {nombre: p.nombre || "", moneda: p.moneda || "EUR", meses: p.meses || {}, ts: d.ts || null, leido: Date.now(),
+    ...(["azul", "rosa", "turquesa"].includes(p.color) ? {color: p.color} : {})});   // r27 C · PK-1
   if (yo.mio) await hogarSubir(fs, H, null, true); else await hogarPut(H, hogarLlave(H), {v: 1, compartir: true, nombre: "", moneda: "EUR", meses: {}});
   return {ok: true, pareja: p.nombre || ""};
 }
