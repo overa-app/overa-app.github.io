@@ -73,6 +73,7 @@ h1{font-size:30px;margin:0;font-weight:700;letter-spacing:-.6px}
 .card:has(>:is(.row,.cm2,.frow,.paso,.rvf,.tot,.subgrupo):last-child){padding-bottom:0}
 .card h2{font-size:17px;margin:0 0 8px;font-weight:600;letter-spacing:-.2px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .card h2 small{font-size:12px;font-weight:400;color:var(--mu)}
+:root.g2{--te:var(--mu)}
 .mu{color:var(--mu)}.te{color:var(--te)}.sm{font-size:12px}.xs{font-size:11px}.b{font-weight:600}
 .r{text-align:right}.nw{white-space:nowrap}
 .link{border:0;background:none;color:var(--ac);padding:6px 0;font-size:14px}
@@ -187,6 +188,7 @@ th:first-child,td:first-child{text-align:left}
 .cm2:first-of-type{border-top:0}
 .cm2 .cb{flex:1;min-width:0}
 .cm2 .l1{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13.5px}
+html.g1 .cm2 .l1{font-size:15px}
 .cm2 .ic{width:32px;height:32px;border-radius:8px;font-size:17px}
 .cm2 .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tr2{position:relative;height:6px;margin-top:5px}.tr2>div{position:absolute;top:0;bottom:0;border-radius:3px}
@@ -265,6 +267,7 @@ body:has(input:focus,textarea:focus,select:focus)>.flota{display:none}   /* con 
 .circ{flex:none;width:34px;height:34px;border-radius:50%;border:0;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;position:relative;cursor:pointer}
 .circ.d{background:#E4F4EA;color:var(--verde)}.circ.i{background:#E6EBFD;color:var(--per)}
 .circ.g{background:#EFEFF2;color:var(--mu)}.circ.rc{background:#FFF1D6;color:#C77700}.circ.em{background:#ECEBFF;color:#5856D6}
+html.g6 .circ.em{background:#EFEFF2;color:var(--mu)}
 .rv{flex:none;width:22px;height:22px;border-radius:50%;border:0;background:#EFEFF2;color:var(--te);font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
 .rv.p{background:#fff;border:2px solid #C7C7CC}   /* r9b · D-2: gris claro, como Recordatorios; lo pendiente lo marca el punto rojo de la sección */
 .rv.s{background:var(--ac);color:#fff;border:0}   /* tick provisional: aún sin confirmar */
@@ -565,10 +568,18 @@ var R27 = {
   ng2: true,
   nombre55: true,
   gl3: true,
-  min5: true,         // regla 62: un trozo fino de menos de 5 px reales no se sube a 15 px: va a «Otras» de su columna (salvo «Otros», mientras quepa)          // regla 45 (GL-3): un solo ajuste, «Revisar desde»; los meses anteriores cuentan como revisados (las instalaciones nuevas empiezan en su mes)     // regla 55: en la bienvenida, el círculo con tu inicial al lado del nombre, mientras escribes; al vincular Hogar sin nombre, se pide          // regla 49 (NG-2): Bancos › Cuentas: «Compartidas con …» y «Personales», con su pastilla, «Banco · Cuenta» y «Editar» (un interruptor por fila)    // regla 62: lo que necesitan los trozos finos lo ceden todos los de más de 15 px de la columna, en proporción (como mucho ¼, sin bajar de 15)          // regla 60 (CA-1): lo que cae en «Otros» pregunta «¿Categoría?» en su línea gris; al elegir, «¿Igual en los 4?»         // reglas 59 y 60: categoría «Ocio» (🎟️, detrás de Deporte; en inglés «Entertainment»); recoge «Eventos y celebraciones»  // Resumen: la fila «Traspasos» y su explicación pasan a «Internos»        // regla 62: el trozo más grande cede como mucho ¼, nunca baja de 15 px ni del segundo; el más grande nunca va a «Otras»
+  min5: true,
+  // tanda B4 · guía de estilo (regla 61)
+  g1: true,           // G1: filas de Mes con letra a 15
+  g2: true,           // G2: un solo gris para el texto secundario, el oscuro
+  g3: true,           // G3: la fila de grupo de Reembolsos a 52 px
+  g5: true,           // G5: en Ideas, cifras como en Mes y el ahorro como «ahorras 34 €» en gris
+  g6: true,
+  diagVer: true,
+  busq26: true,       // regla 26: todos los buscadores iguales (el de «Añadir banco», como el de Movimientos)      // regla 32: «Enviar diagnóstico» sin nada a la vista: al tocar el texto de la versión (tras tocar «Actualizado…») se abre su página           // G6: el botón de empresa en gris         // regla 62: un trozo fino de menos de 5 px reales no se sube a 15 px: va a «Otras» de su columna (salvo «Otros», mientras quepa)          // regla 45 (GL-3): un solo ajuste, «Revisar desde»; los meses anteriores cuentan como revisados (las instalaciones nuevas empiezan en su mes)     // regla 55: en la bienvenida, el círculo con tu inicial al lado del nombre, mientras escribes; al vincular Hogar sin nombre, se pide          // regla 49 (NG-2): Bancos › Cuentas: «Compartidas con …» y «Personales», con su pastilla, «Banco · Cuenta» y «Editar» (un interruptor por fila)    // regla 62: lo que necesitan los trozos finos lo ceden todos los de más de 15 px de la columna, en proporción (como mucho ¼, sin bajar de 15)          // regla 60 (CA-1): lo que cae en «Otros» pregunta «¿Categoría?» en su línea gris; al elegir, «¿Igual en los 4?»         // reglas 59 y 60: categoría «Ocio» (🎟️, detrás de Deporte; en inglés «Entertainment»); recoge «Eventos y celebraciones»  // Resumen: la fila «Traspasos» y su explicación pasan a «Internos»        // regla 62: el trozo más grande cede como mucho ¼, nunca baja de 15 px ni del segundo; el más grande nunca va a «Otras»
   circulos30: true,   // regla 30: los círculos de «Aportas tú / Aporta …», del nombre que cada uno ha puesto (si no, el icono)
 };
-const VERSION = "Overa 2026.12.15-6";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
+const VERSION = "Overa 2026.12.15-7";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
 // Orden dentro de un mismo día (el banco solo manda la fecha): 1) la hora, si la hay; 2) en Revolut, su identificador,
 // que crece con el tiempo (comprobado: nunca contradice las fechas); 3) cuándo apareció al actualizar («visto»):
 // si refrescas y salen 2 nuevos, esos van por encima de los que ya estaban.
@@ -1668,7 +1679,7 @@ function listaReemb(sel, ids, dif, nsr, demas = true) {
       const ms = g.ids.map((id) => MOVS_ID[id]).filter(Boolean).sort(masAntiguo);
       const q = ms.reduce((a, m) => a + valReemb(m), 0), puesto = -ms.filter(esAdelanto).reduce((a, m) => a + valReemb(m), 0);
       const b0 = ms.find(esAdelanto) || ms[0], ab = REEMB_AB.has(gid) || (AGR && AGR.grupo === gid);
-      card.append(h("div", {class: "row", style: "height:60px", onclick: () => { if (AGR) return; ab ? REEMB_AB.delete(gid) : REEMB_AB.add(gid); repinta(); }},
+      card.append(h("div", {class: "row", style: R27.g3 ? null : "height:60px", onclick: () => { if (AGR) return; ab ? REEMB_AB.delete(gid) : REEMB_AB.add(gid); repinta(); }},
         b0 ? iconoMov(b0) : null,
         h("div", {class: "tx"}, h("div", {class: "t1"}, g.n),
           h("div", {class: "t2", style: "display:flex;align-items:center;gap:6px"},
@@ -2544,7 +2555,7 @@ function vAjBancoAdd() {
   const A0 = ADD_AJ, en = AJ.idioma === "en", p = PAISES_AJ.find((x) => x[0] === A0.pais) || [A0.pais, A0.pais, A0.pais];
   const sel = h("select", {style: "position:absolute;inset:0;width:100%;height:100%;opacity:0;-webkit-appearance:none;appearance:none", "aria-label": "País",
     onchange: (e) => cargarAddAj(e.target.value)}, ...PAISES_AJ.map((x) => { const o = h("option", {value: x[0]}, en ? x[2] : x[1]); if (x[0] === A0.pais) o.selected = true; return o; }));
-  const busca = h("input", {type: "search", placeholder: "Buscar banco", value: A0.buscar || "", style: "width:100%;box-sizing:border-box;height:36px;border:0;border-radius:10px;background:rgba(118,118,128,.12);padding:0 10px;font-size:17px;outline:none;-webkit-appearance:none",
+  const busca = h("input", {type: "search", placeholder: "Buscar banco", value: A0.buscar || "", class: R27.busq26 ? "busq" : null, style: R27.busq26 ? "width:100%;box-sizing:border-box;flex:none" : "width:100%;box-sizing:border-box;height:36px;border:0;border-radius:10px;background:rgba(118,118,128,.12);padding:0 10px;font-size:17px;outline:none;-webkit-appearance:none",
     oninput: (e) => { A0.buscar = e.target.value; const l = document.getElementById("ajLista"); if (l) { l.replaceChildren(...listaAddAj()); traduce(l); } }});
   return [h("div", {class: "card", style: "padding:0 14px;margin-top:8px"}, h("div", {class: "row", style: "position:relative"}, h("span", {style: "flex:1"}, "País"),
       h("span", {class: "mu", style: "margin-right:8px"}, en ? p[2] : p[1]), h("span", {class: "chev"}, "›"), sel)),
@@ -2991,7 +3002,7 @@ function estadoReemb(mm) {
   return {abiertos: Object.values(G).filter((g) => !g.cerrado && mesGrupo(g) === mm).length,
     sueltos: MOVS.filter((m) => mesDe(m) === mm && !en.has(m.id) && partesReemb(m).length).length,
     sueltosRev: MOVS.filter((m) => mesDe(m) === mm && !en.has(m.id) && partesReemb(m).length && yaRevisado(m)).length,
-    grupos: Object.values(G).filter((g) => mesGrupo(g) === mm).length};
+    grupos: Object.values(G).filter((g) => mesGrupo(g) === mm).length, get antes27() { return R27.gl3 && AJ.revisar_desde && mm < AJ.revisar_desde; }};
 }
 // título de sección de Revisión: sin anillo; un punto rojo de 9 px detrás si a esa lista le queda algo (cada punto es 1 del globo de la pestaña)
 const tituloRev = (txt, pend, ir) => h("span", {class: "st", style: "display:flex;align-items:center;gap:8px;cursor:pointer", onclick: ir}, txt,
@@ -3019,7 +3030,7 @@ function vRevisionInicio() {
   }
   // --- reembolsos del mes, al final: pendiente mientras quede un grupo abierto o algo sin agrupar
   if (mes <= MES_HOY) {
-    const r = estadoReemb(mes), pend = r.abiertos + r.sueltosRev, ir = () => abrir({t: "reemb", sel: mes});
+    const r = estadoReemb(mes), pend = r.antes27 ? 0 : r.abiertos + r.sueltosRev, ir = () => abrir({t: "reemb", sel: mes});
     out.push(h("div", {class: "sec", style: "align-items:center"},
       tituloRev("Reembolsos", pend, ir),
       h("button", {class: "link", style: "padding:0;font-size:15px", onclick: ir}, "Revisar ›")));
@@ -4917,7 +4928,8 @@ function construye() {
   _gc.clear();
   const mal = false;
   const sync = h("div", {class: "sync"},
-    h("span", {id: "hace", style: mal ? "color:var(--ambar)" : "", onclick: (e) => { const el = e.currentTarget; ponT(el, "Versión " + VERSION); setTimeout(() => { ponT(el, textoHace()); }, 2000); }}, textoHace()),
+    h("span", {id: "hace", style: mal ? "color:var(--ambar)" : "", onclick: (e) => { const el = e.currentTarget; if (R27.diagVer && el.dataset.v27 && !DEMO) { delete el.dataset.v27; DIAG23 = null; abrir({t: "diag23"}); return; }
+      ponT(el, "Versión " + VERSION); el.dataset.v27 = "1"; setTimeout(() => { delete el.dataset.v27; ponT(el, textoHace()); }, 2000); }}, textoHace()),
     DEMO ? h("span", {class: "demo-salir"}, "·", h("button", {class: "link", style: "font-size:12px;padding:0;margin-left:5px", onclick: salirDemo}, "Salir")) : null,
     actualizandoYa ? h("span", {class: "ptr-mini", html: RUEDA(13)}) : null);
   let cuerpo, cabN, atrasTxt = null, atrasFn = null, titulo = "", sub = "";
@@ -6117,7 +6129,7 @@ html.oscuro .sw{background:#39393D}html.oscuro .sw.on{background:var(--verde)}ht
 html.oscuro .rv{background:#2C2C2E}html.oscuro .rv.p{background:transparent;border-color:#48484A}
 html.oscuro .circ.g{background:#2C2C2E;color:#AEAEB2}html.oscuro .circ.rc{background:rgba(255,159,10,.18);color:#FFB340}
 html.oscuro .circ.i{background:color-mix(in srgb,var(--per) 22%,transparent);color:var(--per)}html.oscuro .circ.d{background:rgba(48,209,88,.16);color:var(--verde)}
-html.oscuro .circ.em{background:rgba(94,92,230,.24);color:#9D9BFF}html.oscuro .circ.p::after{border-color:#1C1C1E}
+html.oscuro .circ.em{background:rgba(94,92,230,.24);color:#9D9BFF}html.oscuro.g6 .circ.em{background:#2C2C2E;color:#AEAEB2}html.oscuro .circ.p::after{border-color:#1C1C1E}
 html.oscuro .ic{background:#2C2C2E}
 html.oscuro .row.salido,html.oscuro .par,html.oscuro .rvf.ab{background:#2C2C2E}html.oscuro .par > .row + .row{border-top-color:#3A3A3C}
 html.oscuro .chp{background:#2C2C2E;border-color:#3A3A3C}
@@ -6940,10 +6952,10 @@ function vSugerencias() {
   const masGasto = () => { const top = D.filas.filter((x) => x.v > 0.5).sort((a, b) => b.v - a.v).slice(0, 5), mx = Math.max(1, ...top.map((x) => x.v));
     return [h("div", {class: "sec"}, h("span", {}, "Más gasto"), h("span", {}, "este mes")), h("div", {class: "card", style: "padding:0 14px"}, ...top.map((x) => h("div", {class: "row", onclick: () => abrir({t: "cat", cat: x.c})}, ICOC(x.c),
       h("div", {class: "tx"}, h("div", {class: "t1"}, catCorta(x.c)), h("div", {style: "height:5px;border-radius:3px;background:var(--pista);margin-top:5px"}, h("div", {style: `height:5px;border-radius:3px;width:${x.v / mx * 100}%;background:${ICO_COL[x.c] || "#8E8E93"}`}))),
-      h("span", {class: "v"}, eur(x.v)), h("span", {class: "chev"}, "›"))))]; };
+      R27.g5 ? h("span", {style: "font-size:15px;font-weight:600;white-space:nowrap"}, miles(x.v)) : h("span", {class: "v"}, eur(x.v)), h("span", {class: "chev"}, "›"))))]; };
   const revisar = () => D.pend ? h("div", {class: "card", style: "padding:0 14px"}, filaSug("🔴", D.pend + (D.pend === 1 ? " movimiento sin revisar" : " movimientos sin revisar"), "Revísalos y las cifras serán de fiar", null, () => { tab = "revision"; pintar(); })) : null;
   const ahorro = () => D.ahorro.length ? [h("div", {class: "sec"}, h("span", {}, "Ideas para ahorrar"), h("span", {}, "al mes")),
-    h("div", {class: "card", style: "padding:0 14px"}, ...D.ahorro.slice(0, 5).map((x) => filaSug(x.icono, x.titulo.replace(/:.*$/, ""), x.titulo.includes(":") ? x.titulo.replace(/^[^:]*:\s*/, "") : x.texto.slice(0, 60), "−" + eur(x.ahorro), x.ir, "var(--verde)")))] : [];
+    h("div", {class: "card", style: "padding:0 14px"}, ...D.ahorro.slice(0, 5).map((x) => filaSug(x.icono, x.titulo.replace(/:.*$/, ""), x.titulo.includes(":") ? x.titulo.replace(/^[^:]*:\s*/, "") : x.texto.slice(0, 60), R27.g5 ? "ahorras " + eur(x.ahorro) : "−" + eur(x.ahorro), x.ir, R27.g5 ? "var(--mu);font-weight:400;font-size:13px" : "var(--verde)")))] : [];
   if (R7_IDEAS === "S-1") { out.push(h("div", {class: "sec"}, h("span", {}, "Destacados")), ...destacados.map(destacadoR7));
     if (!destacados.length) out.push(h("div", {class: "card vacio"}, "Este mes vas parecido a tu media en todo."));
     out.push(...ahorro().map((x) => x)); }
@@ -8798,6 +8810,8 @@ function filasRevisarDesde27() {
     h("div", {class: "xs mu", style: "margin:8px 4px 0;line-height:1.35"}, "Los meses anteriores cuentan como revisados. Puedes abrirlos y cambiar lo que quieras.")];
 }
 Object.assign(EN, {"Revisar desde": "Review from", "Los meses anteriores cuentan como revisados. Puedes abrirlos y cambiar lo que quieras.": "Earlier months count as reviewed. You can open them and change anything you like."});
+// r27 B4 · guía de estilo: G1 (filas de Mes a 15), G2 (un solo gris, el oscuro: --te pasa a ser --mu) y G6 (botón de empresa en gris), por clase en <html>
+for (const g of ["g1", "g2", "g6"]) if (R27[g]) document.documentElement.classList.add(g);
 //FIN-R7-JS
 if (ONB) BIENVENIDA.iniciar(); else { if (window.ONB_EVENTO) inicioBancoAj(); pintar(); }
 </script>
