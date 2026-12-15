@@ -39,6 +39,7 @@
 //   del iPhone; además caduca enseguida y se usa una sola vez. El state aleatorio hace que la app ignore vueltas ajenas.
 (function () {
   var SCRIPTS = {"gastos": "Gastos", "gastos-prueba": "Gastos Prueba", "overa": "Overa"};   // lista blanca: prefijo del state → script de Scriptable
+  var NATIVAS = {"overa-app": "Overa"};   // lista blanca: prefijo del state → app nativa (vuelve por overa://vuelta)
   var POR_DEFECTO = "Gastos";
   var en = /^en/i.test(navigator.language || "");
   var T = en ? {
@@ -63,10 +64,11 @@
   var p = {};
   ["code", "state", "error", "error_description"].forEach(function (k) { var v = crudo.get(k); if (v != null && VALIDO[k].test(v)) p[k] = v; });
   var m = /^([a-z0-9\-]{1,32})\.[0-9a-f\-]{8,64}$/.exec(p.state || "");
-  var script = m && Object.prototype.hasOwnProperty.call(SCRIPTS, m[1]) ? SCRIPTS[m[1]] : POR_DEFECTO;
+  var nativa = !!m && Object.prototype.hasOwnProperty.call(NATIVAS, m[1]);
+  var script = nativa ? NATIVAS[m[1]] : m && Object.prototype.hasOwnProperty.call(SCRIPTS, m[1]) ? SCRIPTS[m[1]] : POR_DEFECTO;
   var hayVuelta = !!p.state && !!(p.code || p.error);
   var qs = Object.keys(p).map(function (k) { return k + "=" + encodeURIComponent(p[k]); }).join("&");
-  var destino = "scriptable:///run/" + encodeURIComponent(script) + "?" + qs;
+  var destino = nativa ? "overa://vuelta?" + qs : "scriptable:///run/" + encodeURIComponent(script) + "?" + qs;
   var t = function (k) { return T[k].split("{app}").join(script); };
 
   var caja = document.getElementById("caja");
@@ -93,7 +95,7 @@
     var aMano = function () { var a = document.createElement("textarea"); a.value = txt; document.body.append(a); a.select(); try { document.execCommand("copy"); } catch (e) {} a.remove(); hecho(); };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(hecho, aMano); else aMano();
   };
-  setTimeout(function () { location.replace(destino); }, 400);   // vuelve sola a la app (iOS pregunta «¿Abrir en Scriptable?»)
+  setTimeout(function () { location.replace(destino); }, 400);   // vuelve sola a la app (iOS pregunta «¿Abrir en Scriptable?» u «¿Abrir en Overa?»)
 })();
 </script>
 </body>
