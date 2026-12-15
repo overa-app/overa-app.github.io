@@ -533,7 +533,20 @@ function alEvento(id, d) {
 // datos de ejemplo: entrar (desde Ajustes o la bienvenida) y salir. Van aparte (Gastos/demo/): tus datos no se tocan
 function entrarDemo(conj) { clearTimeout(tG); hostEnviar("gastos://demo?conjunta=" + (conj ? 1 : 0) + "&idioma=" + (AJ.idioma === "en" ? "en" : "es") + "&moneda=" + MON); }
 function salirDemo() { hostEnviar("gastos://salirdemo"); }
-const VERSION = "Overa 2026.12.15-2";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
+// r27 · tanda A: cada cambio visible, con su interruptor (false = como en r26b)
+var R27 = {
+  ideasMes: true,     // regla 57: Ideas deja de ser pestaña y pasa a una fila de Mes, bajo el presupuesto (cinco pestañas)
+  cabMes: true,       // regla 52 (r29 Y2): «Tu presupuesto», con el gris debajo, en el estilo del widget
+  internos: true,     // reglas 48 y 13: «Internos» con sus cuatro grupos y sus movimientos a la vista
+  escala: true,       // reglas 19 y 20: Gastos, Ingresos y Ahorro con la misma escala; Saldo con la suya; la tarjeta hasta el final
+  orden12: true,      // reglas 15 y 38: lo más grande abajo (últimos 12 meses), también Variables y Fijos; sin máximo fijo de trozos
+  otrosFuera: true,   // regla 16: la categoría «Otros» nunca dentro del grupo «Otras»
+  finos: true,        // regla 62 (r30 Z2b, SC-1): ningún trozo con nombre por debajo de 15 px; la columna nunca crece
+  lavanda: true,      // regla 17: la conjunta, lavanda en «Yo» y en «Hogar»
+  hogarLinea: true,   // regla 51: la cabecera de Hogar en una sola línea
+  colores: true,      // regla 16: cada categoría con su color fijo (los de Ideas) en Evolución, Mes e Ideas
+};
+const VERSION = "Overa 2026.12.15-3";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
 // Orden dentro de un mismo día (el banco solo manda la fecha): 1) la hora, si la hay; 2) en Revolut, su identificador,
 // que crece con el tiempo (comprobado: nunca contradice las fechas); 3) cuándo apareció al actualizar («visto»):
 // si refrescas y salen 2 nuevos, esos van por encima de los que ya estaban.
@@ -624,6 +637,11 @@ Object.assign(ICO_SVG, {
   "Efectivo": "<path d=\"M7 11a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2z\"/><path d=\"M12 14a2 2 0 1 0 4 0a2 2 0 1 0 -4 0\"/><path d=\"M17 9v-2a2 2 0 0 0 -2 -2h-10a2 2 0 0 0 -2 2v6a2 2 0 0 0 2 2h2\"/>"});
 // colores de sistema de iOS (paleta de la opción A, 13 categorías); las claves que se fusionan llevan el color de su destino
 const ICO_COL = {"Vivienda": "#A2845E", "Educación": "#5856D6", "Suministros y casa": "#F7B500", "Supermercado": "#34C759", "Restaurantes, bares y cafés": "#FF9500", "Transporte": "#007AFF", "Viajes": "#32ADE6", "Golf y deporte": "#248A3D", "Compras y ropa": "#FF2D55", "Suscripciones y apps": "#AF52DE", "Salud y cuidado personal": "#FF3B30", [PERSONAS]: "#30B0C7", "Otros": "#8E8E93"};
+// r27 · regla 16 (aprobado el 15 dic): Salud pasa a menta y Transferencias a turquesa oscuro; «Ocio», azul marino
+if (R27.colores) Object.assign(ICO_COL, {"Salud y cuidado personal": "#00C7BE", [PERSONAS]: "#1F6F8B", "Ocio": "#1E3A8A"});
+const colCat27 = (k) => ICO_COL[fusionaCat(k)] || ICO_COL[k] || "#8E8E93";
+// el cuadrado del icono, en el tono suave de su color (r29 Y3, CI-1)
+const fondoCat27 = (k) => `color-mix(in srgb, ${colCat27(k)} ${temaOscuro() ? 40 : 26}%, var(--card))`;
 // recibo (Facturas) y flechas (Transferencias), de tools/paleta.py del Diseñador
 Object.assign(ICO_SVG, {"Suministros y casa": "<path d=\"M5 21v-16a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v16l-3 -2l-2 2l-2 -2l-2 2l-2 -2l-3 2\"/><path d=\"M9 7h6\"/><path d=\"M9 11h6\"/><path d=\"M13 15h2\"/>",
   [PERSONAS]: "<path d=\"M7 10h14l-4 -4\"/><path d=\"M17 14h-14l4 4\"/>"});
@@ -635,7 +653,7 @@ const colsNum = (valor, cap, chev, estV) => h("span", {style: "display:flex;alig
   h("span", {class: "chev", style: `width:10px;text-align:right;${chev ? "" : "visibility:hidden"}`}, "›"));
 const capsula = (v, md) => { if (md == null) return null; const c = cmpMedia(v, md), k = c === "var(--rojo)" ? "up" : c === "var(--verde)" ? "dn" : "eq";
   return h("span", {class: "cap " + k}, (v >= md ? "↑" : "↓") + miles(Math.abs(v - md))); };
-const icoCat = (k) => h("span", {class: "ic"}, ICONO[k] || "•••");   // emoji sobre cuadrado gris (E2)
+const icoCat = (k) => h("span", {class: "ic", style: R27.colores ? `background:${fondoCat27(k)}` : null}, ICONO[k] || "•••");   // emoji sobre cuadrado gris (E2)
 // nombres que se ven (los mismos que Revolut donde los hay); por dentro se guardan con la clave de siempre
 const CORTO_CAT = {"Pagos a personas (Bizum/transfer.)": "Transferencias", "Suministros y casa": "Facturas", "Supermercado": "Súper",
   "Restaurantes, bares y cafés": "Restaurantes", "Salud y cuidado personal": "Salud", "Suscripciones y apps": "Suscripciones",
@@ -1123,6 +1141,7 @@ function seccionPresupuesto(mm) {
         h("button", {class: "secbtn", style: "color:var(--te)", onclick: () => { editPres = null; pintar(); }}, "Cancelar"),
         h("button", {class: "secbtn b", onclick: ok}, "OK"))
       : h("button", {class: "secbtn", onclick: () => { editPres = mm; pintar(); }}, p ? "Editar" : "Añadir"));
+  if (!ed && R27.cabMes) return cabMes27(mm, p);
   if (!ed) return p ? [sec, barrasPresupuesto(mm)]
     : [sec, sinPresupuesto(mm, totales(mm)), h("div", {class: "xs mu", style: "margin:-4px 16px 4px"}, nomMes(mm) + " no tiene presupuesto.")];
   const pr = propuesta(), v = p || {personal: pr.personal, conjunta: pr.conjunta};
@@ -2563,8 +2582,8 @@ function vAjustes() {
 const SUBTIPOS_XL = {
   variable: ["Gasto", "Variable", "Expense", "Variable"], fijo: ["Gasto", "Fijo", "Expense", "Fixed"], reemb: ["Gasto", "Reembolsable", "Expense", "Reimbursable"],
   dev: ["Gasto", "Devolución", "Expense", "Refund"], ing: ["Ingreso", "Ingreso real", "Income", "Real income"],
-  trasp: ["Interno", "Entre tus cuentas", "Internal", "Between your accounts"], conj: ["Interno", "A la conjunta", "Internal", "Joint account"],
-  divisa: ["Interno", "Cambio de divisa", "Internal", "Currency exchange"], inv: ["Interno", "Ahorro o inversión", "Internal", "Savings or investment"],
+  trasp: ["Interno", "Entre tus cuentas", "Internal", "Between your accounts"], conj: ["Interno", R27.internos ? "A la cuenta conjunta" : "A la conjunta", "Internal", "Joint account"],
+  divisa: ["Interno", "Cambio de divisa", "Internal", "Currency exchange"], inv: ["Interno", R27.internos ? "Ahorro e inversión" : "Ahorro o inversión", "Internal", R27.internos ? "Savings and investment" : "Savings or investment"],
   empresa: ["Interno", "Empresa", "Internal", "Company"]};
 function subtipoXl(m) {
   const c = clas(m);
@@ -2666,7 +2685,7 @@ function barraMedia(v, md, mx) {
   return tr;
 }
 function vMes() {
-  const out = [capsulaRevision(mes), ...seccionPresupuesto(mes)];
+  const out = [capsulaRevision(mes), ...seccionPresupuesto(mes), filaIdeas27()].filter(Boolean);
   // categorías contra la media
   const porMes = {};
   for (const m of MOVS) for (const [k, v] of partesCat(m)) (porMes[k] = porMes[k] || {})[mesDe(m)] = (porMes[k][mesDe(m)] || 0) + v;   // r12 · RV-1
@@ -2987,7 +3006,7 @@ function vRevisionInicio() {
   const eI = estadoEjer("internos", mes);
   if (eI.total) { const ir = () => abrir({t: "revint"}), nP = eI.pend.length;
     out.push(h("div", {class: "sec", style: "align-items:center"},
-      tituloRev("Traspasos", nP, ir),
+      tituloRev(R27.internos ? "Internos" : "Traspasos", nP, ir),
       h("button", {class: "link", style: "padding:0;font-size:15px", onclick: ir}, "Revisar ›")),
       !nP ? h("div", {class: "card", style: "padding:13px 16px;color:var(--verde);font-weight:600"}, "✓ Todo revisado")
         : (() => { const par = parejasInt(eI.pend), vistos = new Set(), us = [];
@@ -2997,6 +3016,11 @@ function vRevisionInicio() {
                 ...(b ? [txtYa(T(fechaC(a.fecha)) + " · "), chipCuenta(a), h("span", {}, "→"), chipCuenta(b)] : [h("span", {style: "overflow:hidden;text-overflow:ellipsis;min-width:0"}, txtYa(T(fechaC(a.fecha)) + " · " + (grupoInt(a) === "conj" ? T(quienAporta(a) === "pareja" ? "Aporta " + NOM_PAREJA : "Aportas tú") : T({trasp: "Entre tus cuentas", divisa: "Cambio de divisa", inv: "Inversión"}[grupoInt(a)] || "Interno"))))]))),
               h("div", {class: "v", style: "color:var(--te);font-weight:400"}, h("div", {}, (b ? "" : a.signo === "C" ? "+" : "−") + enDiv(Math.abs(a.importe), a.divisa)),
                 b && a.divisa !== b.divisa ? h("div", {class: "v2"}, "→ " + enDiv(Math.abs(b.importe), b.divisa)) : null));
+            if (R27.internos) { const gr = (ms) => ms.map(grupoInt).sort((a, b) => GRUPOS_INT.findIndex((x) => x[0] === b) - GRUPOS_INT.findIndex((x) => x[0] === a))[0], o = [];
+              for (const [g, nom] of GRUPOS_VER27()) { const ug = us.filter((ms) => gr(ms) === g); if (!ug.length) continue; const vg = ug.length <= 5 ? ug : ug.slice(0, 4);
+                o.push(h("div", {class: "rot27"}, nom), h("div", {class: "card", style: "padding:0"}, ...vg.map(filaT),
+                  ug.length > 5 ? h("div", {class: "row", style: "margin:0 16px;color:var(--ac);justify-content:space-between", onclick: ir}, h("span", {}, "Ver todos"), h("span", {class: "chev"}, "›")) : null)); }
+              return o; }
             const vis = us.length <= 5 ? us : us.slice(0, 3);
             return h("div", {class: "card", style: "padding:0"}, ...vis.map(filaT),
               us.length > 5 ? h("div", {class: "row", style: "margin:0 16px;color:var(--ac);justify-content:space-between", onclick: ir}, h("span", {}, "Ver todos"), h("span", {class: "chev"}, "›")) : null); })()); }
@@ -3048,7 +3072,10 @@ function vRevisionInternos() {
       h("span", {class: "v"}, dec(tot) + (" " + MS)), chevAb(ab)),
       ab ? h("div", {class: "subgrupo"}, mios.map(fila)) : null]; });
   const out = [];
-  for (const [g, nom] of GRUPOS_INT) { const us = unidades[g]; if (!us) continue;
+  if (R27.internos) { const pend = lista.filter((x) => !AJ.revisados[x.id]), tod = pend.length && pend.every((x) => selInt.has(x.id));   // regla 13
+    if (pend.length) out.push(h("div", {class: "sec"}, h("span", {}, "Sin revisar"), h("button", {class: "link", style: "padding:0;font-size:15px", onclick: () => { const y = scrollY;
+      if (tod) pend.forEach((x) => selInt.delete(x.id)); else pend.forEach((x) => selInt.add(x.id)); pintar(); scrollTo(0, y); }}, tod ? "Quitar selección" : "Seleccionar todos"))); }
+  for (const [g, nom] of GRUPOS_VER27()) { const us = unidades[g]; if (!us) continue;
     const todos = us.flat(), tot = g === "conj" ? todos.filter((m) => cuentaDe(m).conjunta && m.signo === "C").reduce((a, m) => a + m.eur, 0) : todos.reduce((a, m) => a + sg(m), 0);
     const col = g === "conj" ? "var(--tx)" : Math.abs(tot) < 0.005 ? "var(--te)" : tot > 0 ? "var(--verde)" : "var(--tx)";   // r13: lo que sale, en el color del texto
     out.push(h("div", {class: "sec"}, h("span", {}, nom), h("span", {style: `color:${col};font-weight:600`}, (g !== "conj" && tot > 0.005 ? "+" : tot < -0.005 ? "−" : "") + dec(Math.abs(tot)) + (" " + MS))),
@@ -3062,7 +3089,10 @@ function vRevisionInternos() {
     h("span", {style: `color:${Math.abs(neto) < 0.005 ? "var(--te)" : neto > 0 ? "var(--verde)" : "var(--tx)"}`}, (neto > 0.005 ? "+" : neto < -0.005 ? "−" : "") + dec(Math.abs(neto)) + (" " + MS)))));
   return out;
 }
-const GRUPOS_INT = [["trasp", "Entre tus cuentas"], ["conj", "Aportaciones a la conjunta"], ["divisa", "Cambios de divisa"], ["inv", "Inversiones"]];
+const GRUPOS_INT = R27.internos ? [["trasp", "Entre tus cuentas"], ["conj", "A la cuenta conjunta"], ["divisa", "Cambio de divisa"], ["inv", "Ahorro e inversión"]]
+  : [["trasp", "Entre tus cuentas"], ["conj", "Aportaciones a la conjunta"], ["divisa", "Cambios de divisa"], ["inv", "Inversiones"]];
+// r27 · regla 48: los cuatro grupos se enseñan en este orden (el de arriba sigue decidiendo a qué grupo va un traspaso con dos lados)
+const GRUPOS_VER27 = () => R27.internos ? ["trasp", "conj", "inv", "divisa"].map((k) => GRUPOS_INT.find((g) => g[0] === k)) : GRUPOS_INT;
 // «… & NOMBRE»: cuenta compartida con tu pareja
 const RE_CONJ_PAREJA = RE_PAREJA ? new RegExp("& ?(?:" + RE_PAREJA.source + ")", "i") : null;
 function grupoInt(m) {
@@ -3317,7 +3347,7 @@ function dMovimiento(id) {
   // abono → Ingreso · Devolución. Nunca se ofrece algo que cambie el signo.
   const ponClas = (t) => { if (!valeTipo(m, t)) return; if (t === clasAuto(m)) delete AJ.cambios[m.id]; else AJ.cambios[m.id] = t; };
   const interno = c === "fuera";
-  cl.push(h("div", {class: "frow"}, h("span", {class: "fl", style: "flex:1"}, "Interno", h("div", {class: "xs mu", style: "font-size:12px"}, "Traspasos, cambio de divisa…")),
+  cl.push(h("div", {class: "frow"}, h("span", {class: "fl", style: "flex:1"}, "Interno", h("div", {class: "xs mu", style: "font-size:12px"}, R27.internos ? "Entre tus cuentas, a la conjunta, ahorro, divisa…" : "Traspasos, cambio de divisa…")),
     interruptor(interno, () => { if (interno) { ponClas(esAbono(m) ? (valeTipo(m, m.auto) && m.auto !== "fuera" ? m.auto : "ingreso") : (clasAuto(m) !== "fuera" ? clasAuto(m) : "gasto")); }
       else { ponClas("fuera"); delete AJ.marca[m.id]; } }, "var(--ac)")));
   // Empresa: con «Separar gastos de empresa» activado, una opción más del selector de tipo (mismo formato que las demás)
@@ -4497,7 +4527,19 @@ const TABS = [
   ["revision", "Revisión", '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/>'],
   ["movimientos", "Movimientos", '<path d="M5 7h14M5 12h14M5 17h14"/>'],
   ["proyeccion", "Proyección", '<path d="M4 19h16M5 15l4-4 3 3 7-7M15 7h4v4"/>'],
-  ["sugerencias", "Ideas", '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/>']];
+  ["sugerencias", "Ideas", '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/>']]
+  .filter((t) => !(R27.ideasMes && t[0] === "sugerencias"));   // r27 · regla 57: cinco pestañas; Ideas va en Mes
+const ICO_IDEAS27 = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg>';
+// r27 · la fila «Ideas para ahorrar» de Mes (bajo el presupuesto): abre la página de Ideas de siempre. Solo en el mes en curso (Ideas habla de él)
+function filaIdeas27() {
+  if (!R27.ideasMes || mes !== MES_HOY) return null;
+  let tot = 0; try { tot = datosIdeasR7().ahorro.reduce((a, x) => a + (x.ahorro || 0), 0); } catch (e) {}
+  return h("div", {class: "card", style: "padding:0 14px;margin-top:10px"}, h("div", {class: "row", onclick: () => abrir({t: "ideas"})},
+    h("span", {class: "ic", style: "color:var(--ac)", html: ICO_IDEAS27}),
+    h("div", {class: "tx"}, h("div", {class: "t1"}, "Ideas para ahorrar")),
+    tot >= 1 ? h("span", {class: "te", style: "font-size:13px;margin-right:6px;white-space:nowrap"}, "ahorras " + eur(tot)) : null,
+    h("span", {class: "chev"}, "›")));
+}
 const TITULOS = {evolucion: "Evolución", mes: "Mes", revision: "Revisión", movimientos: "Movimientos", dinero: "Dinero", proyeccion: "Proyección", sugerencias: "Ideas"};
 const CON_MES = ["mes", "revision", "movimientos"];
 
@@ -4702,6 +4744,7 @@ function tituloDe(v) {
   if (v.t === "com") { if (v.com.startsWith("=")) { const m = MOVS.find((x) => comercio(x) === v.com.slice(1)); return m ? nombreMov(m) : ""; }
     return nombreGrupo(v.com, MOVS.filter((x) => grupoCom(x) === v.com)); }
   if (v.t === "mov") return "";
+  if (v.t === "ideas") return "Ideas";
   if (v.t === "dev") return "Te devuelven";
   if (v.t === "ocultos") return "Movimientos internos";
   if (v.t === "proytabla") return "Todos los meses";
@@ -4730,7 +4773,7 @@ function tituloDe(v) {
   if (v.t === "dinero") return "Dinero";
   if (v.t === "cuadremes") return "Cuadre";
   if (v.t === "cuadremovs") return CUENTAS[v.cid] ? CUENTAS[v.cid].nombre : "Cuenta";
-  if (v.t === "revint") return "Traspasos";
+  if (v.t === "revint") return R27.internos ? "Internos" : "Traspasos";
   if (v.t === "conjunta") return "Conjunta";
   if (v.t === "difaport") return "Diferencias de aportación";
   if (v.t === "proyfar") return META ? META.nombre : "";
@@ -4758,7 +4801,7 @@ function textoHace0() {
 // al actualizar bancos Scriptable recarga la página: guarda dónde estabas (pestaña, pantalla abierta y scroll) y vuelve ahí
 function estadoVista() { return JSON.stringify({tab, mes, ejer, revisando, origenRev, pila, vistaEvo, busqueda, busqCtx, y: scrollY}); }
 function restauraVista(s) {
-  try { tab = s.tab === "dinero" ? "evolucion" : s.tab; mes = MESES_LISTA.includes(s.mes) ? s.mes : MES_HOY; ejer = s.ejer; revisando = s.revisando; origenRev = s.origenRev || null; pila = s.pila || []; vistaEvo = s.vistaEvo || vistaEvo;
+  try { tab = s.tab === "dinero" ? "evolucion" : s.tab; if (R27.ideasMes && tab === "sugerencias") { tab = "mes"; s.pila = [{t: "ideas"}]; } mes = MESES_LISTA.includes(s.mes) ? s.mes : MES_HOY; ejer = s.ejer; revisando = s.revisando; origenRev = s.origenRev || null; pila = s.pila || []; vistaEvo = s.vistaEvo || vistaEvo;
     busqueda = s.busqueda || ""; Object.assign(busqCtx, s.busqCtx || {}); anim = null; sinAnim = true; pintar();
     const y = s.y || 0; scrollTo(0, y); requestAnimationFrame(() => scrollTo(0, y)); setTimeout(() => scrollTo(0, y), 60);
   } catch (e) { pila = []; pintar(); }
@@ -4858,7 +4901,7 @@ function construye() {
     cabN = tituloDe(v) ? [v.t === "cuadremes" || v.t === "revint" || v.t === "cuadremovs" ? h("div", {class: "hrow"}, h("h1", {}, tituloDe(v)), navMes())
       : conSel(v) ? h("div", {class: "hrow"}, h("h1", {}, tituloDe(v)), navMes(v.sel))
       : h("h1", {}, tituloDe(v))] : [];
-    cuerpo = v.t === "mes" ? vMes() : v.t === "cat" ? dCategoria(v.cat, v) : v.t === "com" ? dComercio(v.com, v) : v.t === "mov" ? dMovimiento(v.id)
+    cuerpo = v.t === "ideas" ? vSugerencias() : v.t === "mes" ? vMes() : v.t === "cat" ? dCategoria(v.cat, v) : v.t === "com" ? dComercio(v.com, v) : v.t === "mov" ? dMovimiento(v.id)
       : v.t === "dev" ? (v.com
           ? dLista("Te devuelven", fueraDeComercios(v.sel || mes).map((m) => m.id), "Lo que no va a ningún comercio: devoluciones de personas sin agrupar y compras que te devolvieron enteras. Resta de tu gasto.", v)
           : dLista("Te devuelven", MOVS.filter((m) => mesDe(m) === (v.sel || mes) && clas(m) === "neteo" && !catGasto(m)).map((m) => m.id), "Lo que te han devuelto amigos" + (PAREJA.nombre_largo || PAREJA.nombre ? " u " + (PAREJA.nombre_largo || PAREJA.nombre) : "") + " este mes. Resta de tu gasto.", v))
@@ -4880,7 +4923,7 @@ function construye() {
         || h("span", {style: "display:flex", html: '<svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 20.5c.8-4 3.8-6.3 7.5-6.3s6.7 2.3 7.5 6.3z"/></svg>'}))
       : tab === "proyeccion" && !enEjer ? botonJ20() : null;   // r26 · D-6: en Proyección, la inicial con su desplegable «Yo / Ajustes» (como en Mes)
     if (enHogar20()) sub = "Hogar";
-    cabN = [h("div", {class: "hrow"}, h("h1", {}, titulo, pillDemo()), nav && hogarHay20() && !enEjer ? h("span", {style: "display:flex;align-items:center;gap:10px;flex:none"}, nav, botonJ20()) : nav || yo),   /* r21 · con pareja, tu inicial también junto al mes */ ...(enEjer ? [] : lineasHogar20()), ...(enEjer ? [] : [sync])];
+    cabN = [h("div", {class: "hrow"}, h("h1", {}, titulo, pillDemo()), nav && hogarHay20() && !enEjer ? h("span", {style: "display:flex;align-items:center;gap:10px;flex:none"}, nav, botonJ20()) : nav || yo),   /* r21 · con pareja, tu inicial también junto al mes */ ...(enEjer ? [] : R27.hogarLinea && enHogar20() ? [] : lineasHogar20()), ...(enEjer ? [] : [R27.hogarLinea && enHogar20() ? syncHogar27(sync) : sync])];
     cuerpo = enEjer ? {gastos: () => vRevision(), ingresos: vIngresos, internos: vRevisionInternos, cuentas: vCuadre}[ejer]()
       : {evolucion: enHogar20() ? vEvolucionHogar20 : vEvolucion, mes: vMes, revision: vRevisionInicio, movimientos: vMovimientos, dinero: vDinero, proyeccion: vProyeccion, sugerencias: vSugerencias}[tab]();
     if (!enEjer && ["mes", "evolucion", "proyeccion"].includes(tab)) cuerpo = [avisoInc23(tab === "mes" ? [mes] : null), cuerpo];   // r23 · A: meses que no han llegado enteros
@@ -4993,7 +5036,7 @@ var GZ_MODO = "globo";       // "globo" (A, recomendado: junto al elemento) | "b
 var GZ_TX = {
   ver: ["Cómo se revisa un mes", "How to review a month"], ayuda: ["Ayuda", "Help"],
   saltar: ["Saltar", "Skip"], sig: ["Siguiente", "Next"], fin: ["Terminar", "Done"], ensayo: ["Ensayo · no se guarda nada", "Practice · nothing is saved"],
-  s0: ["Gastos", "Expenses"], s1: ["Ingresos", "Income"], s2: ["Reembolsos", "Reimbursements"], s3: ["Traspasos", "Transfers"], s4: ["Listo", "Done"],
+  s0: ["Gastos", "Expenses"], s1: ["Ingresos", "Income"], s2: ["Reembolsos", "Reimbursements"], s3: R27.internos ? ["Internos", "Internal"] : ["Traspasos", "Transfers"], s4: ["Listo", "Done"],
   "pend.t": ["Aquí ves lo pendiente", "This is what's left to review"],
   "pend.p": ["El punto rojo: en esa lista queda algo por revisar. Debajo, los movimientos que faltan.", "A red dot: something's left in that list. Below, the transactions still to check."],
   "otros.t": ["Y lo de otros meses", "And other months"],
@@ -5018,7 +5061,7 @@ var GZ_TX = {
   "grupo2.t": ["Gasto y devoluciones, juntos", "Expense and paybacks, together"],
   "grupo2.p": ["Ves cuánto te queda a ti y cuánto falta por volver.", "See what's left for you and what's still to come back."],
   "grupo.p": ["Ves cuánto te queda a ti y cuánto falta por volver.", "See what's left for you and what's still to come back."],
-  "tra.t": ["Traspasos", "Transfers"], "tra.p": ["Dinero entre tus cuentas. Toca para entrar.", "Money between your accounts. Tap to open."],
+  "tra.t": R27.internos ? ["Internos", "Internal"] : ["Traspasos", "Transfers"], "tra.p": ["Dinero entre tus cuentas. Toca para entrar.", "Money between your accounts. Tap to open."],
   "par.t": ["Sale de una, entra en otra", "Out of one, into another"],
   "par.p": ["No cuenta en el mes. ¿No es un traspaso? Ábrelo y quita «Interno».", "It doesn't count. Not a transfer? Open it and turn off “Internal”."],
   "fin.t": ["Así, cada mes", "Every month, like this"],
@@ -5092,7 +5135,7 @@ var GZ_PASOS = [
     // r7b · si la app no propone agrupar (p. ej. ese gasto ya está en otro grupo tuyo), «Siguiente» pasa de paso en vez de abrir el grupo
     get sinToque() { return !GZ || !GZ.agr; }},
   {k: "grupo2", s: 2, foco: () => { const r = gzFila(GZ.ej.cena); return r ? r.closest(".card") : null; }, sinToque: 1},
-  {k: "tra", s: 3, antes: gzVuelveInicio, foco: () => gzSec("Traspasos"), toque: () => abrir({t: "revint"}), hecho: () => gzTop().t === "revint"},
+  {k: "tra", s: 3, antes: gzVuelveInicio, foco: () => gzSec(R27.internos ? "Internos" : "Traspasos"), toque: () => abrir({t: "revint"}), hecho: () => gzTop().t === "revint"},
   {k: "par", s: 3, foco: () => document.querySelector("#vista .tarjInt") || document.querySelector("#vista .card:has(.row)"), sinToque: 1},
   {k: "fin", s: 4, antes: gzVuelveInicio, foco: () => document.querySelector("#vista .guiaPie"), sinToque: 1, ultimo: 1},
 ];
@@ -6482,7 +6525,7 @@ html.oscuro .evoPop{background:rgba(44,44,46,.96)}
 // Regla de «Otros»: una serie va a «Otros» si en los meses que se ven pesa < 6 % del total, o si en algún mes visible su trozo mediría
 // < 16 px (no cabe su número). Así nunca queda un trozo sin cifra. Al tocar «Otros» se ve el desglose de ese mes debajo de la gráfica.
 var G7 = {sc: {}, desg: null, aislar: {}};
-const G7_H = 196, G7_MIN = 16, G7_PCT = 0.06;
+let G7_H = 196; const G7_MIN = 16, G7_PCT = 0.06;   // (r27: G7_H es el alto de la zona de barras; con R27.escala crece hasta el final de la pantalla)
 // r8 · texto de cada trozo: blanco o negro según lo claro que sea su color (Revolut en oscuro es casi blanco)
 // r12: también colores con var() o color-mix() (variantes de las cuentas): se resuelven con un elemento de prueba
 const TXT7 = {};
@@ -6515,8 +6558,10 @@ function grafR7(cfg) {
     const E = cfg.escala25 ? escala25(ms, cfg.escala25, cfg.escalaSaldo25) : null;   // r25 · con la escala común, lo que de verdad va a medir
     const orden = series.map((s) => ({s, tot: sumS(s, ms), alto: ms.reduce((a, mm) => a + Math.max(0, s.vals[mm] || 0), 0) / ms.length * (E ? E.k : G7_H / mx)})).sort((a, b) => b.tot - a.tot);
     // r12 · C-3+: como mucho 4 con nombre (+ «Otras»). En Saldo, hasta 6 cuentas no se esconde ninguna (I-11, incoherencia 3)
-    const saldo6 = /^saldo/.test(id) && series.length <= 6, maxN = saldo6 ? 6 : 4;
-    const quedan = []; for (const o of orden) if (quedan.length < maxN && (saldo6 || (o.tot / tot >= G7_PCT && o.alto >= G7_MIN))) quedan.push(o.s.k);
+    const saldo6 = /^saldo/.test(id) && series.length <= 6, maxN = R27.orden12 ? Infinity : saldo6 ? 6 : 4;
+    // r27 · regla 38: sin máximo fijo: con nombre, todos los trozos cuya cifra cabe (de media, G7_MIN px); a «Otras», solo los que se verían demasiado pequeños
+    const quedan = []; for (const o of orden) if (quedan.length < maxN && (R27.orden12 ? o.alto >= G7_MIN : saldo6 || (o.tot / tot >= G7_PCT && o.alto >= G7_MIN))) quedan.push(o.s.k);
+    if (R27.otrosFuera) for (const o of orden) if (o.s.k === "c:Otros" && !quedan.includes(o.s.k)) quedan.push(o.s.k);   // regla 16: la categoría «Otros» nunca dentro de «Otras»
     const peq = new Set(series.length > 2 && !cfg.sinOtros ? orden.filter((o) => !quedan.includes(o.s.k)).map((o) => o.s.k) : []);
     if (peq.size === 1) peq.clear();   // un solo pequeño: se queda con su nombre (su cifra va al lado)
     return {peq, mx};
@@ -6525,10 +6570,11 @@ function grafR7(cfg) {
   const capas = series.filter((s) => !peq.has(s.k));
   if (peq.size) { const grupo = series.filter((s) => peq.has(s.k)), vals = {}, det = {};
     for (const mm of meses) { vals[mm] = grupo.reduce((a, s) => a + Math.max(0, s.vals[mm] || 0), 0); det[mm] = grupo.map((s) => [s.nombre, s.vals[mm] || 0]).filter(([, v]) => v > 0.5).sort((a, b) => b[1] - a[1]); }
-    capas.push({k: "_otros", nombre: (cfg.otros || "Otros") + " (" + grupo.length + ")", color: cfg.colorOtros || "#D9DCE6", txt: "#4E5570", vals, det}); }
+    capas.push({k: "_otros", miembros: grupo.map((s) => s.k), nombre: (cfg.otros || "Otros") + " (" + grupo.length + ")", color: cfg.colorOtros || "#D9DCE6", txt: "#4E5570", vals, det}); }
   // r13 · BP-3: lo más grande abajo y lo más pequeño arriba, en el MISMO orden en todas las columnas: se ordena una vez por el
   // total de los meses que se ven. «Otros», siempre arriba. El primer trozo de la lista es el de abajo; la leyenda, en ese orden (de abajo arriba)
-  if (cfg.orden !== false) { const vs = visibles(), nom = capas.filter((s) => s.k !== "_otros").sort((a, b) => sumS(b, vs) - sumS(a, vs)), ot = capas.filter((s) => s.k === "_otros");
+  // r27 · regla 15: el orden se calcula con los últimos 12 meses (no cambia al deslizar) y vale también para Variables y Fijos
+  if (cfg.orden !== false || R27.orden12) { const vs = R27.orden12 ? meses.slice(-12) : visibles(), nom = capas.filter((s) => s.k !== "_otros").sort((a, b) => sumS(b, vs) - sumS(a, vs)), ot = capas.filter((s) => s.k === "_otros");
     capas.length = 0; capas.push(...nom.filter((s) => !s.alFinal), ...nom.filter((s) => s.alFinal), ...ot); }   // «Otros ingresos» (alFinal), arriba, como «Otros»
   const capasLey = capas;
   const tot = (mm) => capas.reduce((a, s) => a + Math.max(0, s.vals[mm] || 0), 0);
@@ -6540,7 +6586,7 @@ function grafR7(cfg) {
     const cur = mm === MES_HOY, t = tot(mm), tN = totN(mm), ing = (cfg.ing || {})[mm] || 0, aho = ing - tN;
     // r11b · D-2 (opción 2): cada cifra se redondea por su cuenta (sin reparto del resto): un trozo vale lo mismo en todas las vistas
     const trozos = capas.map((s, ci) => { const v = Math.max(0, s.vals[mm] || 0); if (v < 0.5) return "";
-      return `<button class="g7s" data-v="${v}" data-k="${s.k}" data-mm="${mm}" style="background:${s.color};${cur ? "background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.38) 0 4px,transparent 4px 7px);" : ""}color:${s.txt || txtSobre7(s.color)}"><span>${capas.length > 1 ? miles(v) : ""}</span></button>`; }).reverse().join("");
+      return `<button class="g7s" data-v="${v}" data-k="${s.k}"${s.miembros ? ` data-mi="${s.miembros.join("|").replace(/"/g, "&quot;")}"` : ""} data-mm="${mm}" style="background:${s.color};${cur ? "background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.38) 0 4px,transparent 4px 7px);" : ""}color:${s.txt || txtSobre7(s.color)}"><span>${capas.length > 1 ? miles(v) : ""}</span></button>`; }).reverse().join("");
     const lim = (cfg.lim || {})[mm];
     const extra = cur && ["E-7", "E-9"].includes(cfg.ingModo) ? {} : g7Ing(cfg.ingModo, ing, aho, t, cur);
     return `<div class="g7c${cur ? " cur" : ""}" data-mm="${mm}" data-t="${t}" data-l="${lim || 0}" data-i="${ing}">
@@ -6567,7 +6613,7 @@ function grafR7(cfg) {
   // ---- comportamiento: deslizar con encaje, escala a lo visible, tocar trozos y leyenda
   const sc = card.querySelector(".g7sc");
   const colW = () => sc.querySelector(".g7c").getBoundingClientRect().width + 14;
-  const reescala = (animar) => {
+  const reescala = (animar) => { if (R27.escala && !sc.isConnected) return;
     const i0 = Math.round(sc.scrollLeft / colW()); ini = Math.max(0, Math.min(n - vis, i0)); G7.sc[id] = ini;
     const vs = [...card.querySelectorAll(".g7c")].slice(ini, ini + vis);
     // r25 · en Evolución, Gastos, Ingresos, Ahorro y Saldo con la misma escala (escala25): 800 € miden lo mismo en todas, y el cero
@@ -6580,7 +6626,7 @@ function grafR7(cfg) {
     // r11a · H-6: si no es una sola, cada tramo de meses seguidos que cambia menos de 5 € lleva una sola cifra (la del primero del tramo)
     const oculta = new Set(); if (!unaSola) { let ref = null; lvs.forEach((x) => { const v = +x.dataset.v; if (ref != null && Math.abs(v - ref) < 5) oculta.add(x); else ref = v; }); }
     card.querySelectorAll(".g7lv").forEach((x) => { const fin = unaSola && x === lvs[lvs.length - 1]; x.classList.toggle("fin", fin); x.style.visibility = (unaSola && !fin) || oculta.has(x) ? "hidden" : ""; });
-    card.querySelectorAll(".g7c").forEach((c) => { c.querySelectorAll(".g7s").forEach((s) => { const hh = +s.dataset.v * k; s.style.height = Math.max(3, hh) + "px"; s.classList.toggle("chico", hh < 11); s.classList.toggle("mini", hh >= 11 && hh < G7_MIN); });
+    card.querySelectorAll(".g7c").forEach((c) => { if (R27.finos) finos27(c, k); else c.querySelectorAll(".g7s").forEach((s) => { const hh = +s.dataset.v * k; s.style.height = Math.max(3, hh) + "px"; s.classList.toggle("chico", hh < 11); s.classList.toggle("mini", hh >= 11 && hh < G7_MIN); });
       c.style.paddingBottom = cero ? cero + "px" : "";
       c.querySelectorAll(".g7l").forEach((l) => { l.style.bottom = (+l.dataset.v * k + cero) + "px"; });
       // cifra del presupuesto: encima de la raya si no pisa el total de la barra; si no, debajo (solo si ahí no hay barra); si tampoco, no se pone
@@ -6655,7 +6701,7 @@ function g7Ley(modo) {
 .g7sc{overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;scrollbar-width:none;margin:0 -4px;padding:0 4px;touch-action:pan-x pan-y}
 .g7sc::-webkit-scrollbar{display:none}
 .g7in{width:calc((100% + 14px) * var(--n) / var(--vis) - 14px)}
-.g7cols{isolation:isolate;display:flex;gap:14px;align-items:flex-end;height:${G7_H + 30}px;border-bottom:1px solid #D1D1D6;position:relative}
+.g7cols{isolation:isolate;display:flex;gap:14px;align-items:flex-end;height:calc(var(--g7h, ${G7_H}px) + 30px);border-bottom:1px solid #D1D1D6;position:relative}
 .g7c{flex:1;min-width:0;height:100%;position:relative;display:flex;align-items:flex-end;scroll-snap-align:start;box-sizing:border-box}
 .g7cols.c25{border-bottom-color:transparent!important}.g7cols.c25::before{content:"";position:absolute;left:0;right:0;bottom:var(--cero,0);border-top:1px solid #D1D1D6;z-index:-1}
 html.oscuro .g7cols.c25::before{border-top-color:#48484A}
@@ -6666,7 +6712,8 @@ html.oscuro .g7cols.c25::before{border-top-color:#48484A}
 .g7s{border:0;padding:0;display:flex;align-items:center;justify-content:center;font:600 11px -apple-system,system-ui;border-top:2px solid var(--card);position:relative;cursor:pointer}
 .g7b .g7s:first-child{border-top:0}
 .anima .g7s,.anima .g7l,.anima .g7lv,.anima [data-iv]{transition:height .38s cubic-bezier(.32,.72,0,1),bottom .38s cubic-bezier(.32,.72,0,1)}
-.g7s.mini span{font-size:10px}   /* r10b · D-7: 10 px como mínimo */
+.g7s.mini span{font-size:10px}
+.g7s.sc27 span{visibility:hidden!important}   /* r27 · regla 62: columna de menos de 30 px, a escala y sin cifras dentro */   /* r10b · D-7: 10 px como mínimo */
 .g7s.chico span{position:absolute;left:calc(100% + 1px);font-size:10px;line-height:12px;color:var(--te);white-space:nowrap;background:var(--card);padding:0 2px;border-radius:3px;z-index:5}   /* r8: por encima de la barra de al lado */
 .g7s.chico span.izq{left:3px;right:auto}   /* r10a · H-11: en la última columna, dentro de su propia barra (antes, pegadas a la de al lado, parecían suyas) */
 .g7l{position:absolute;left:-6px;right:-6px;border-top:1.5px dashed var(--te);opacity:.55;z-index:2;pointer-events:none}
@@ -6707,10 +6754,10 @@ const FAM7 = ["#B9C0D8", "#8E98BC", "#D6DAE8", "#646F9A", "#A3ABC9", "#C9CEE0", 
 function claveR7(m, dim) {
   const c = CUENTAS[m.cid] || {};
   if (dim === "tipo") return clas(m) === "fijo" ? ["fij", "Fijos", temaOscuro() ? "#48484A" : "#C6CBDD", temaOscuro() ? "#E5E5EA" : "#424A66"] : ["var", "Variables", "var(--per)", "#fff"];
-  if (dim === "persconj") return m.grupo === "conjunta" ? ["con", "Conjunta (½)", "var(--per2)", "#25306B"] : ["per", "Personal", "var(--per)", "#fff"];
+  if (dim === "persconj") return m.grupo === "conjunta" ? (R27.lavanda ? ["con", "Conjunta (½)", LAV27(), "#2E2257"] : ["con", "Conjunta (½)", "var(--per2)", "#25306B"]) : ["per", "Personal", "var(--per)", "#fff"];
   if (dim === "cuenta") return [m.cid, nombreCuentaG(c), colorCuentaG(c), null];   // r13 · BP-3: pastel en las gráficas   // r12: la cifra, blanca o negra según el color
   if (dim === "banco") return c.conjunta ? ["conj", "Conjunta (½)", colorCuentaG(c), null] : ["b:" + c.banco, c.banco, colorBancoG(c.banco), null];
-  if (dim === "categoria") { const k = catDe(m); return ["c:" + k, catCorta(k), null, "#fff"]; }
+  if (dim === "categoria") { const k = catDe(m); if (R27.colores) { const c = colCat27(k); return ["c:" + k, catCorta(k), c, txtSobre7(c)]; } return ["c:" + k, catCorta(k), null, "#fff"]; }
   return ["g", "Gasto", "var(--per)", "#fff"];
 }
 function mesesR7() { return MESES_LISTA.filter((mm) => mm <= MES_HOY && mm !== MES_PARCIAL); }
@@ -6829,7 +6876,7 @@ function datosIdeasR7() {
   const mdTot = MEDIA3.length ? MEDIA3.reduce((a, mm) => a + totales(mm).glob, 0) / MEDIA3.length * pr : null;
   return {filas, coms: Object.entries(coms).sort((a, b) => b[1] - a[1]), t, p: p && !p.parcial ? p : null, dia, dias, mdTot, pend: pendientesRevision(), ahorro: ideasAhorroR7()};
 }
-const ICOC = (c) => h("span", {style: `width:26px;height:26px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;font-size:15px;background:${(ICO_COL[c] || "#8E8E93")}22`}, ICONO[c] || "•");
+const ICOC = (c) => h("span", {style: `width:26px;height:26px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;font-size:15px;background:${R27.colores ? fondoCat27(c) : (ICO_COL[c] || "#8E8E93") + "22"}`}, ICONO[c] || "•");
 // S-1 · tarjeta de destacado: cabecera de color, una frase con la cifra y la comparación «este mes / tu media» en dos barras con números
 function destacadoR7(x) {
   const col = ICO_COL[x.c] || "#8E8E93", mx = Math.max(x.v, x.md, 1), sube = x.v > x.md;
@@ -6922,7 +6969,7 @@ function grafSigno8(meses, vals, sub, esc25) {   // r25 · esc25: "yo" | "hogar"
     <div class="leyenda g7ley"><span><i style="background:var(--verde)"></i>Ahorras</span>${vals.some((v) => v < -0.5) ? '<span><i style="background:var(--rojo)"></i>Gastas más de lo que entra</span>' : ""}<span class="g7en">en ${MS}</span></div>`});
   const sc = card.querySelector(".g7sc"), colW = () => sc.querySelector(".g8c").getBoundingClientRect().width + 14;
   let ini = G7.sc[id] != null ? G7.sc[id] : Math.max(0, n - vis);
-  const reescala = (anim) => { ini = Math.max(0, Math.min(n - vis, Math.round(sc.scrollLeft / colW()))); G7.sc[id] = ini;
+  const reescala = (anim) => { if (R27.escala && !sc.isConnected) return; ini = Math.max(0, Math.min(n - vis, Math.round(sc.scrollLeft / colW()))); G7.sc[id] = ini;
     const vs = vals.slice(ini, ini + vis), pos = Math.max(0, ...vs), neg = Math.max(0, ...vs.map((v) => -v)), H = 200, tot = (pos + neg) * 1.25 || 1;
     const E = esc25 ? escala25(meses.slice(ini, ini + vis), esc25, "ahorro") : null, k = E ? E.k : H / tot, cero = E ? E.cero : neg / tot * H + (neg ? 22 : 0);
     if (E) card.querySelector(".g8cols").style.height = E.abajo && cero ? (244 + cero) + "px" : "";   // r25 · «abajo»: crece hacia abajo
@@ -7021,6 +7068,7 @@ function vEvolucion() {
   // Fijos) y Ahorro ninguna, así que en las demás se reserva arriba el hueco que falta para que la base de la gráfica caiga en el
   // mismo sitio que en Gastos (se mide antes de pintar el siguiente fotograma: no se ve ningún salto)
   requestAnimationFrame(() => { const c = document.querySelector("#vista .card.g7"); if (!c || c.querySelector(".t8hueco")) return; const g = c.querySelector(".g7cols, .g8cols"); if (!g) return;
+    if (eje27(c, g, c.querySelector(".evoCab"))) return;
     const bot = g.getBoundingClientRect().bottom - c.getBoundingClientRect().top - ceroDe25(g);   // r25 · el cero, no la base
     if (R8.tipo === "gastos") { R8.eje = bot; return; }
     const d = Math.round((R8.eje || 88 + G7_H + 30) - bot); if (d > 0) { const hu = h("div", {class: "t8hueco", style: `height:${d}px`}), cb = c.querySelector(".evoCab"); if (cb) cb.after(hu); else c.prepend(hu); } });   // r13 · VP-1: «Ver por» arriba y el hueco debajo
@@ -7047,7 +7095,7 @@ function vEvolucion() {
 .t8caps button.on{color:var(--tx);border-color:transparent;background:rgba(118,118,128,.12)}.t8caps button.on i{background:var(--c);border-color:var(--c)}
 .t8ch{font-size:22px;color:var(--ac);font-weight:600;vertical-align:4px}
 .t8pop{position:fixed;top:96px;left:16px;right:auto;min-width:200px}
-.g8cols{display:flex;gap:14px;height:244px;position:relative;border-bottom:0}
+.g8cols{display:flex;gap:14px;height:var(--g8h, 244px);position:relative;border-bottom:0}
 .g8cols::before{content:"";position:absolute;left:0;right:0;bottom:var(--cero,0);border-top:1px solid #D1D1D6}
 .g8c{flex:1;min-width:0;position:relative;scroll-snap-align:start}
 .g8b{position:absolute;left:0;right:0;border-radius:6px}.g8b.p{background:var(--verde);border-radius:6px 6px 0 0}.g8b.n{background:var(--rojo);border-radius:0 0 6px 6px}
@@ -7466,7 +7514,9 @@ const parVal20 = (mm, k) => { const x = parMes20(mm), v = x ? x[k] : null; retur
 // r26 · D-3: cada persona, su color en los dos móviles: quien creó el hogar (el código), en azul; quien lo escribió, en rosa
 const COL20 = () => { const o = temaOscuro(), az = o ? "#7FA6EC" : "#A7C1F4", ro = o ? "#E78FB3" : "#F5B4CC"; let b = false;
   try { b = !!(HOGAR_EST24 && HOGAR_EST24.vinculado && HOGAR_EST24.rol === "B") && !(HOGAR20 && HOGAR20.ficticio); } catch (e) {}
-  return {con: o ? "#9EA3AE" : "#C9CDD6", yo: b ? ro : az, par: b ? az : ro}; };
+  return {con: R27.lavanda ? LAV27() : o ? "#9EA3AE" : "#C9CDD6", yo: b ? ro : az, par: b ? az : ro}; };
+// r27 · regla 17 (r27 M2, CC-1): la conjunta, lavanda en «Yo» y en «Hogar» (el pastel de su pastilla)
+function LAV27() { return temaOscuro() ? "#A994E0" : "#C4B2F0"; }
 // ---- cabecera: avatares en lugar del círculo gris, con ⌄; al tocar, el menú Yo / Hogar (formato de los desplegables) y Ajustes
 const SVG_PERS20 = '<svg width="16" height="16" viewBox="0 0 24 24" fill="#111"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 20.5c.8-4 3.8-6.3 7.5-6.3s6.7 2.3 7.5 6.3z"/></svg>';
 function avatar20(txt, color, px) {
@@ -7592,6 +7642,7 @@ function vEvolucionHogar20() {
   out.push(...[({gastos: vistaGastosHg20, ingresos: vistaIngresosHg20, ahorro: vistaAhorroHg20, saldo: vistaSaldoHg20}[R8.tipo] || vistaGastosHg20)()].flat());
   // el eje X no se mueve entre Gastos, Ingresos, Ahorro y Saldo (como en Yo): Gastos lleva una fila más arriba (Todos · Variables · Fijos)
   requestAnimationFrame(() => { const c = document.querySelector("#vista .card.g7"); if (!c || c.querySelector(".t8hueco")) return; const g = c.querySelector(".g7cols, .g8cols"); if (!g) return;
+    if (eje27(c, g, null)) return;
     const bot = g.getBoundingClientRect().bottom - c.getBoundingClientRect().top - ceroDe25(g);   // r25 · el cero, no la base
     if (R8.tipo === "gastos") { R8.ejeHg = bot; return; }
     const d = Math.round((R8.ejeHg || 46 + G7_H + 30) - bot); if (d > 0) c.prepend(h("div", {class: "t8hueco", style: `height:${d}px`})); });
@@ -7649,6 +7700,8 @@ const yoDe20 = (t) => t.replace(/\bvuestra media\b/g, "tu media").replace(/^Ahor
 .av20{display:inline-flex;align-items:center;justify-content:center;color:#1C1C1E;font-weight:600;font-family:-apple-system,system-ui;box-shadow:0 0 0 1.5px #fff,0 1px 4px rgba(0,0,0,.15);flex:none}
 html.oscuro .av20{box-shadow:0 0 0 1.5px #1C1C1E,0 1px 4px rgba(0,0,0,.3)}
 .hg20sub{color:var(--te);margin:-4px 0 2px}
+.rot27{font-size:13px;color:var(--te);margin:12px 16px 6px}.rot27:first-of-type{margin-top:2px}
+.sync.hg27 #hace{display:inline-block}.sync.hg27a #hace::first-letter{text-transform:lowercase}.sync.hg27{flex-wrap:wrap}
 .hg20aviso{display:flex;align-items:center;gap:7px;color:var(--te);margin:-2px 0 4px;cursor:pointer}
 .hg20aviso .av20{font-size:8px;box-shadow:0 0 0 1.5px var(--card)}
 .hg20x{font-size:11px;opacity:.7;padding:0 2px}
@@ -7929,7 +7982,13 @@ document.addEventListener("click", (e) => {
   const s = e.target.closest && e.target.closest("#vista .g7s"), c8 = !s && e.target.closest && e.target.closest("#vista .g8c");
   if (!s && !c8) return;
   let k, mm, nombre;
-  if (s) { k = s.dataset.k; mm = s.dataset.mm; if (k === "_otros") return; const ley = document.querySelector(`#vista .g7k[data-k="${CSS.escape(k)}"]`); nombre = ley ? ley.textContent : ""; }
+  if (s && s.dataset.mas) { mm = s.dataset.mm;   // r27 · regla 62: el «Otras» de una columna con trozos sumados abre sus movimientos y los de lo sumado
+    const ks = [...(s.dataset.mi || "").split("|"), ...s.dataset.mas.split("|")].filter(Boolean), vistos = new Set(), ms = [];
+    for (const kk of ks) for (const m of movsTrozo23(kk, mm) || []) if (!vistos.has(m.id)) { vistos.add(m.id); ms.push(m); }
+    const ley = document.querySelector('#vista .g7k[data-k="_otros"]'), nom = ley ? ley.textContent.replace(/ \(\d+\)$/, "") : "Otras";
+    e.stopPropagation(); abrir({t: "lista", titulo: nom + " · " + nomMes(mm).toLowerCase() + " " + mm.slice(0, 4), ids: ms.map((m) => m.id)}); return; }
+  if (s) { k = s.dataset.k; mm = s.dataset.mm; if (k === "_otros") return;
+ const ley = document.querySelector(`#vista .g7k[data-k="${CSS.escape(k)}"]`); nombre = ley ? ley.textContent : ""; }
   else { const cs = [...c8.parentNode.querySelectorAll(".g8c")]; mm = meses8()[cs.indexOf(c8)]; k = "ahorro"; nombre = enHogar20() ? "Ahorro del hogar" : "Ahorro"; }
   const ms = movsTrozo23(k, mm); if (!ms) return;   // (el trozo de la pareja: solo hay totales)
   e.stopPropagation();
@@ -8354,6 +8413,7 @@ function datos25(modo) {
 }
 // → {k: px por unidad de moneda, cero: px desde la base} para los meses que se ven (vis). quien: "saldo" | "ahorro" | nada
 function escala25(vis, modo, quien) {
+  if (R27.escala) return escala27(vis, modo, quien);
   if (!ESC25_ON) return null;
   const esSaldo = quien === "saldo" || quien === true;
   const D = datos25(modo), mx = (o) => Math.max(0, ...vis.map((mm) => o[mm] || 0));
@@ -8367,7 +8427,193 @@ function escala25(vis, modo, quien) {
 }
 { const p0 = pintar; pintar = function () { ESC25 = null; return p0.apply(this, arguments); }; }
 // para que el eje no salte entre pestañas, se alinea el cero (antes, la base de la gráfica): ceroDe25(cols) = px del cero sobre la base
-const ceroDe25 = (g) => ESC25_ON ? parseFloat(g.style.getPropertyValue("--cero")) || 0 : 0;
+const ceroDe25 = (g) => R27.escala ? 0 : ESC25_ON ? parseFloat(g.style.getPropertyValue("--cero")) || 0 : 0;
+// ================= r27 · reglas 19 y 20: la escala de Evolución =================
+// La zona de barras crece hasta el final de la pantalla: clamp(226, alto − 508, 380) px en «Yo» y 30 más en «Hogar» (r27 M1 AL-3).
+// Gastos, Ingresos y Ahorro: la misma escala (px por unidad de moneda) = (alto − 26) / máx(barra de Gastos con la raya del presupuesto,
+// barra de Ingresos) en los meses que se ven. La barra más alta de las dos llega arriba (26 px para su cifra). El cero, abajo y a la misma
+// altura en Gastos e Ingresos, siempre. Ahorro: con la misma escala; si algún mes es negativo, solo su cero sube lo justo (sitio para la
+// cifra de debajo); y solo si así no cabe, solo Ahorro se encoge. Saldo, siempre con su escala.
+// (r27 · regla 20: la tarjeta entera —barras, leyenda y «Ver desglose…»— acaba justo encima de la barra de pestañas en TODAS las vistas.
+// Una sola altura de barras para Gastos (todas sus vistas y «Ver por»), Ingresos, Ahorro y Saldo: se calcula una vez por pantalla y modo,
+// montando aparte (sin verse) cada vista para medir lo que lleva encima del eje y debajo (la leyenda más alta). Así la escala y el cero no
+// cambian al pasar de una vista a otra)
+const AJ_G7_27 = {};
+const claveG7_27 = () => (enHogar20() ? "h" : "y") + innerHeight + "x" + innerWidth + (AJ.idioma === "en" ? "e" : "");
+function altoG7_27() { const k = claveG7_27(); if (AJ_G7_27[k]) return AJ_G7_27[k];
+  return Math.max(226, Math.min(380, (innerHeight || 844) - 508)) + (enHogar20() ? 30 : 0); }
+function vistasG7_27() {   // [preparar, montar] de cada vista que puede salir en Evolución
+  const L = [], hg = enHogar20();
+  if (hg) { for (const v of ["global", "variables", "fijos"]) L.push([() => { R8.tipo = "gastos"; vistaEvo = v; }, () => vistaGastosHg20()]);
+    L.push([() => { R8.tipo = "ingresos"; }, () => vistaIngresosHg20()], [() => { R8.tipo = "ahorro"; }, () => vistaAhorroHg20()], [() => { R8.tipo = "saldo"; }, () => vistaSaldoHg20()]); return L; }
+  for (const v of ["global", "variables", "fijos"]) for (const [d] of DIM7) { if (d === "tipo" && v !== "global") continue;
+    L.push([() => { R8.tipo = "gastos"; vistaEvo = v; AJ.evo_ver_v = Object.assign({}, AJ.evo_ver_v, {[v]: d}); }, () => vistaGastos8(null)]); }
+  for (const d of ["total", "cuenta", "categoria"]) L.push([() => { R8.tipo = "ingresos"; R8.verI = d; }, () => vistaIngresos8(null)]);
+  L.push([() => { R8.tipo = "ahorro"; }, () => vistaAhorro8(null)]);
+  for (const d of ["cuenta", "banco", "total"]) L.push([() => { R8.tipo = "saldo"; R8.verS = d; }, () => vistaSaldo8(null)]);
+  return L;
+}
+function mideG7_27() {
+  if (!R27.escala || tab !== "evolucion" || pila.length) return;
+  const k = claveG7_27(); if (AJ_G7_27["m" + k]) return; AJ_G7_27["m" + k] = 1;
+  const vista = document.querySelector("#vista"), c0 = vista && vista.querySelector(".card.g7"), tb = document.querySelector("#tabs"); if (!c0 || !tb) return;
+  const sv = {tipo: R8.tipo, vistaEvo, ver: R7.ver, evv: AJ.evo_ver_v, verI: R8.verI, verS: R8.verS, sc: Object.assign({}, G7.sc), desg: G7.desg, ais: Object.assign({}, G7.aislar), eje: R8.eje, ejeHg: R8.ejeHg};
+  // (se monta cada vista en el sitio de verdad, dentro de #vista, y se devuelve lo que había antes de que el navegador pinte nada: no se ve)
+  const caja = vista, antes = [...vista.childNodes], y0 = scrollY;
+  let E = 0, B = 0;   // E: del borde de arriba de la tarjeta al eje (el más bajo de todas las vistas), menos G7_H; B: de la base a la última línea
+  try { G7.desg = null; G7.aislar = {};
+    for (const [prep, montar] of vistasG7_27()) { try { prep(); caja.replaceChildren(...[montar()].flat(Infinity).filter(Boolean)); traduce(caja);
+        const c = caja.querySelector(".card.g7"), g = c && c.querySelector(".g7cols, .g8cols"); if (!g) continue;
+        const r = c.getBoundingClientRect(), q = g.getBoundingClientRect(); E = Math.max(E, q.bottom - r.top - G7_H); B = Math.max(B, r.bottom - q.bottom); } catch (e) {} }
+  } finally { vista.replaceChildren(...antes); scrollTo(0, y0); R8.tipo = sv.tipo; vistaEvo = sv.vistaEvo; R7.ver = sv.ver; AJ.evo_ver_v = sv.evv; R8.verI = sv.verI; R8.verS = sv.verS; G7.sc = sv.sc; G7.desg = sv.desg; G7.aislar = sv.ais; }
+  AJ_G7_27["e" + k] = E;
+  const top = c0.getBoundingClientRect().top + scrollY, h0 = tb.getBoundingClientRect().top - 8 - top - E - B;
+  if (innerHeight < 600) { AJ_G7_27[k] = G7_H; return; }   // (horizontal: no cabe; la tarjeta se ve al deslizar, con la altura de siempre)
+  const nuevo = Math.max(150, Math.min(560, Math.floor(h0)));
+  AJ_G7_27[k] = nuevo;
+  if (Math.abs(nuevo - G7_H) > 1 || !c0.querySelector(".t8hueco27")) { const y = scrollY; sinAnim = true; anim = null; R8.eje = null; R8.ejeHg = null; pintar(); scrollTo(0, y); }
+}
+// (el eje de todas las vistas a la misma altura: la que lo tiene más abajo manda, y las demás llevan un hueco encima de las barras)
+function eje27(c, g, cb) {
+  const e = AJ_G7_27["e" + claveG7_27()]; if (!R27.escala || e == null) return false;
+  const d = Math.round(e + G7_H - (g.getBoundingClientRect().bottom - c.getBoundingClientRect().top));
+  if (d > 0) { const hu = h("div", {class: "t8hueco t8hueco27", style: `height:${d}px`}); if (cb) cb.after(hu); else c.prepend(hu); }
+  else if (!c.querySelector(".t8hueco27")) c.prepend(h("div", {class: "t8hueco t8hueco27", style: "height:0"}));
+  return true;
+}
+function escala27(vis, modo, quien) {
+  const D = datos25(modo), mx = (o) => Math.max(0, ...vis.map((mm) => o[mm] || 0)), H = G7_H - 26;
+  if (quien === "saldo" || quien === true) return {k: H / Math.max(1, mx(D.s)), cero: 0, aparte: true};
+  const k = H / Math.max(1, mx(D.g), mx(D.i));
+  if (quien !== "ahorro") return {k, cero: 0};
+  const pos = Math.max(0, ...vis.map((mm) => D.a[mm] || 0)), neg = Math.max(0, ...vis.map((mm) => -(D.a[mm] || 0)));
+  if (neg < 0.5) return {k, cero: 0};
+  const cabe = G7_H - 18, kA = (pos + neg) * k > cabe ? cabe / (pos + neg) : k;   // (22 px para la cifra de debajo y 26 para la de arriba, en G7_H + 30)
+  return {k: kA, cero: neg * kA + 22};
+}
+{ const p0 = pintar; pintar = function () { if (R27.escala) { G7_H = altoG7_27(); document.documentElement.style.setProperty("--g7h", G7_H + "px"); document.documentElement.style.setProperty("--g8h", (G7_H + 30) + "px"); }
+    const r = p0.apply(this, arguments); if (R27.escala) requestAnimationFrame(() => { try { mideG7_27(); } catch (e) {} }); return r; }; }
+function syncHogar27(sync) {
+  const hace = sync.querySelector("#hace"); if (!hace) return sync;
+  sync.classList.add("hg27"); if (!DEMO) sync.classList.add("hg27a"); hace.before(h("span", {}, "Hogar · " + (nomYo20() || "Tú") + " y " + nomPar20()), h("span", {}, "·"));
+  const ts = HOGAR20 && (HOGAR20.ts || HOGAR20.leido);
+  // (con los totales de tu pareja de hace más de un día, esa hora ocupa el sitio de la tuya: la línea sigue siendo una)
+  if (ts && Date.now() - ts > 864e5) { hace.style.display = "none"; hace.after(h("span", {class: "hg27p"}, nomPar20() + ", " + haceTxt24(ts))); }
+  return sync;
+}
+// ================= r27 · regla 52: la cabecera de Mes es tu widget («Tu presupuesto», r29 Y2) =================
+// Título «Tu presupuesto» y, debajo en gris (CB-1), lo que mide y los días: «gasto variable · quedan 20 días» / «· mes cerrado».
+// El estilo es el que eliges para el widget (Ajustes › Widget): Barras, Anillo, Cifra o Gráfica. Los cuatro llevan siempre las dos cuentas,
+// el ritmo por día con su límite y la marca de por dónde deberías ir (no en un mes cerrado ni si ya te has pasado). Si te pasas, la cifra
+// gastada en rojo (regla 22). Una cuenta sin presupuesto sale con lo gastado y «sin límite» (regla 58). Mide «total» si el widget mide el total.
+function cuentas27(mm) {
+  const t = totales(mm), p = presupuestos(mm) || {personal: 0, conjunta: 0}, W = opcW7(), total = W.mide === "total";
+  const dias = diasMes(mm), cerrado = mm !== MES_HOY, dia = cerrado ? dias : hoy.getDate();
+  const L = [["Personal", t.per, p.personal, t.fijo.per, (m) => m.grupo !== "conjunta"]];
+  if (HAY_CONJ) L.push(["Conjunta (½)", t.con / 2, p.conjunta / 2, t.fijo.con / 2, (m) => m.grupo === "conjunta"]);
+  return L.map(([n, g, tp, f, grp]) => ({n, g: total ? g + f : g, t: tp > 0 ? (total ? tp + f : tp) : 0, dia, dias, cerrado, mm, total, grp}));
+}
+const pasado27 = (a) => a.t > 0 && a.g > a.t;
+const est27 = (a) => !a.t ? "gris" : colorPct(a.g, a.t, a.cerrado ? null : ritmoDe(a.g, a.t, a.mm));
+const pill27 = (a) => h("span", {class: "pil " + est27(a)}, miles(Math.max(0, a.g) / Math.max(1, a.dia)) + (" " + MS + "/día") + (a.cerrado ? " de media" : ""));
+const lim27 = (a) => h("span", {class: "lim", style: "font-size:12px;color:var(--te);white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis;flex-shrink:1"}, a.t ? "límite " + miles(a.t / a.dias) + (" " + MS) : "sin límite");
+const verCta27 = (a) => verMes(a.n === "Personal" ? "Personal" : "Conjunta", (m2) => (m) => mesDe(m) === m2 && (a.total ? (esVariable(m) || clas(m) === "fijo") : esVariable(m)) && a.grp(m));
+const marca27 = (a) => !a.t || a.cerrado || pasado27(a) ? null : h("div", {class: "tri", style: `left:calc(${(a.dia / a.dias * 100).toFixed(1)}% - 5px)`});
+function barra27(a) {
+  const b = h("div", {class: "pb2"}), col = `var(--${est27(a)})`;
+  if (!a.t) return null;
+  if (!pasado27(a)) b.append(h("div", {style: `width:${Math.max(0, a.g) / a.t * 100}%;background:${col}`}));
+  else b.append(h("div", {style: "width:100%;background:var(--exceso)"}), h("div", {style: `width:${a.t / a.g * 100}%;background:${col};border-right:1.5px solid var(--card)`}));
+  const m = marca27(a); return h("div", {class: "pbw" + (m ? " con" : "")}, m, b);
+}
+const cifra27 = (a, px, conDe) => h("span", {style: "white-space:nowrap"}, h("b", {style: `font-size:${px}px;letter-spacing:-.3px${pasado27(a) ? ";color:var(--rojo)" : ""}`}, miles(a.g) + (" " + MS)),
+  conDe && a.t ? h("span", {class: "te", style: `font-size:${Math.max(12, Math.round(px * .55))}px;margin-left:3px`}, "de " + miles(a.t) + (" " + MS)) : null);
+function anillo27(a, d) {
+  const r = d / 2 - 6, L = 2 * Math.PI * r, osc = temaOscuro(), pista = osc ? "#3A3A3C" : "#EDEDF2", col = {verde: "var(--verde)", ambar: "var(--ambar)", rojo: "var(--rojo)", gris: "var(--te)"}[est27(a)];
+  if (!a.t) return `<svg width="${d}" height="${d}"><circle cx="${d / 2}" cy="${d / 2}" r="${r}" fill="none" stroke="${pista}" stroke-width="9" stroke-dasharray="3 5"/><text x="${d / 2}" y="${d / 2 + 5}" font-size="15" font-weight="700" text-anchor="middle" fill="currentColor">${miles(a.g)}</text></svg>`;
+  const p = Math.min(1, a.g / a.t), ex = pasado27(a) ? Math.min(1, (a.g - a.t) / a.t) : 0, ang = a.dia / a.dias * 2 * Math.PI - Math.PI / 2, c = d / 2;
+  const tick = !a.cerrado && !pasado27(a) ? `<path d="M${c + (r - 9) * Math.cos(ang)},${c + (r - 9) * Math.sin(ang)} L${c + (r + 9) * Math.cos(ang)},${c + (r + 9) * Math.sin(ang)}" stroke="${osc ? "#E5E5EA" : "#1C1C1E"}" stroke-width="2.4" stroke-linecap="round"/>` : "";
+  return `<svg width="${d}" height="${d}"><circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="${pista}" stroke-width="9"/><circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="${col}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(L * p).toFixed(1)} ${L}" transform="rotate(-90 ${c} ${c})"/>`
+    + (ex ? `<circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="var(--exceso)" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(L * ex).toFixed(1)} ${L}" transform="rotate(-90 ${c} ${c})"/>` : "")
+    + `${tick}<text x="${c}" y="${c + 5}" font-size="15" font-weight="700" text-anchor="middle" fill="currentColor">${Math.round(a.g / a.t * 100)} %</text></svg>`;
+}
+function curva27(a, an, al) {   // lo gastado, acumulado día a día; la raya discontinua, el límite del mes
+  const S = new Array(a.dias).fill(0);
+  for (const m of MOVS) if (mesDe(m) === a.mm && a.grp(m) && (esVariable(m) || (a.total && clas(m) === "fijo"))) { const d = Math.min(a.dias, Math.max(1, +String(m.fecha).slice(8, 10) || 1)); S[d - 1] += coste(m); }
+  let ac = 0; const ser = S.slice(0, a.dia).map((v) => (ac += v));
+  const mx = Math.max(a.t || 0, a.g, ...ser) * 1.1 || 1, x = (dd) => 4 + (dd - 1) / Math.max(1, a.dias - 1) * (an - 30), y = (v) => 6 + (1 - v / mx) * (al - 20), col = {verde: "var(--verde)", ambar: "var(--ambar)", rojo: "var(--rojo)", gris: "var(--te)"}[est27(a)];
+  const pts = ser.map((v, i) => `${x(i + 1).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
+  return `<svg width="${an}" height="${al}" style="display:block">${a.t ? `<line x1="${x(1)}" y1="${y(0)}" x2="${x(a.dias)}" y2="${y(a.t)}" stroke="var(--te)" stroke-width="1.1" stroke-dasharray="3 3"/><text x="${x(a.dias) + 3}" y="${y(a.t) + 4}" font-size="10" fill="var(--te)">${miles(a.t)}</text>` : ""}`
+    + `<polyline points="${x(1)},${y(0)} ${pts}" fill="none" stroke="${col}" stroke-width="2.2"/><circle cx="${x(a.dia)}" cy="${y(a.g)}" r="3.4" fill="${col}"/>`
+    + `<text x="4" y="${al - 2}" font-size="10" fill="var(--te)">1</text>${a.cerrado ? "" : `<text x="${x(a.dia)}" y="${al - 2}" font-size="10" text-anchor="middle" fill="var(--te)">hoy</text>`}<text x="${x(a.dias)}" y="${al - 2}" font-size="10" text-anchor="end" fill="var(--te)">${a.dias}</text></svg>`;
+}
+function bloque27(estilo, a) {
+  const nom = h("span", {class: "nm"}, a.n), pie = h("div", {style: "display:flex;gap:5px;align-items:center;justify-content:inherit;flex-wrap:wrap"}, pill27(a), lim27(a));
+  if (estilo === "anillo") return h("div", {class: "cw27", style: "flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px", onclick: () => verCta27(a)},
+    h("span", {html: anillo27(a, 92), style: "display:flex"}), nom, cifra27(a, 15, true), h("div", {style: "display:flex;gap:5px;align-items:center;justify-content:center;flex-wrap:wrap"}, pill27(a), lim27(a)));
+  if (estilo === "cifra") return h("div", {class: "cw27", style: "flex:1;min-width:0;display:flex;flex-direction:column;gap:2px", onclick: () => verCta27(a)},
+    nom, h("div", {style: "line-height:1.1;margin-top:2px"}, cifra27(a, 30, false)), h("div", {class: "te", style: "font-size:12px"}, a.t ? "de " + miles(a.t) + (" " + MS) : "sin límite"),
+    a.t ? h("div", {style: "margin-top:6px"}, barra27(a)) : null, h("div", {style: "display:flex;gap:5px;align-items:center;flex-wrap:wrap;margin-top:6px"}, pill27(a), a.t ? lim27(a) : null));
+  if (estilo === "grafica") return h("div", {class: "cw27", style: "flex:1;min-width:0;display:flex;flex-direction:column;gap:2px", onclick: () => verCta27(a)},
+    nom, cifra27(a, 20, true), h("div", {style: "display:flex;gap:5px;align-items:center;flex-wrap:wrap;margin:2px 0 6px"}, pill27(a), lim27(a)), h("span", {style: "display:block;width:100%", html: curva27(a, 150, 78)}));
+  // Barras: como hoy (la misma fila y la misma barra)
+  return h("div", {class: "pr2", style: "cursor:pointer", onclick: () => verCta27(a)},
+    h("div", {class: "pr2c"}, nom, pill27(a), a.cerrado ? null : lim27(a),
+      h("span", {class: "gs2", style: "flex:none"}, h("b", {style: pasado27(a) ? "color:var(--rojo)" : ""}, miles(a.g) + (enIngles() ? " " + MS : "")), a.t ? h("span", {}, " / " + miles(a.t) + (" " + MS)) : null)),
+    a.t ? barra27(a) : null);
+}
+function cabMes27(mm, p) {
+  const W = opcW7(), estilo = ["barras", "anillo", "cifra", "grafica"].includes(W.estilo) ? W.estilo : "barras", cs = cuentas27(mm);
+  const quedan = diasMes(mm) - hoy.getDate(), gris = (W.mide === "total" ? "gasto total" : "gasto variable") + " · "
+    + (mm !== MES_HOY ? "mes cerrado" : quedan === 0 ? "último día" : quedan === 1 ? "queda 1 día" : "quedan " + quedan + " días");
+  const sec = h("div", {class: "sec", style: "align-items:flex-end"}, h("span", {style: "display:flex;flex-direction:column;min-width:0"}, h("span", {}, "Tu presupuesto"),
+      h("span", {class: "te", style: "font-size:13px;font-weight:400;margin-top:1px"}, gris)),
+    h("button", {class: "secbtn", onclick: () => { editPres = mm; pintar(); }}, p ? "Editar" : "Añadir"));
+  if (!p) return [sec, sinPresupuesto(mm, totales(mm)), h("div", {class: "xs mu", style: "margin:-4px 16px 4px"}, nomMes(mm) + " no tiene presupuesto.")];
+  const lado = estilo !== "barras" && cs.length > 1, sep = () => h("div", {style: "width:1px;align-self:stretch;background:var(--li);margin:0 12px"});
+  const card = h("div", {class: "card" + (estilo === "barras" ? "" : " cab27"), style: estilo === "barras" ? "" : "padding:16px;display:flex;align-items:flex-start"});
+  cs.forEach((a, i) => { if (i && lado) card.append(sep()); card.append(bloque27(estilo, a)); });
+  return [sec, card];
+}
+Object.assign(EN, {"A la cuenta conjunta": "To the joint account", "Ahorro e inversión": "Savings and investment", "Cambio de divisa": "Currency exchange", "Sin revisar": EN["Sin revisar"] || "To review", "Entre tus cuentas, a la conjunta, ahorro, divisa…": "Between your accounts, joint, savings, currency…", "Tu presupuesto": "Your budget", "sin límite": "no limit", "hoy": "today", "Ideas para ahorrar": "Ideas to save"});
+EN_RE.unshift([/^gasto (variable|total) · (.+)$/, (m, k, r) => (k === "total" ? "total spending" : "variable spending") + " · " + r.replace(/^quedan (\d+) días$/, "$1 days left").replace(/^queda 1 día$/, "1 day left").replace(/^mes cerrado$/, "month closed").replace(/^último día$/, "last day")],
+  [/^de (\d[\d.,]*) (€|£|\$)$/, "of $1 $2"], [/^(.+)\/día de media$/, "$1/day avg"], [/^ahorras (.+) al mes$/, "save $1 a month"], [/^ahorras (\d[\d.,]* (€|£|\$))$/, "save $1"]);
+// r27 · regla 62 (SC-1) en cada columna: la columna mide siempre lo real (total × escala). Cada trozo con nombre, 15 px como poco; lo que
+// necesitan se lo cede el trozo más grande, que nunca pierde más de la mitad ni baja de 15 px. Si aun así no caben, en esa columna (solo en
+// esa) los trozos más pequeños se suman a su «Otras», del menor al mayor y «Otros» el último. Si la columna no llega a 30 px, a escala y sin
+// cifras dentro (el total de encima sigue). El orden, los colores y la leyenda no cambian
+const FINO27 = 15;
+function finos27(c, k) {
+  c.querySelectorAll(".g7s.n27").forEach((x) => x.remove());
+  const ss = [...c.querySelectorAll(".g7s")];
+  ss.forEach((s) => { if (s.dataset.v0 == null) { s.dataset.v0 = s.dataset.v; const sp = s.querySelector("span"); s.dataset.t0 = sp ? sp.textContent : ""; }
+    s.dataset.v = s.dataset.v0; s.style.display = ""; s.classList.remove("sc27"); delete s.dataset.mas; const sp = s.querySelector("span"); if (sp) sp.textContent = s.dataset.t0; });
+  const alto = (s) => Math.max(0, +s.dataset.v) * k, tot = ss.reduce((a, s) => a + alto(s), 0);
+  const pinta = (vis, hs, sinCifras) => { ss.forEach((s) => { if (!vis.includes(s)) s.style.display = "none"; });
+    vis.forEach((s, i) => { s.style.height = hs[i] + "px"; s.classList.toggle("chico", !sinCifras && hs[i] < 11); s.classList.toggle("mini", hs[i] >= 11 && hs[i] < G7_MIN);
+      s.classList.toggle("sc27", !!sinCifras); }); };
+  if (ss.length < 2) { ss.forEach((s) => { s.style.height = Math.max(3, alto(s)) + "px"; s.classList.remove("chico", "mini"); }); return; }   // (una sola pieza: su cifra, como siempre)
+  if (tot < 2 * FINO27) { pinta(ss, ss.map((s) => alto(s)), true); return; }
+  let vis = ss.slice(), otras = ss.find((s) => s.dataset.k === "_otros") || null;
+  const reparte = () => { const hs = vis.map(alto), L = hs.reduce((b, x, j) => x > hs[b] ? j : b, 0); let falta = 0;
+    hs.forEach((x, i) => { if (i !== L && x < FINO27) falta += FINO27 - x; });
+    if (falta > Math.min(hs[L] / 2, hs[L] - FINO27) + 0.01) return null;
+    return hs.map((x, i) => i === L ? x - falta : Math.max(FINO27, x)); };
+  for (let paso = 0; paso < 40; paso++) {
+    const hs = reparte(); if (hs) return pinta(vis, hs, false);
+    const L = vis.reduce((b, s) => alto(s) > alto(b) ? s : b, vis[0]);
+    const cand = vis.filter((s) => s !== L && s !== otras).sort((a, b) => (a.dataset.k === "c:Otros") - (b.dataset.k === "c:Otros") || alto(a) - alto(b));
+    if (!cand.length) break;
+    const x = cand[0];
+    if (!otras) { otras = document.createElement("button"); otras.className = "g7s n27"; otras.dataset.k = "_otros27"; otras.dataset.mm = x.dataset.mm; otras.dataset.v = "0"; otras.dataset.v0 = "0";
+      const ref = c.closest(".g7").querySelector(".g7s[data-k=_otros]");
+      otras.setAttribute("style", ref ? ref.getAttribute("style") : "background:#D9DCE6;color:#4E5570"); otras.style.backgroundImage = x.style.backgroundImage;
+      otras.append(document.createElement("span")); c.querySelector(".g7b").prepend(otras); ss.unshift(otras); vis.unshift(otras); }
+    otras.dataset.v = String(+otras.dataset.v + Math.max(0, +x.dataset.v)); otras.dataset.mas = [otras.dataset.mas, x.dataset.k].filter(Boolean).join("|");
+    otras.querySelector("span").textContent = miles(+otras.dataset.v); vis = vis.filter((s) => s !== x);
+  }
+  pinta(vis, vis.map(alto), true);
+}
 //FIN-R7-JS
 if (ONB) BIENVENIDA.iniciar(); else { if (window.ONB_EVENTO) inicioBancoAj(); pintar(); }
 </script>
