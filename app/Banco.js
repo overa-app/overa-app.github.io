@@ -1371,7 +1371,7 @@ const BANCOS_SIM = {
   IE: ["AIB", "Bank of Ireland", "PTSB", "Revolut", "N26"],
   NL: ["ING", "ABN AMRO", "Rabobank", "bunq", "Revolut"],
 };
-const simBancos = (pais) => (BANCOS_SIM[pais] || []).map((nombre) => ({nombre, pais, beta: nombre === "Unicaja" || nombre === "First Direct"}))
+const simBancos = (pais) => (BANCOS_SIM[pais] || []).map((nombre) => ({nombre, pais, beta: nombre === "Unicaja" || nombre === "First Direct", logo: "https://enablebanking.com/brands/" + pais + "/" + encodeURIComponent(nombre) + "/"}))   // (simulado: con la forma de la dirección real)
   .sort((a, b) => a.nombre.localeCompare(b.nombre, "es", {sensitivity: "base"}));   // r9 B-9: en orden, como la lista de verdad
 // la clave: sin selector de archivos de verdad, se «elige» un .pem inventado
 function simClave(sim) {

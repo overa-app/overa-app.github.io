@@ -576,10 +576,13 @@ var R27 = {
   g5: true,           // G5: en Ideas, cifras como en Mes y el ahorro como «ahorras 34 €» en gris
   g6: true,
   diagVer: true,
-  busq26: true,       // regla 26: todos los buscadores iguales (el de «Añadir banco», como el de Movimientos)      // regla 32: «Enviar diagnóstico» sin nada a la vista: al tocar el texto de la versión (tras tocar «Actualizado…») se abre su página           // G6: el botón de empresa en gris         // regla 62: un trozo fino de menos de 5 px reales no se sube a 15 px: va a «Otras» de su columna (salvo «Otros», mientras quepa)          // regla 45 (GL-3): un solo ajuste, «Revisar desde»; los meses anteriores cuentan como revisados (las instalaciones nuevas empiezan en su mes)     // regla 55: en la bienvenida, el círculo con tu inicial al lado del nombre, mientras escribes; al vincular Hogar sin nombre, se pide          // regla 49 (NG-2): Bancos › Cuentas: «Compartidas con …» y «Personales», con su pastilla, «Banco · Cuenta» y «Editar» (un interruptor por fila)    // regla 62: lo que necesitan los trozos finos lo ceden todos los de más de 15 px de la columna, en proporción (como mucho ¼, sin bajar de 15)          // regla 60 (CA-1): lo que cae en «Otros» pregunta «¿Categoría?» en su línea gris; al elegir, «¿Igual en los 4?»         // reglas 59 y 60: categoría «Ocio» (🎟️, detrás de Deporte; en inglés «Entertainment»); recoge «Eventos y celebraciones»  // Resumen: la fila «Traspasos» y su explicación pasan a «Internos»        // regla 62: el trozo más grande cede como mucho ¼, nunca baja de 15 px ni del segundo; el más grande nunca va a «Otras»
+  busq26: true,
+  // tanda B5
+  g9: true,
+  dv1: true,          // regla 46 (DV-1): devoluciones solas solo si es seguro; el resto, «↩ ¿De …?» en la línea gris. Solo lo que llega desde que se enciende (AJ.dv1_desde) y todo en instalaciones nuevas           // G9 (regla 61): en la lista de bancos (bienvenida y Ajustes), el logotipo que da Enable Banking, cargado en el momento; si no llega, la pastilla       // regla 26: todos los buscadores iguales (el de «Añadir banco», como el de Movimientos)      // regla 32: «Enviar diagnóstico» sin nada a la vista: al tocar el texto de la versión (tras tocar «Actualizado…») se abre su página           // G6: el botón de empresa en gris         // regla 62: un trozo fino de menos de 5 px reales no se sube a 15 px: va a «Otras» de su columna (salvo «Otros», mientras quepa)          // regla 45 (GL-3): un solo ajuste, «Revisar desde»; los meses anteriores cuentan como revisados (las instalaciones nuevas empiezan en su mes)     // regla 55: en la bienvenida, el círculo con tu inicial al lado del nombre, mientras escribes; al vincular Hogar sin nombre, se pide          // regla 49 (NG-2): Bancos › Cuentas: «Compartidas con …» y «Personales», con su pastilla, «Banco · Cuenta» y «Editar» (un interruptor por fila)    // regla 62: lo que necesitan los trozos finos lo ceden todos los de más de 15 px de la columna, en proporción (como mucho ¼, sin bajar de 15)          // regla 60 (CA-1): lo que cae en «Otros» pregunta «¿Categoría?» en su línea gris; al elegir, «¿Igual en los 4?»         // reglas 59 y 60: categoría «Ocio» (🎟️, detrás de Deporte; en inglés «Entertainment»); recoge «Eventos y celebraciones»  // Resumen: la fila «Traspasos» y su explicación pasan a «Internos»        // regla 62: el trozo más grande cede como mucho ¼, nunca baja de 15 px ni del segundo; el más grande nunca va a «Otras»
   circulos30: true,   // regla 30: los círculos de «Aportas tú / Aporta …», del nombre que cada uno ha puesto (si no, el icono)
 };
-const VERSION = "Overa 2026.12.15-7";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
+const VERSION = "Overa 2026.12.15-8";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
 // Orden dentro de un mismo día (el banco solo manda la fecha): 1) la hora, si la hay; 2) en Revolut, su identificador,
 // que crece con el tiempo (comprobado: nunca contradice las fechas); 3) cuándo apareció al actualizar («visto»):
 // si refrescas y salen 2 nuevos, esos van por encima de los que ya estaban.
@@ -805,7 +808,25 @@ const valeTipo = (m, t) => TIPOS_OK[esAbono(m) ? "abono" : "cargo"].includes(t);
 const esAhorroRevolut = (m) => cuentaDe(m).banco === "Revolut" && /revpoints|spare change|round[- ]?up/i.test(m.concepto || "");
 const clasAuto = (m) => esAhorroRevolut(m) ? "fuera" : esFijoAuto(m) || (!esAbono(m) && m.auto === "gasto" && AJ.fijo_comercio[comercio(m)]) ? "fijo"
   : valeTipo(m, m.auto) ? m.auto : esAbono(m) ? "ingreso" : "gasto";
-const clas = (m) => { const c = AJ.cambios[m.id]; return c && valeTipo(m, c) && (c !== "empresa" || empOn()) ? c : clasAuto(m); };
+const clas = (m) => { const c = AJ.cambios[m.id]; return c && valeTipo(m, c) && (c !== "empresa" || empOn()) ? c : dv1Auto27(m, clasAuto(m)); };
+// r27 B5 · DV-1 (regla 46). Se aplica a lo que tiene fecha desde AJ.dv1_desde (el día siguiente al último movimiento que había cuando se
+// encendió: lo ya descargado no cambia nunca, tampoco si se vuelven a bajar meses antiguos) y, en las instalaciones nuevas, a todo.
+// Segura = el banco dice que es la devolución de una compra, o la devuelve el mismo comercio de un gasto de los 90 días anteriores por no
+// más de lo que costó. Lo demás que parecía devolución queda como ingreso hasta que se acepta la sugerencia
+const dvAplica27 = (m) => R27.dv1 && m.signo === "C" && (CFG.propuestas || (AJ.dv1_desde && m.fecha >= AJ.dv1_desde));
+let _dvGasto27 = null;
+function dvSegura27(m) {
+  if (/devoluci[oó]n de una compra/i.test(m.motivo || "")) return true;
+  if (!_dvGasto27) { _dvGasto27 = {}; for (const g of MOVS) if (g.signo !== "C") { const k = comercio(g); (_dvGasto27[k] = _dvGasto27[k] || []).push(g); } }
+  const k = comercio(m); if (!k || esDePersona(m)) return false;
+  return (_dvGasto27[k] || []).some((g) => g.fecha <= m.fecha && (new Date(m.fecha) - new Date(g.fecha)) / 864e5 <= 90 && m.eur <= g.eur + 0.01);
+}
+function dv1Auto27(m, c) {
+  if (!dvAplica27(m)) return c;
+  if (c === "neteo" && !dvSegura27(m)) return "ingreso";
+  if (c === "ingreso" && m.sug === "neteo" && valeTipo(m, "neteo") && dvSegura27(m)) return "neteo";
+  return c;
+}
 // Gastos repartidos: lo que te deben no es gasto tuyo. Dinero que te devuelven y has asignado a una deuda: no cuenta.
 const ratio = (m) => m.importe ? m.eur / Math.abs(m.importe) : 1;   // € por unidad de la divisa del movimiento
 const sumaDeudas = (m) => { const r = AJ.reparto[m.id]; return r ? r.deudas.reduce((a, d) => a + (+d.v || 0), 0) : 0; };
@@ -2569,6 +2590,7 @@ function listaAddAj() {
   const q = (A0.buscar || "").trim().toLowerCase(), l = A0.bancos.filter((b) => !q || b.nombre.toLowerCase().includes(q));
   if (!l.length) return [notaAj("No hay ningún banco con ese nombre", ";text-align:center;margin-top:18px")];
   return [h("div", {class: "card", style: "padding:0 14px"}, ...l.slice(0, 200).map((b) => h("div", {class: "row", onclick: () => { atras(); conectarAj(b.nombre, A0.pais); }},
+    R27.g9 ? pastillaBanco27(b.nombre, b.logo) : null,
     h("span", {style: "flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"}, b.nombre), b.beta ? h("span", {class: "mu"}, "En pruebas") : null)))];
 }
 function vAjustes() {
@@ -3588,9 +3610,9 @@ function vIngresos() {
     return el ? el[0] : null; };
   // r12 · I-4: sin texto extra en la fila. Si un ingreso de una persona parece devolverte un gasto (encaja), su botón de tipo sale ya en ↩
   // «te devuelven»; al darlo por revisado se queda así y se agrupa con ese gasto (y entonces entra en Reembolsos). Tocar el botón lo cambia, como siempre
-  const tipoProp = (m) => !CFG.propuestas && !AJ.cambios[m.id] && clas(m) === "ingreso" && esDePersona(m) && valeTipo(m, "neteo") && encaja(m) ? "neteo" : null;
+  const tipoProp = (m) => !CFG.propuestas && !dvAplica27(m) && !AJ.cambios[m.id] && clas(m) === "ingreso" && esDePersona(m) && valeTipo(m, "neteo") && encaja(m) ? "neteo" : null;
   // r23 · B: con CFG.propuestas, «¿Es una devolución?» como propuesta (no cambia nada hasta que la aceptas)
-  const sugDev = (m) => CFG.propuestas && pendiente(m) && !AJ.cambios[m.id] && clas(m) === "ingreso" && valeTipo(m, "neteo") && (m.sug === "neteo" || (esDePersona(m) && encaja(m)));
+  const sugDev = (m) => (CFG.propuestas || dvAplica27(m)) && pendiente(m) && !AJ.cambios[m.id] && clas(m) === "ingreso" && valeTipo(m, "neteo") && (m.sug === "neteo" || (dvAplica27(m) && m.auto === "neteo") || (esDePersona(m) && encaja(m)));
   const aceptaDev = (m) => { AJ.cambios[m.id] = "neteo"; const g = esDePersona(m) && !enGr(m.id) ? encaja(m) : null;
     if (g) { if (!AJ.marca[g.id]) AJ.marca[g.id] = 1; const e = enGr(g.id); if (e) { e[1].ids.push(m.id); igualaCat(e[1]); } else { const gid = "g" + Date.now() + "_" + m.id.slice(-4); Gr[gid] = {n: nombreMov(g), ids: [g.id, m.id], cerrado: false}; igualaCat(Gr[gid]); } }
     guardar("Te lo devuelven: resta del gasto"); const y = scrollY; pintar(); scrollTo(0, y); };
@@ -3611,7 +3633,13 @@ function vIngresos() {
         scrollTo(0, y); }}, p && !sl ? "" : "✓"))(selIng.has(m.id)),
       h("div", {class: "tx", style: "cursor:pointer"}, h("div", {class: "t1"}, nombreMov(m)),
         h("div", {class: "t2", style: "display:flex;align-items:center;gap:5px;white-space:nowrap;overflow:hidden"}, chipCuenta(m),
-          sugDev(m) ? h("button", {class: "sug23", onclick: (e) => { e.stopPropagation(); aceptaDev(m); }}, "¿Es una devolución?") :
+          sugDev(m) ? (() => { const g = R27.dv1 && dvAplica27(m) ? encaja(m) : null;
+            return h("button", {class: "sug23", style: "display:inline-flex;align-items:center;gap:3px", onclick: (e) => { e.stopPropagation(); aceptaDev(m); }},
+              g ? h("span", {style: "display:inline-flex", html: FLECHA_DEV(11)}) : null, g ? "¿De " + nombreMov(g) + "?" : "¿Es una devolución?"); })() :
+          R27.dv1 && dvAplica27(m) && c === "neteo" && (() => { const e = enGr(m.id), g = e ? gastosGrupo(e[1])[0] : null; return g || dvSegura27(m); })() ? (() => {
+            const e = enGr(m.id), g = e ? gastosGrupo(e[1])[0] : null;
+            return h("span", {style: "display:inline-flex;align-items:center;gap:3px;overflow:hidden;text-overflow:ellipsis;color:var(--verde)"}, h("span", {style: "display:inline-flex", html: FLECHA_DEV(11)}),
+              h("span", {style: "color:var(--te)"}, (g ? nombreMov(g) + " · " + fechaC(g.fecha) : nombreMov(m) + " · " + fechaC(m.fecha)))); })() :
           h("span", {style: "overflow:hidden;text-overflow:ellipsis"}, c === "ingreso" ? catIngreso(m) + " · " + fechaC(m.fecha) : cpt ? [h("i", {}, cpt), " · " + fechaC(m.fecha)] : fechaC(m.fecha)))),   // r18: el ingreso, con su categoría
       h("span", {class: "v"}, "+" + enDiv(m.importe, m.divisa)),
       // ingreso → devolución → empresa (si está activado) → ingreso
@@ -5563,7 +5591,7 @@ const LOGO_B = {Revolut: ["#111", "R"], CaixaBank: ["#007EAE", "✶"], BBVA: ["#
   Starling: ["#6935D3", "S"], Nationwide: ["#1A3C7A", "N"]};
 const PALETA_B = ["#3D55D9", "#0A84FF", "#30B0C7", "#34C759", "#FF9500", "#AF52DE", "#FF2D55", "#5856D6", "#A2845E"];
 const logoDe = (n) => LOGO_B[n] || [PALETA_B[[...String(n)].reduce((a, c) => a + c.charCodeAt(0), 0) % PALETA_B.length], (String(n).trim()[0] || "?").toUpperCase()];
-const logo = (n, w = 32) => { const [c, l] = logoDe(n); return `<span class="logo" style="background:${c};width:${w}px;height:${w}px;font-size:${l.length > 1 ? 11 : 16}px">${esc(l)}</span>`; };
+const logo = (n, w = 32, u) => { const [c, l] = logoDe(n); return `<span class="logo"${R27.g9 && u ? ` data-logo27="${esc(u)}"` : ""} style="background:${c};width:${w}px;height:${w}px;font-size:${l.length > 1 ? 11 : 16}px">${esc(l)}</span>`; };
 
 // ======== piezas, tal cual del prototipo (con data-a: lo que hace al tocar) ========
 const nav = (paso, {atrasNo, derecha, derA} = {}) => `<div class="nv"><button class="bk${atrasNo ? " no" : ""}" data-a="atras" aria-label="${ONB_EN() ? "Back" : "Atrás"}">${atrasSvg}</button>
@@ -5771,7 +5799,7 @@ const listaBancos = () => {
   const l = (h0.bancos || []).filter((b) => !q || b.nombre.toLowerCase().includes(q));
   if (h0.error) return `<div class="nota2" style="text-align:center;margin-top:18px">${t("6a.error")}</div>`;
   if (!l.length) return `<div class="nota2" style="text-align:center;margin-top:18px">${t("6a.nada")}</div>`;
-  return tarjeta(l.map((b) => fila(logo(b.nombre), esc(b.nombre), "", "", b.beta ? t("6a.beta") : "", "banco", b.nombre)));
+  return tarjeta(l.map((b) => fila(logo(b.nombre, 32, b.logo), esc(b.nombre), "", "", b.beta ? t("6a.beta") : "", "banco", b.nombre)));
 };
 const hojaElegir = () => `<div class="velo" data-a="cerrarhoja"></div><div class="atr"></div><div class="hoja"><div class="grab"></div>
   <div class="hcab"><button data-a="cerrarhoja">${t("6a.cancelar")}</button><b>${t("6a.titulo")}</b><span style="min-width:70px"></span></div>
@@ -8812,6 +8840,35 @@ function filasRevisarDesde27() {
 Object.assign(EN, {"Revisar desde": "Review from", "Los meses anteriores cuentan como revisados. Puedes abrirlos y cambiar lo que quieras.": "Earlier months count as reviewed. You can open them and change anything you like."});
 // r27 B4 · guía de estilo: G1 (filas de Mes a 15), G2 (un solo gris, el oscuro: --te pasa a ser --mu) y G6 (botón de empresa en gris), por clase en <html>
 for (const g of ["g1", "g2", "g6"]) if (R27[g]) document.documentElement.classList.add(g);
+// r27 B5 · G9: el logotipo de cada banco es el que sirve Enable Banking en el campo «logo» de su lista. Se pide en el momento y solo en las
+// listas de bancos (bienvenida y Ajustes › Añadir banco); nunca al abrir la app. Primero sale la pastilla de siempre (inicial y color) y la
+// imagen la sustituye si llega; si falla o no hay red, se queda la pastilla. Solo direcciones https de enablebanking.com: si alguna apunta
+// a otro sitio no se carga (se apunta en LOGOS_FUERA27 para avisar)
+const LOGOS27 = {}, LOGOS_FUERA27 = new Set();
+const logoValido27 = (u) => /^https:\/\/([a-z0-9-]+\.)*enablebanking\.com\//i.test(String(u || ""));
+function pastillaBanco27(n, u) {
+  const p = h("span", {style: `flex:none;width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:15px;background:${colorBanco(n)};overflow:hidden`}, (String(n).trim()[0] || "?").toUpperCase());
+  if (u) p.dataset.logo27 = u; return p;
+}
+function cargaLogo27(el) {
+  const u = el.dataset.logo27; if (!u || el.dataset.logo27ok) return; el.dataset.logo27ok = "1";
+  if (!logoValido27(u)) { LOGOS_FUERA27.add(u); return; }
+  if (LOGOS27[u] === "mal") return;
+  const pon = () => { const i = document.createElement("img"); i.src = u; i.alt = ""; i.referrerPolicy = "no-referrer";
+    i.style.cssText = "width:100%;height:100%;object-fit:contain;background:#fff;display:block"; el.style.background = "#fff"; el.replaceChildren(i); };
+  if (LOGOS27[u] === "ok") return pon();
+  const img = new Image(); img.referrerPolicy = "no-referrer";
+  img.onload = () => { LOGOS27[u] = "ok"; if (el.isConnected) pon(); }; img.onerror = () => { LOGOS27[u] = "mal"; }; img.src = u;
+}
+if (R27.g9 && typeof MutationObserver !== "undefined") new MutationObserver((ls) => { for (const r of ls) for (const n of r.addedNodes) if (n.nodeType === 1) {
+    if (n.dataset && n.dataset.logo27) cargaLogo27(n); n.querySelectorAll && n.querySelectorAll("[data-logo27]").forEach(cargaLogo27); } })
+  .observe(document.documentElement, {childList: true, subtree: true});
+if (R27.dv1 && MODO === "app" && !AJ.dv1_desde && !CFG.propuestas) {
+  const ult = MOVS.reduce((a, m) => m.fecha > a ? m.fecha : a, ""), hoy = new Date().toISOString().slice(0, 10);
+  const sig = ult ? new Date(new Date(ult + "T12:00:00").getTime() + 864e5).toISOString().slice(0, 10) : hoy;
+  AJ.dv1_desde = sig > hoy ? sig : hoy; setTimeout(() => guardar(), 0);
+}
+EN_RE.unshift([/^¿De (.+)\?$/, "From $1?"]);
 //FIN-R7-JS
 if (ONB) BIENVENIDA.iniciar(); else { if (window.ONB_EVENTO) inicioBancoAj(); pintar(); }
 </script>
