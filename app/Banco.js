@@ -176,6 +176,17 @@ const REGLAS_CAT = [
   ["Compras y ropa", "Amazon|Harrods|El Corte Ingl|Massimo Dutti|UNIQLO|H&M|TK Maxx|Temu|Patagonia|WhSmith|Ryman|dhl"],
   ["Otros", "Event Tickets|Entradas|Tickets|Vivaticket|Fourvenues|Resident Advisor|Kinepolis|Taquilla"],
 ];
+// r27 · reglas 59 y 60 (15 dic): categoría «Ocio» (eventos, entradas, cine, museos, zoos, excursiones…) y cuatro reglas genéricas para que
+// «Otros» se quede en lo mínimo: alquiler de coches → Viajes; recarga de coche eléctrico → Transporte; panadería y café → Restaurantes;
+// «Flyingtiger» junto → Facturas. Con OCIO27 = false, como antes. Lo que pusiste a mano en la app no cambia nunca (manda sobre esto)
+const OCIO27 = true;
+if (OCIO27) {
+  REGLAS_CAT[REGLAS_CAT.length - 1] = ["Ocio", "Event Tickets|Entradas|Tickets|Vivaticket|Fourvenues|Resident Advisor|Kin[eé]polis|Taquilla|Ticketmaster|Eventbrite|DICE\\b|See Tickets|Cinema|\\bCines?\\b|Odeon|\\bVue\\b|Cineworld|Yelmo|Cinesa|Museo|Museum|Galer[ií]a|Gallery|Teatro|Theatre|Theater|\\bZoo\\b|Acuario|Aquarium|Wildlife Park|Safari Park|Theme Park|Parque de atracciones|Bolera|Bowling|Escape Room|Concierto|Concert|Boat Trip|River Cruise|Waterbus"];
+  REGLAS_CAT.push(["Viajes", "\\bSixt\\b|Europcar|Hertz|\\bAvis\\b|Enterprise Rent|Budget Rent|Goldcar|Record Go|Car Hire|Alquiler de coches"],
+    ["Transporte", "Gridserve|Pod Point|Ionity|ChargePoint|BP Pulse|Supercharger|InstaVolt|Osprey|Zunder|Wenea"],
+    ["Restaurantes, bares y cafés", "Bakery|Panader[ií]a|Coffee|\\bCaf[eé](?![a-z])"],
+    ["Suministros y casa", "Flying ?Tiger"]);
+}
 // las genéricas + las tuyas (cada una se suma a su categoría, en el mismo sitio de la lista, así el orden no cambia)
 const _reglas = new WeakMap();
 function reglasCat(cfg) {
@@ -194,7 +205,7 @@ function reglasCat(cfg) {
 const PERSONAS = /Bizum|Transfer to|Transferencia a|SWIFT Transfer/i;
 // las 13 de la app, en su orden (la app ya no rehace la lista con esto, pero así el JSON dice lo mismo)
 const CATEGORIAS = ["Vivienda", "Educación", "Suministros y casa", "Supermercado", "Restaurantes, bares y cafés", "Transporte", "Viajes", "Golf y deporte",
-  "Compras y ropa", "Suscripciones y apps", "Salud y cuidado personal", "Pagos a personas (Bizum/transfer.)", "Otros"];
+  ...(OCIO27 ? ["Ocio"] : []), "Compras y ropa", "Suscripciones y apps", "Salud y cuidado personal", "Pagos a personas (Bizum/transfer.)", "Otros"];
 // Reglas genéricas para las instalaciones nuevas (config.json › reglas_genericas: true; lo pone la bienvenida). Van por debajo
 // de todo lo demás (REGLAS_CAT, tus reglas y los pagos a personas): solo deciden lo que se quedaría en «Otros». Con la clave
 // ausente o a false (instalaciones de antes de la bienvenida) no se usan y nada cambia.
@@ -1110,11 +1121,11 @@ const PALETA_WIDGET = {
 // las 13 categorías: icono y nombre corto (es / en), como en la app (ICONO, CORTO_CAT y su inglés)
 const CAT_WIDGET = {"Vivienda": ["🏠", "Vivienda", "Housing"], "Educación": ["🎓", "Educación", "Education"], "Suministros y casa": ["🧾", "Facturas", "Bills"],
   "Supermercado": ["🛒", "Súper", "Groceries"], "Restaurantes, bares y cafés": ["🍽️", "Restaurantes", "Restaurants"], "Transporte": ["🚕", "Transporte", "Transport"],
-  "Viajes": ["✈️", "Viajes", "Travel"], "Golf y deporte": ["⛳", "Deporte", "Sport"], "Compras y ropa": ["🛍️", "Compras", "Shopping"],
+  "Viajes": ["✈️", "Viajes", "Travel"], "Golf y deporte": ["⛳", "Deporte", "Sport"], ...(OCIO27 ? {"Ocio": ["🎟️", "Ocio", "Entertainment"]} : {}), "Compras y ropa": ["🛍️", "Compras", "Shopping"],
   "Suscripciones y apps": ["📱", "Suscripciones", "Subscriptions"], "Salud y cuidado personal": ["💊", "Salud", "Health"],
   "Pagos a personas (Bizum/transfer.)": ["💸", "Transferencias", "Sent to people"], "Otros": ["•••", "Otros", "Other"]};
 const FUSION_WIDGET = {"Tabaco y vapeo": "Otros", "Comisiones": "Suministros y casa", "Seguros": "Suministros y casa", "Regalos": "Compras y ropa",
-  "Eventos y celebraciones": "Otros", "Donación": "Otros", "Efectivo": "Otros"};
+  "Eventos y celebraciones": OCIO27 ? "Ocio" : "Otros", "Donación": "Otros", "Efectivo": "Otros"};
 // categoría de un movimiento para el widget: la que le pusiste en la app y, si no, la del banco (sin el resto de pistas de la app)
 function catWidget(aj, m) {
   // la app puede dejar en AJ.widget.catmov la categoría que ella da a cada gasto del mes (con todo lo que ha aprendido): manda

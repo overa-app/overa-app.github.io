@@ -554,10 +554,15 @@ var R27 = {
   rojo22: true,       // regla 22: al pasarte, la cifra gastada en rojo (no en rojo oscuro) en el widget y su vista previa
   conjunta50: true,   // regla 50: la cuenta es «conjunta» en toda la app; «OK» para terminar
   nombres12: true,    // regla 38: lleva nombre toda serie que en algún mes de los últimos 12 mida ≥ 15 px (no la media de lo visible)
-  cede4: true,        // regla 62: el trozo más grande cede como mucho ¼, nunca baja de 15 px ni del segundo; el más grande nunca va a «Otras»
+  cede4: true,
+  // tanda B2
+  resInternos: true,
+  ocio: true,
+  ca1: true,
+  cedeTodos: true,    // regla 62: lo que necesitan los trozos finos lo ceden todos los de más de 15 px de la columna, en proporción (como mucho ¼, sin bajar de 15)          // regla 60 (CA-1): lo que cae en «Otros» pregunta «¿Categoría?» en su línea gris; al elegir, «¿Igual en los 4?»         // reglas 59 y 60: categoría «Ocio» (🎟️, detrás de Deporte; en inglés «Entertainment»); recoge «Eventos y celebraciones»  // Resumen: la fila «Traspasos» y su explicación pasan a «Internos»        // regla 62: el trozo más grande cede como mucho ¼, nunca baja de 15 px ni del segundo; el más grande nunca va a «Otras»
   circulos30: true,   // regla 30: los círculos de «Aportas tú / Aporta …», del nombre que cada uno ha puesto (si no, el icono)
 };
-const VERSION = "Overa 2026.12.15-4";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
+const VERSION = "Overa 2026.12.15-5";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
 // Orden dentro de un mismo día (el banco solo manda la fecha): 1) la hora, si la hay; 2) en Revolut, su identificador,
 // que crece con el tiempo (comprobado: nunca contradice las fechas); 3) cuándo apareció al actualizar («visto»):
 // si refrescas y salen 2 nuevos, esos van por encima de los que ya estaban.
@@ -672,10 +677,12 @@ const CORTO_CAT = {"Pagos a personas (Bizum/transfer.)": "Transferencias", "Sumi
 // Las 13 categorías (opción A «Lo justo», dic 2026), en el orden de los menús. Por dentro se guardan con la clave de siempre.
 const ORDEN_CATS = ["Vivienda", "Educación", "Suministros y casa", "Supermercado", "Restaurantes, bares y cafés", "Transporte", "Viajes", "Golf y deporte",
   "Compras y ropa", "Suscripciones y apps", "Salud y cuidado personal", PERSONAS, "Otros"];
+if (R27.ocio) { ORDEN_CATS.splice(ORDEN_CATS.indexOf("Golf y deporte") + 1, 0, "Ocio"); ICONO["Ocio"] = "🎟️"; }   // r27 · regla 59: la 14.ª
 // categorías que se juntan con otra. Se aplica SIEMPRE al leer (catDe), así que un movimiento antiguo, una regla o un ajuste con
 // la clave vieja cae en la nueva sin perder nada. catDe0 da la clave sin fusionar (la usan las Ideas de comisiones y tabaco).
 const FUSION_CAT = {"Tabaco y vapeo": "Otros", "Comisiones": "Suministros y casa", "Seguros": "Suministros y casa", "Regalos": "Compras y ropa",
   "Eventos y celebraciones": "Otros", "Donación": "Otros", "Efectivo": "Otros"};
+if (R27.ocio) FUSION_CAT["Eventos y celebraciones"] = "Ocio";
 const fusionaCat = (c) => FUSION_CAT[c] || c;
 // solo las 13: lo que mande el banco con otro nombre se fusiona o va a Otros
 const CATS = ORDEN_CATS.slice();
@@ -928,7 +935,8 @@ const CAT_PALABRAS = [
   [/seguro|poliza|mapfre|mutua|sanitas|adeslas|axa\b|allianz/, "Suministros y casa"],
   [/donacion|donativo|ong\b|cruz roja|unicef/, "Otros"],
   [/multa|sancion|dgt\b|tasa|notaria|tramite/, "Otros"],
-  [/cumple|cumpleanos|boda|despedida|fiesta|evento|entradas?|concierto/, "Otros"],
+  [/cumple|cumpleanos|boda|despedida|fiesta|evento|entradas?|concierto/, R27.ocio ? "Ocio" : "Otros"],
+  ...(R27.ocio ? [[/cine|museo|teatro|zoo|bolera|escape room/, "Ocio"]] : []),
   [/academia|academias|clase|clases|curso|master|matricula|libros?/, "Educación"],
   [/super|mercadona|compra semanal|frutas?/, "Supermercado"],
   [/golf|padel|gimnasio|gym|futbol|tenis/, "Golf y deporte"],
@@ -1365,7 +1373,7 @@ const RES_FILAS = [
   {k: "ing", n: "Ingresos", sin: true},
   // gastos = lo que gastas (variables, fijos y lo que adelantas) menos lo que te devuelven
   {k: "gas", n: "Gastos", sin: true, hijos: [["gt", "Gastos totales"], ["devG", "Devoluciones", {sin: false}]]},
-  {k: "int", n: "Traspasos", hijos: [["intE", "Entran"], ["intS", "Salen"]]},
+  {k: "int", n: R27.resInternos ? "Internos" : "Traspasos", hijos: [["intE", "Entran"], ["intS", "Salen"]]},
   {k: "res", n: "Resultado", tot: true}];
 // cómo cuenta cada movimiento en el resumen (tu parte). Gastos reales = lo que de verdad pagas tú;
 // Cuentas con otros = lo que adelantas para que te lo devuelvan (reembolsables) y lo que te devuelven
@@ -1456,7 +1464,7 @@ function vResumen(v) {
   if (desliza) requestAnimationFrame(() => { wrap.scrollLeft = wrap.scrollWidth; });   // se ven los últimos meses
   return [h("div", {class: "sm mu", style: "margin:-4px 4px 10px"}, ancho ? "Toca una cifra para ver sus movimientos." : "Toca una cifra para ver sus movimientos. Gira el iPhone para ver la media y el total."),
     h("div", {class: "card", style: "padding:0;overflow:hidden"}, wrap),
-    h("div", {class: "xs mu", style: "margin:6px 8px 0"}, "Cifras en " + NOM_MON + ", en el mes en que cuenta cada movimiento (como en Evolución). Gastos: lo que gastas menos lo que te devuelven (toca para ver el desglose). Traspasos: dinero entre tus cuentas. Resultado: cuánto cambia el dinero de tus cuentas conectadas." + (HAY_CONJ ? " De la conjunta, tu mitad (como Ahorro y Saldo)." : ""))]   // r10a · H-7;
+    h("div", {class: "xs mu", style: "margin:6px 8px 0"}, "Cifras en " + NOM_MON + ", en el mes en que cuenta cada movimiento (como en Evolución). Gastos: lo que gastas menos lo que te devuelven (toca para ver el desglose). " + (R27.resInternos ? "Internos" : "Traspasos") + ": dinero entre tus cuentas. Resultado: cuánto cambia el dinero de tus cuentas conectadas." + (HAY_CONJ ? " De la conjunta, tu mitad (como Ahorro y Saldo)." : ""))]   // r10a · H-7;
 }
 function dResLista(v) {
   // lista con buscador; si la fila tiene desglose (Gastos = Variables + Fijos…), arriba sus cifras
@@ -3144,7 +3152,7 @@ function vRevision(interno = false) {
           // r23 · B: propuesta «¿Es fijo?» (recibos conocidos y el alquiler que se repite), discreta; hasta que la aceptas, sigue como gasto
           !interno && p && CFG.propuestas && clas(m) === "gasto" && FIJO_SUG.has(comercio(m)) && !AJ.fijo_comercio[comercio(m)]
             ? h("button", {class: "sug23", onclick: (e) => { e.stopPropagation(); const k = comercio(m); AJ.fijo_comercio[k] = 1; AJ.fijo_gen = Object.assign({}, AJ.fijo_gen, {[k]: 1}); guardar("Fijo: no cuenta en el presupuesto"); const y = scrollY; pintar(); scrollTo(0, y); }}, "¿Es fijo?")
-            : h("span", {style: "overflow:hidden;text-overflow:ellipsis"}, fechaC(m.fecha) + " · " + (catDe(m) === PERSONAS ? lineaPersona(m) : interno ? "Interno" : conceptoMov(m) || catCorta(catDe(m)))))),
+            : (R27.ca1 && !interno && ca27(m, p)) || h("span", {style: "overflow:hidden;text-overflow:ellipsis"}, fechaC(m.fecha) + " · " + (catDe(m) === PERSONAS ? lineaPersona(m) : interno ? "Interno" : conceptoMov(m) || catCorta(catDe(m)))))),
       (() => { const [a, b] = importeFila(m); return h("div", {class: "v"}, h("div", {}, a), b ? h("div", {style: "font-size:12px;font-weight:400;color:var(--te)"}, b) : null); })(),
       // con «empresa» activado, cada toque: gasto → reembolsable → empresa → gasto
       interno ? null : (() => { const em = clas(m) === "empresa";
@@ -8032,6 +8040,7 @@ html.oscuro .inc23i{color:#FF9F0A}
 .inc23m{display:block;font-size:10px;color:#C77700;font-weight:600}
 html.oscuro .inc23m{color:#FF9F0A}
 .sug23{border:0;background:none;padding:0;font:inherit;font-size:13px;color:var(--ac);cursor:pointer;white-space:nowrap}
+.ca27{position:relative;display:inline-block}.ca27 select{position:absolute;inset:0;opacity:0;width:100%;font-size:16px;cursor:pointer}
 `; document.head.append(st); })();
 Object.assign(EN, {"Reintentar": "Try again", "Trayendo…": "Fetching…", "incompleto": "incomplete", "No se ha podido traer": "Couldn't fetch it",
   "¿Es una devolución?": "Is it a refund?", "¿Es fijo?": "Is it fixed?", "Faltan meses": "Missing months", "Enviar diagnóstico": "Send diagnostics", "Diagnóstico": "Diagnostics",
@@ -8622,7 +8631,8 @@ function finos27(c, k) {
   if (tot < 2 * FINO27) { pinta(ss, ss.map((s) => alto(s)), true); return; }
   let vis = ss.slice(), otras = ss.find((s) => s.dataset.k === "_otros") || null;
   const L0 = ss.reduce((b, s) => alto(s) > alto(b) ? s : b, ss[0]);   // (el más grande de la columna, antes de sumar nada)
-  const reparte = () => { const hs = vis.map(alto), L = hs.reduce((b, x, j) => x > hs[b] ? j : b, 0); let falta = 0;
+  const reparte = () => { if (R27.cedeTodos) return reparteTodos27(vis.map(alto));
+    const hs = vis.map(alto), L = hs.reduce((b, x, j) => x > hs[b] ? j : b, 0); let falta = 0;
     hs.forEach((x, i) => { if (i !== L && x < FINO27) falta += FINO27 - x; });
     const seg = Math.max(0, ...hs.map((x, i) => i === L ? 0 : Math.max(FINO27, x)));
     if (falta > (R27.cede4 ? Math.min(hs[L] / 4, hs[L] - FINO27, hs[L] - seg) : Math.min(hs[L] / 2, hs[L] - FINO27)) + 0.01) return null;
@@ -8653,6 +8663,42 @@ if (!R27.verdeIOS) document.documentElement.classList.add("r27b0");
 if (R27.letra10) { const st = document.documentElement.style; st.setProperty("--f9", "10px"); st.setProperty("--f95", "10px"); st.setProperty("--f8", "10px"); }   // r27 · regla 37: 10 px como mínimo
 Object.assign(EN, {"Conjunta": EN["Conjunta"] || "Joint", "Conjunta: cuenta tu mitad de lo que se gasta en ella. No usar: sus movimientos no cuentan en nada. Al cambiarlo, sus movimientos se vuelven a clasificar.": "Joint: your half of what's spent in it counts. Don't use: its transactions don't count at all. Changing it reclassifies its transactions."});
 EN_RE.push([/^Conjunta con (.+)$/, "Joint with $1"], [/^Sale en la cuenta conjunta \(«Aporta (.+)»\)\. Sin nombre, la cuenta conjunta sigue igual\.$/, "It shows in the joint account (“$1 puts in”). Without a name, the joint account stays the same."]);
+// r27 B2 · Resumen: las explicaciones con «Internos» llevan la misma traducción, con «Internal»
+for (const k of Object.keys(EN)) if (k.includes("Traspasos: dinero entre tus cuentas.")) EN[k.replace("Traspasos: dinero entre tus cuentas.", "Internos: dinero entre tus cuentas.")] = EN[k].replace("Transfers: money between your accounts.", "Internal: money between your accounts.");
+if (R27.ocio) { EN["Ocio"] = "Entertainment"; EN["Eventos y celebraciones"] = "Entertainment"; }
+// r27 B2 · CA-1 (regla 60): en Revisión › Gastos, lo que cae en «Otros» sin que nadie le haya puesto categoría pregunta «¿Categoría?» en su
+// línea gris (el mismo formato que «¿Es fijo?»). Al tocar, el menú de categorías de siempre. Al elegir, la misma línea ofrece «¿Igual en
+// los 4?» (todos los de ese comercio); si no se toca, la pregunta se va al revisar el movimiento. La fila no crece y no hay aviso nuevo
+const CA27 = new Map();
+function ca27(m, p) {
+  const k = comercio(m), y0 = () => scrollY, repinta = (y) => { pintar(); scrollTo(0, y); };
+  const o = CA27.get(m.id);
+  if (o && p && !AJ.revisados[m.id]) return h("button", {class: "sug23", onclick: (e) => { e.stopPropagation(); const y = y0();
+      AJ.cat_comercio[o.k] = o.v; for (const x of MOVS) if (comercio(x) === o.k) delete AJ.categoria[x.id]; CA27.delete(m.id); guardar(); repinta(y); }}, "¿Igual en los " + o.n + "?");
+  if (!p || clas(m) !== "gasto" || catDe(m) !== "Otros" || AJ.categoria[m.id] || AJ.cat_comercio[k] || esPersona(m)) return null;
+  const sel = h("select", {"aria-label": "Categoría", onclick: (e) => e.stopPropagation(), onchange: (e) => { const v = e.target.value; if (!v || v === "Otros") return; const y = y0();
+      AJ.categoria[m.id] = v; for (const g of Object.values(AJ.grupos_reemb || {})) if (g.ids.includes(m.id)) for (const id of g.ids) AJ.categoria[id] = v;
+      const n = MOVS.filter((x) => comercio(x) === k).length; if (n > 1) CA27.set(m.id, {k, v, n}); guardar(); repinta(y); }},
+    h("option", {value: "", selected: true, disabled: true}, "Categoría"), CATS.map((x) => h("option", {value: x}, catCorta(x))));
+  return h("span", {style: "overflow:hidden;text-overflow:ellipsis"}, fechaC(m.fecha) + " · ", h("span", {class: "ca27 sug23", onclick: (e) => e.stopPropagation()}, "¿Categoría?", sel));
+}
+EN["¿Categoría?"] = "Category?"; EN_RE.unshift([/^¿Igual en los (\d+)\?$/, "Same for all $1?"]);
+// r27 B2 · regla 62: los finos suben a 15 px y lo que necesitan lo ceden todos los trozos de más de 15 px, en proporción a su altura (así
+// cada uno conserva su orden de tamaño). Ninguno pierde más de una cuarta parte ni baja de 15 px: el que llega a su límite se queda ahí y
+// el resto lo reparten los demás. Si no hay bastante, null (y entonces se suma a «Otras» de esa columna, con el orden de siempre)
+function reparteTodos27(hs) {
+  let falta = hs.reduce((a, x) => a + (x < FINO27 ? FINO27 - x : 0), 0); const da = hs.map(() => 0);
+  if (falta < 0.01) return hs.slice();
+  let act = hs.map((x, i) => i).filter((i) => hs[i] > FINO27);
+  for (let vuelta = 0; vuelta < 30 && act.length && falta > 0.01; vuelta++) {
+    const H = act.reduce((a, i) => a + hs[i], 0), f = falta / H, tope = (i) => Math.min(hs[i] / 4, hs[i] - FINO27) - da[i];
+    const llenos = act.filter((i) => f * hs[i] >= tope(i) - 1e-9);
+    if (!llenos.length) { for (const i of act) da[i] += f * hs[i]; falta = 0; break; }
+    for (const i of llenos) { const t = tope(i); da[i] += t; falta -= t; } act = act.filter((i) => !llenos.includes(i));
+  }
+  if (falta > 0.01) return null;
+  return hs.map((x, i) => x < FINO27 ? FINO27 : x - da[i]);
+}
 //FIN-R7-JS
 if (ONB) BIENVENIDA.iniciar(); else { if (window.ONB_EVENTO) inicioBancoAj(); pintar(); }
 </script>
