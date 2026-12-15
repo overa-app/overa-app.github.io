@@ -2027,13 +2027,19 @@ const hogarLlave = (H) => { try { const x = JSON.parse(H.llavero.leer() || "null
 const hogarGuardaLlave = (H, x) => H.llavero.guardar(JSON.stringify(x));
 const hogarIv = (H) => sha256(utf8(H.azar() + Date.now())).slice(0, 12);
 // lo que se sube: {v, compartir, nombre, moneda, meses: {"aaaa-mm": {gastos, variables, fijos, ingresos, saldo}}} (redondeado al euro)
+// r27 C2 · reglas 29 y 47: los ajustes a mano de la conjunta ([huella de 16, ajuste, valor, hora]); nada más pasa
+const AJ_CO1 = {cat: (v) => v === null || (typeof v === "string" && v.length <= 60 && !/[<>]/.test(v)), tipo: (v) => v === null || ["gasto", "fijo", "fuera", "neteo", "ingreso"].includes(v),
+  reemb: (v) => v === 0 || v === 1, mes: (v) => v === null || (typeof v === "string" && /^\d{4}-\d\d$/.test(v))};
+function marcasValidas(l) { if (!Array.isArray(l)) return {};
+  const ok = l.filter((x) => Array.isArray(x) && x.length === 4 && /^[0-9a-f]{16}$/.test(x[0]) && AJ_CO1[x[1]] && AJ_CO1[x[1]](x[2]) && typeof x[3] === "number" && isFinite(x[3])).slice(-500);
+  return ok.length ? {marcas: ok.map((x) => [x[0], x[1], x[2], Math.round(x[3])])} : {}; }
 function hogarPaquete(p) {
   const meses = {}; for (const mm of Object.keys((p && p.meses) || {}).filter((k) => /^\d{4}-\d\d$/.test(k)).sort()) { const x = p.meses[mm] || {}, o = {};
     for (const k of ["gastos", "variables", "fijos", "ingresos", "saldo"]) if (typeof x[k] === "number" && isFinite(x[k])) o[k] = Math.round(x[k]);
     meses[mm] = o; }
   // r27 C · PK-1 (regla 17): el color que cada uno elige para Hogar viaja con sus totales (un móvil de antes no lo manda ni lo lee)
   const color = p && ["azul", "rosa", "turquesa"].includes(p.color) ? {color: p.color} : {};
-  return {v: 1, compartir: true, nombre: String((p && p.nombre) || "").slice(0, 40), moneda: (p && p.moneda) || "EUR", meses, ...color};
+  return {v: 1, compartir: true, nombre: String((p && p.nombre) || "").slice(0, 40), moneda: (p && p.moneda) || "EUR", meses, ...color, ...marcasValidas(p && p.marcas)};
 }
 const huella = (o) => hex(sha256(utf8(JSON.stringify(o)))).slice(0, 32);
 async function hogarPut(H, ll, obj) {
@@ -2102,7 +2108,7 @@ async function hogarLeer(fs, H, seg) {
   yo.pareja_estado = "ok"; fs.escribir(HOGAR_R.yo, yo);
   if (ll.compartir === false) return Object.assign({estado: "pausa_mia"}, pon(null));
   const x = {nombre: p.nombre || "", moneda: p.moneda || "EUR", meses: p.meses || {}, ts: d.ts || null, leido: Date.now(),
-    ...(["azul", "rosa", "turquesa"].includes(p.color) ? {color: p.color} : {})};   // r27 C · PK-1: el color de la pareja (si lo manda)
+    ...(["azul", "rosa", "turquesa"].includes(p.color) ? {color: p.color} : {}), ...marcasValidas(p.marcas)};   // r27 C · PK-1: el color de la pareja (si lo manda)
   fs.escribir(HOGAR_R.pareja, x);
   const sinL = (o) => o ? JSON.stringify(Object.assign({}, o, {leido: 0})) : "";
   return {estado: "ok", hogar: x, cambio: sinL(antes) !== sinL(x)};
@@ -2144,7 +2150,7 @@ async function hogarUnir(fs, H, codigo, paquete, dv, ses) {
   const yo = {pareja_nombre: p.nombre || "", pareja_estado: p.compartir === false ? "pausado" : "ok"}; if (paquete) yo.mio = hogarPaquete(paquete);
   hogarAviso(yo, "unio", true, yo.pareja_nombre, ses); fs.escribir(HOGAR_R.yo, yo);
   if (p.compartir !== false) fs.escribir(HOGAR_R.pareja, {nombre: p.nombre || "", moneda: p.moneda || "EUR", meses: p.meses || {}, ts: d.ts || null, leido: Date.now(),
-    ...(["azul", "rosa", "turquesa"].includes(p.color) ? {color: p.color} : {})});   // r27 C · PK-1
+    ...(["azul", "rosa", "turquesa"].includes(p.color) ? {color: p.color} : {}), ...marcasValidas(p.marcas)});   // r27 C · PK-1
   if (yo.mio) await hogarSubir(fs, H, null, true); else await hogarPut(H, hogarLlave(H), {v: 1, compartir: true, nombre: "", moneda: "EUR", meses: {}});
   return {ok: true, pareja: p.nombre || ""};
 }
