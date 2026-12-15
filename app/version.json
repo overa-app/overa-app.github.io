@@ -1,23 +1,27 @@
 {
- "version": "2026.12.15-1",
- "fecha": "2026-12-15T10:02:25.210Z",
+ "version": "2026.12.15-2",
+ "fecha": "2026-12-15T11:48:35.809Z",
  "lanzador_minimo": 1,
  "archivos": {
   "Gastos.js": {
-   "sha256": "b7b3361973938e675cc824a2c7b47a94b5e6930be764683c4fecec6f2268db35",
-   "caracteres": 19953
+   "sha256": "7730b391b4785ce8c1e79c132f72d3cf73a3fe45537ed8b83e64d3c94ae3755d",
+   "caracteres": 26199
   },
   "Banco.js": {
-   "sha256": "41546d2c471e9e8966a8c9d74914808f6e734e9a609a580cceaf98e3fe6f9d36",
-   "caracteres": 177233
+   "sha256": "96629862ceb497a9cf2284e2ef73011ddfc3a014a23fefea9d9c27ce3b5fac32",
+   "caracteres": 185761
   },
   "Presupuesto.js": {
    "sha256": "b2b7861510f46eff14905e648da40267a0d619519248fd0fee77efa554abf51b",
    "caracteres": 39044
   },
   "app.html": {
-   "sha256": "2ba80f5225de664c8a31f51b96c4987515d98dc5b6022ea09fd728baf8ce7adf",
-   "caracteres": 878446
+   "sha256": "8a8c8cc44fc5d553249533bb3af7d832bda9d78b74d53bcd05c147ee8557fe58",
+   "caracteres": 879678
+  },
+  "Lanzador.js": {
+   "sha256": "2513b8bbaf1fde61b3912378aa8dcdcb9b5c98b2cc2e93c59422f61049ae8f52",
+   "caracteres": 11773
   }
  }
 }

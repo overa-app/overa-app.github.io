@@ -441,6 +441,63 @@ function renovarCuentas(estado, banco, cuentas) {
   return Object.assign({}, estado, {cuentas: out});
 }
 
+// ================= r26b · rapidez: iCloud y ficheros =================
+// Cada escritura en la carpeta es una subida a iCloud, y cada comprobación de iCloud una espera. Aquí: no se escribe lo que no ha
+// cambiado; solo se pide a iCloud lo que no está ya bajado (y todo a la vez); y los pasos de abrir se cronometran (solo tiempos).
+// (la instalación que se copia desde otro equipo —el código llega por iCloud— pide siempre la última versión de cada fichero;
+// la que se instala sola en este iPhone solo pide lo que no tenga bajado: nadie más escribe en su carpeta)
+const OTRO_EQUIPO = INST.modulo.indexOf("/") < 0;
+function escribirSiCambia(fm, ruta, texto) {
+  try { if (fm.fileExists(ruta) && fm.readString(ruta) === texto) return false; } catch (e) {}
+  fm.writeString(ruta, texto); return true;
+}
+// baja de iCloud solo lo que falta, todo a la vez. «forzar»: ficheros que otro equipo puede haber cambiado (se piden siempre)
+async function bajarLoQueFalta(fm, rutas, forzar) {
+  let faltan = 0;
+  await Promise.all(rutas.map(async (r) => {
+    try { if (!forzar && typeof fm.isFileDownloaded === "function" && fm.isFileDownloaded(r)) return; } catch (e) {}
+    faltan++; try { await fm.downloadFileFromiCloud(r); } catch (e) {} }));
+  return faltan;
+}
+// movimientos.json: si lo único nuevo es la hora de la última actualización, no se vuelve a subir entero (cientos de KB): la hora va
+// en un fichero mínimo al lado (movimientos.hora.json) y al leer se junta. Devuelve 0 (igual), 1 (solo la hora) o 2 (escrito entero)
+const rutaHora = (ruta) => ruta.replace(/\.json$/, ".hora.json");
+function guardarMovs(fm, ruta, datos) {
+  const txt = JSON.stringify(datos);
+  try {
+    if (fm.fileExists(ruta)) { const viejo = fm.readString(ruta);
+      if (viejo === txt) { if (fm.fileExists(rutaHora(ruta))) escribirSiCambia(fm, rutaHora(ruta), JSON.stringify({actualizado: datos.actualizado || null})); return 0; }
+      const v = JSON.parse(viejo);
+      if (v && typeof v === "object" && "actualizado" in v && datos.actualizado) { v.actualizado = datos.actualizado;
+        if (JSON.stringify(v) === txt) { escribirSiCambia(fm, rutaHora(ruta), JSON.stringify({actualizado: datos.actualizado})); return 1; } } }
+  } catch (e) {}
+  fm.writeString(ruta, txt); return 2;
+}
+function conHora(fm, ruta, datos) {
+  try { const rh = rutaHora(ruta); if (datos && typeof datos === "object" && !Array.isArray(datos) && fm.fileExists(rh)) { const h = JSON.parse(fm.readString(rh));
+    if (h && h.actualizado && (!datos.actualizado || h.actualizado > datos.actualizado)) datos.actualizado = h.actualizado; } } catch (e) {}
+  return datos;
+}
+// cronómetro: texto para «Enviar diagnóstico» (solo fechas, milisegundos y recuentos; sin conceptos, nombres, importes ni cuentas)
+function textoTiempos(lista, datos, aj) {
+  const L = [], n = (x) => x == null ? "–" : String(Math.round(x));
+  if (datos && Array.isArray(datos.movimientos)) {
+    const porAno = {}; let m0 = null, m1 = null; const meses = new Set();
+    for (const m of datos.movimientos) { const mm = String(m.mes || "").slice(0, 7); if (!mm) continue; meses.add(mm); porAno[mm.slice(0, 4)] = (porAno[mm.slice(0, 4)] || 0) + 1; if (!m0 || mm < m0) m0 = mm; if (!m1 || mm > m1) m1 = mm; }
+    const mov = Object.values((aj || {}).mes_mov || {}).map(String).sort();
+    L.push("En la app", `  movimientos: ${datos.movimientos.length} · meses con movimientos: ${meses.size}${m0 ? " (" + m0 + " – " + m1 + ")" : ""}`,
+      "  por año: " + (Object.entries(porAno).sort().map(([a, k]) => a + ": " + k).join(" · ") || "nada"),
+      `  cambiados de mes a mano: ${mov.length}${mov.length ? " (el más antiguo, a " + mov[0] + ")" : ""}`, "");
+  }
+  L.push("Tiempos al abrir (milisegundos) · últimas " + Math.min((lista || []).length, 20) + " veces");
+  if (!(lista || []).length) L.push("  todavía no hay ninguno");
+  for (const t of (lista || []).slice(-20).reverse()) {
+    L.push(`  ${t.d || "?"}${t.v ? " · " + t.v : ""} · hasta verse ${n(t.tot)} · lanzador ${n(t.l)} · iCloud ${n(t.ic)}${t.icn != null ? " (" + t.icn + " ficheros, " + (t.icf || 0) + " por bajar)" : ""} · leer ${n(t.le)} · montar ${n(t.pg)} · cargar ${n(t.wv)}`
+      + `${t.kb ? " (" + t.kb + " KB)" : ""}${t.act != null ? " · bancos " + n(t.act) + (t.actn != null ? " (" + t.actn + " nuevos)" : "") : ""}${t.red != null ? " · versión " + n(t.red) : ""}${t.modo && t.modo !== "app" ? " · " + t.modo : ""}`);
+  }
+  return L.join("\n");
+}
+
 // ================= fechas =================
 const iso = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 const masDias = (s, n) => { const d = new Date(s + "T12:00:00"); d.setDate(d.getDate() + n); return iso(d); };
@@ -590,8 +647,17 @@ async function actualizar(env) {
   // env.token: solo para el modo demo y el banco simulado (no hay clave ni red de verdad)
   const tok = env.token || tokenJWT(claveRSA(env.pem), cfg.app_id, Math.floor(ahora.getTime() / 1000));
   const cab = {Authorization: "Bearer " + tok, Accept: "application/json", "Content-Type": "application/json"};
+  // r26b · lo que no depende de nada (tu IP y los cambios de divisa) se pide a la vez; cada respuesta se usa donde siempre, en su orden
+  const aLaVez = !env.progreso && env.enSerie !== true, pre = new Map();
+  const http0 = (url) => { const p = pre.get(url); if (p) { pre.delete(url); return p; } return env.http("GET", url, {}); };
+  if (aLaVez) { const us = [];
+    if (env.presente) us.push("https://api.ipify.org");
+    for (const m of [...new Set(Object.values(estado.cuentas).map((c) => c.moneda))].filter((m) => m && m !== "EUR")) us.push(`https://api.frankfurter.app/latest?from=${m}&to=EUR`);
+    try { const ks = Object.keys(env.leer("cambios_dia.json", {})).sort();
+      if (!ks.length || ks[ks.length - 1] < hoy) us.push(`https://api.frankfurter.app/${ks.length ? masDias(ks[ks.length - 1], -7) : masDias(hoy, -800)}..?from=EUR&to=${[...new Set(["GBP", "USD", ...Object.values(estado.cuentas).map((c) => c.moneda)])].filter((m) => m && m !== "EUR").join(",")}`); } catch (e) {}
+    for (const u of us) { let p; try { p = env.http("GET", u, {}); } catch (e) { p = Promise.reject(e); } p.catch(() => {}); pre.set(u, p); } }
   if (env.presente) {
-    try { const r = await env.http("GET", "https://api.ipify.org", {}); if (r.status === 200 && /^[\d.:a-f]+$/i.test(r.texto.trim())) {
+    try { const r = await http0("https://api.ipify.org"); if (r.status === 200 && /^[\d.:a-f]+$/i.test(r.texto.trim())) {
       cab["Psu-Ip-Address"] = r.texto.trim(); cab["Psu-User-Agent"] = "Mozilla/5.0 (iPhone) presupuesto"; } } catch (e) {}
   }
   const llamar = async (ruta, params) => {
@@ -606,7 +672,7 @@ async function actualizar(env) {
   // cambio de divisa (euros por unidad), BCE vía frankfurter.app
   const cambios = env.leer("cambios.json", {});
   for (const m of [...new Set(Object.values(estado.cuentas).map((c) => c.moneda))].filter((m) => m && m !== "EUR")) {
-    try { const r = await env.http("GET", `https://api.frankfurter.app/latest?from=${m}&to=EUR`, {}); if (r.status === 200) cambios[m] = JSON.parse(r.texto).rates.EUR; }
+    try { const r = await http0(`https://api.frankfurter.app/latest?from=${m}&to=EUR`); if (r.status === 200) cambios[m] = JSON.parse(r.texto).rates.EUR; }
     catch (e) { env.aviso && env.aviso(`No he podido actualizar el cambio ${m}`); }
   }
   env.escribir("cambios.json", cambios);
@@ -617,7 +683,7 @@ async function actualizar(env) {
     const desdeH = ks.length ? masDias(ks[ks.length - 1], -7) : masDias(hoy, -800);
     const mons = [...new Set(["GBP", "USD", ...Object.values(estado.cuentas).map((c) => c.moneda)])].filter((m) => m && m !== "EUR");
     if (!ks.length || ks[ks.length - 1] < hoy) {
-      const r = await env.http("GET", `https://api.frankfurter.app/${desdeH}..?from=EUR&to=${mons.join(",")}`, {});
+      const r = await http0(`https://api.frankfurter.app/${desdeH}..?from=EUR&to=${mons.join(",")}`);
       if (r.status === 200) { for (const [f, rs] of Object.entries(JSON.parse(r.texto).rates || {})) { hist[f] = {}; for (const [m, v] of Object.entries(rs)) if (v) hist[f][m] = Math.round(1e6 / v) / 1e6; } env.escribir("cambios_dia.json", hist); }
     }
   } catch (e) { env.aviso && env.aviso("No he podido actualizar el cambio de cada día"); }
@@ -642,10 +708,8 @@ async function actualizar(env) {
   // (desconectada: quitada en Ajustes › Bancos; sus movimientos se quedan, pero ya no se descarga)
   const toca = (uid, c) => !c.desconectada && (!env.bancos || env.bancos.includes(c.banco)) && !(env.saltar || []).includes(cidDe(uid, c));
   const muestra = [];
-  for (const [uid, c] of Object.entries(estado.cuentas)) {
-    if (!toca(uid, c)) continue;
-    const caduca = (c.valida_hasta || "").slice(0, 10);
-    if (caduca && caduca <= masDias(hoy, 10)) avisos.push(`Renueva ${c.banco} antes del ${caduca.slice(8, 10)}/${caduca.slice(5, 7)}`);
+  // qué se le pide a cada cuenta (lo mismo para pedirlo antes, a la vez, que en su turno)
+  const pedido = (uid, c) => {
     let desdeC = desde;
     // cuenta nueva (o recién reconectada): se pide todo el historial que el banco quiera dar (hasta 2 años; solo lo dan
     // en los minutos siguientes a autorizar); si no lo da, los últimos 90 días. No en los bancos cuyo pasado ya está en historico.json
@@ -654,10 +718,32 @@ async function actualizar(env) {
     if (nueva) { const d2 = masDias(hoy, -730); if (d2 < desdeC) desdeC = d2; }
     // r23 · descarga fiable: el historial completo y continuo de cada cuenta (ver «descargaCuenta»). Lo que no se ha podido traer
     // queda apuntado (diagnostico.json › huecos) y la app lo dice; nunca se enseña un mes a medias como si estuviera bien
-    let res;
     const pendientes = ((diag[cid] || {}).huecos || []);
     const prog = env.progreso ? (v) => env.progreso({cid, banco: c.banco, cuenta: c.nombre || c.nombre_banco || c.moneda, moneda: c.moneda, ...v}) : null;
-    try { res = await descargaCuenta(llamar, uid, desdeC, desde, hoy, nueva, pendientes, prog); }
+    return {desdeC, cid, nueva, pide: () => descargaCuenta(llamar, uid, desdeC, desde, hoy, nueva, pendientes, prog)};
+  };
+  // r26b · los bancos se piden a la vez; dentro de un mismo banco, una cuenta detrás de otra, como siempre (nunca dos peticiones a la
+  // vez al mismo banco: así no se llega antes a su límite). Lo que llega se trata después en el orden de siempre, así que el resultado
+  // y las peticiones son los mismos. No en la primera descarga larga, que va contando su avance cuenta a cuenta
+  const colas = new Map(), enCola = (banco, f) => { const p = (colas.get(banco) || Promise.resolve()).then(f, f); colas.set(banco, p.then(() => {}, () => {})); return p; };
+  const enCurso = new Map();
+  if (aLaVez) { const vistos = new Set();
+    for (const [uid, c] of Object.entries(estado.cuentas)) { if (!toca(uid, c)) continue; const P = pedido(uid, c); if (vistos.has(P.cid)) continue; vistos.add(P.cid);
+      const p = enCola(c.banco, () => P.pide()); p.catch(() => {}); enCurso.set(uid, p); } }
+  // r26b · y el saldo de cada cuenta, en la cola de su banco detrás de sus movimientos (solo si sus movimientos han llegado bien: con un
+  // fallo no se pide, igual que antes). Las mismas consultas que antes, ni una más
+  const saldoEnCurso = new Map();
+  if (aLaVez) { const sal0 = env.leer("saldos.json", {});
+    for (const [uid, c] of Object.entries(estado.cuentas)) { const cid = cidDe(uid, c), mov = enCurso.get(uid);
+      if (!mov || !toca(uid, c) || (!env.presente && (sal0[cid] || {}).consultado === hoy)) continue;
+      const p = enCola(c.banco, () => mov.then(() => llamar(`/accounts/${uid}/balances`))); p.catch(() => {}); saldoEnCurso.set(uid, p); } }
+  for (const [uid, c] of Object.entries(estado.cuentas)) {
+    if (!toca(uid, c)) continue;
+    const caduca = (c.valida_hasta || "").slice(0, 10);
+    if (caduca && caduca <= masDias(hoy, 10)) avisos.push(`Renueva ${c.banco} antes del ${caduca.slice(8, 10)}/${caduca.slice(5, 7)}`);
+    const P = pedido(uid, c), cid = P.cid;
+    let desdeC = P.desdeC, res;
+    try { res = await (enCurso.get(uid) || (aLaVez ? enCola(c.banco, () => P.pide()) : P.pide())); }
     catch (e) {
       const fin = (c.iban || "").slice(-4);
       errores.push(`${c.banco} ${c.moneda} …${fin}: ${e.message}`);
@@ -724,7 +810,7 @@ async function actualizar(env) {
     const cid = cidDe(uid, c);
     if (!toca(uid, c) || bloqueadas.has(cid) || (!env.presente && (saldos[cid] || {}).consultado === hoy)) continue;
     try {
-      const r = await llamar(`/accounts/${uid}/balances`);
+      const r = await (saldoEnCurso.get(uid) || (aLaVez ? enCola(c.banco, () => llamar(`/accounts/${uid}/balances`)) : llamar(`/accounts/${uid}/balances`)));
       const bs = (r.balances || []).slice().sort((a, b) => (ORDEN_SALDO.indexOf(a.balance_type) + 1 || 99) - (ORDEN_SALDO.indexOf(b.balance_type) + 1 || 99));
       if (bs.length) { const b = bs[0];
         saldos[cid] = {importe: parseFloat(b.balance_amount.amount), divisa: b.balance_amount.currency, tipo: b.balance_type,
@@ -883,7 +969,8 @@ function historicoSaldos(env, fotos, hoy, avisos) {
         avisos.push(`${c.banco || "Cuenta"} ${sim}: faltan movimientos entre el ${dia(p.ref)} y el ${+f.ref.slice(8, 10)} ${MESES_CORTOS[+f.ref.slice(5, 7) - 1]}, por ${falta < 0 ? "−" : ""}${Math.abs(falta).toFixed(2).replace(".", ",")} ${sim}`);
       }
     }
-    h[hoy] = f;   // la última foto del día manda
+    // la última foto del día manda (r26b: si es la misma de antes —mismo saldo—, se queda la que había: el fichero no cambia)
+    const ya = h[hoy]; h[hoy] = ya && !ya.reconstruido && ya.importe === f.importe && ya.divisa === f.divisa && ya.tipo === f.tipo && ya.ref === f.ref ? ya : f;
   }
   reconstruirSaldos(H, movs, hoy);
   env.escribir("saldos_historico.json", H);
@@ -1611,7 +1698,10 @@ async function atender(url, fs, ctx) {
     out.eventos.push([0, "conexion", {banco, estado: "ok", faltan}]); out.resp = {ok: true, faltan}; out.recargar = modoDe(fs) === "app"; return out;
   }
   if (orden === "diagnostico") {   // r23 · Ajustes › Bancos › «Enviar diagnóstico»: texto sin conceptos, nombres ni importes
-    out.resp = {ok: true, texto: textoDiagnostico(fs.leer(RUTA.banco + "diagnostico.json", {}), fs.leer(estR, {cuentas: {}}))}; return out;
+    let t = textoDiagnostico(fs.leer(RUTA.banco + "diagnostico.json", {}), fs.leer(estR, {cuentas: {}}));
+    // r26b · y el cronómetro de las últimas veces que se abrió (lo da el iPhone: ctx.tiempos), con los recuentos de lo que hay en la app
+    try { if (ctx && ctx.tiempos) t += "\n" + textoTiempos(ctx.tiempos(), fs.leer(RUTA.movs, null), fs.leer(RUTA.aj, {})); } catch (e) {}
+    out.resp = {ok: true, texto: t}; return out;
   }
   if (orden === "compartir") { out.compartir = String(q.t || ""); out.resp = {ok: true}; return out; }
   if (orden === "misbancos") {   // Ajustes › Bancos
@@ -1722,7 +1812,7 @@ async function atender(url, fs, ctx) {
     out.recargar = true; return out;
   }
   if (orden === "salirdemo") {
-    for (const n of ["activo.json", "movimientos.json", "ajustes.json", "presupuesto.json", "hogar_pareja.json"]) fs.borrar(RUTA.demo + n);
+    for (const n of ["activo.json", "movimientos.json", "movimientos.hora.json", "ajustes.json", "presupuesto.json", "hogar_pareja.json"]) fs.borrar(RUTA.demo + n);   // (r26b: y la hora aparte)
     out.recargar = true; return out;
   }
   if (orden === "actualizar") {
@@ -1744,11 +1834,11 @@ function entornoScriptable(presente) {
   const ruta = (n) => fm.joinPath(dir, n);
   return {
     fm, base, dir, presente,
-    async preparar() {   // baja de iCloud lo que haga falta antes de leer
-      for (const n of fm.listContents(dir)) if (n.endsWith(".json")) await fm.downloadFileFromiCloud(ruta(n));
+    async preparar() {   // baja de iCloud lo que haga falta antes de leer (r26b: solo lo que falta, y todo a la vez)
+      await bajarLoQueFalta(fm, fm.listContents(dir).filter((n) => n.endsWith(".json")).map(ruta), OTRO_EQUIPO);
     },
     leer(n, defecto) { const r = ruta(n); if (!fm.fileExists(r)) return defecto; try { return JSON.parse(fm.readString(r)); } catch (e) { return defecto; } },
-    escribir(n, d) { fm.writeString(ruta(n), JSON.stringify(d)); },
+    escribir(n, d) { escribirSiCambia(fm, ruta(n), JSON.stringify(d)); },   // r26b: lo que no cambia no se vuelve a subir a iCloud
     async http(metodo, url, cabeceras, cuerpo) {
       const req = new Request(url); req.method = metodo; req.headers = cabeceras || {}; req.timeoutInterval = 60;
       if (cuerpo != null) req.body = cuerpo;
@@ -1764,12 +1854,13 @@ async function actualizarDesdeIphone(presente, opciones) {
   if (!env.pem) throw new Error("Falta la clave de Enable Banking en el llavero del iPhone.");
   await env.preparar();
   const r = await actualizar(env);
-  env.fm.writeString(env.fm.joinPath(env.base, "movimientos.json"), JSON.stringify(r.datos));
+  // r26b · «cambio»: 0 nada · 1 solo la hora de la actualización · 2 hay datos nuevos (la app solo los vuelve a recibir con 2)
+  const cambio = guardarMovs(env.fm, env.fm.joinPath(env.base, "movimientos.json"), r.datos);
   const rutaAj = env.fm.joinPath(env.base, "ajustes.json");
   let aj = {};
-  if (env.fm.fileExists(rutaAj)) { await env.fm.downloadFileFromiCloud(rutaAj); try { aj = JSON.parse(env.fm.readString(rutaAj)); } catch (e) {} }
-  env.fm.writeString(env.fm.joinPath(env.fm.documentsDirectory(), INST.widget), JSON.stringify(calcular(r.datos, aj)));
-  return {actualizado: r.actualizado, errores: r.errores, avisos: r.avisos, nuevos: r.nuevos, limite: r.limite};
+  if (env.fm.fileExists(rutaAj)) { await bajarLoQueFalta(env.fm, [rutaAj], OTRO_EQUIPO); try { aj = JSON.parse(env.fm.readString(rutaAj)); } catch (e) {} }
+  escribirSiCambia(env.fm, env.fm.joinPath(env.fm.documentsDirectory(), INST.widget), JSON.stringify(calcular(r.datos, aj)));
+  return {actualizado: r.actualizado, errores: r.errores, avisos: r.avisos, nuevos: r.nuevos, limite: r.limite, cambio};
 }
 
 // ================= r24 · Hogar: los totales de cada mes, cifrados, entre los dos =================
@@ -2104,7 +2195,7 @@ async function hogarWidget(opc) {
 function discoScriptable() {
   const fm = FileManager.iCloud(), raiz = fm.documentsDirectory(), ruta = (r) => fm.joinPath(raiz, r);
   return {
-    leer(r, d) { const x = ruta(r); if (!fm.fileExists(x)) return d; try { return JSON.parse(fm.readString(x)); } catch (e) { return d; } },
+    leer(r, d) { const x = ruta(r); if (!fm.fileExists(x)) return d; try { const o = JSON.parse(fm.readString(x)); return /(^|\/)movimientos\.json$/.test(x) ? conHora(fm, x, o) : o; } catch (e) { return d; } },
     escribir(r, datos) { const x = ruta(r), c = x.slice(0, x.lastIndexOf("/")); if (!fm.fileExists(c)) fm.createDirectory(c, true); fm.writeString(x, JSON.stringify(datos)); },
     borrar(r) { const x = ruta(r); if (fm.fileExists(x)) fm.remove(x); },
     existe(r) { return fm.fileExists(ruta(r)); },
@@ -2125,7 +2216,7 @@ async function hogarOrden(fs, H, q) {
   return {ok: false, motivo: "otro"};
 }
 module.exports = {historicoSaldos, reconstruirSaldos, fotosDemo, opcWidget, PALETA_WIDGET, CAT_WIDGET, renovarCuentas, infoCuentas, reglasCat, migrarRevolut, completarHistorico, actualizar, construir, calcular, convertidor, clasificar, categoria, claveRSA, firmar, tokenJWT, sha256, b64url, utf8, hex,
-  entornoScriptable, actualizarDesdeIphone,
+  entornoScriptable, actualizarDesdeIphone, escribirSiCambia, bajarLoQueFalta, guardarMovs, conHora, textoTiempos, OTRO_EQUIPO, discoScriptable,
   modoInicio, generarDemo, movimientosDemo, textoDiagnostico, incompletos, descargaCuenta, httpSimulado, entornoMemoria, simBancos, simClave, simCuentas, simFallo, uidDe, UUID_RE, atender, modoDe, rutasDatos, guardarWidgetFs, descargarSimulado,
   INST, RUTA, URL_PUENTE, leerVuelta, motivoEB, llamarEB, cuentasDeSesion, misBancos,
   hogarCifrar, hogarDescifrar, hogarDerivar, hogarCodigoNuevo, hogarValido, hogarNormal, hogarHost, hogarEstado, hogarCrear, hogarUnir, hogarSubir, hogarLeer, hogarCompartir, hogarDesvincular, hogarMesBanco, hogarWidget, hogarOrden, hogarPaquete, pbkdf2, hmac, gcm, HOGAR_URL, HOGAR_R};

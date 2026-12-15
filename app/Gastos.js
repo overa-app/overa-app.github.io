@@ -23,33 +23,63 @@ const INST = {nombre: "Overa", carpeta: "Overa", modulo: "OveraApp/actual/Banco"
 const fm = FileManager.iCloud();
 const raiz = fm.documentsDirectory();
 const dir = fm.joinPath(raiz, INST.carpeta);
-// fuerza a bajar de iCloud la última versión del módulo (si no, el iPhone puede usar una antigua)
-try { const fmB = FileManager.iCloud(), rB = fmB.joinPath(fmB.documentsDirectory(), INST.modulo + ".js"); await fmB.downloadFileFromiCloud(rB); } catch (e) {}
+const rutaHtml = fm.joinPath(raiz, "OveraApp/actual/app.html");   // Overa: el código va aparte de tus datos
+// r26b · cronómetro: cuánto tarda cada paso al abrir, para «Enviar diagnóstico» (solo la hora, milisegundos y recuentos: ni nombres,
+// ni importes, ni cuentas). Se guarda en el iPhone, fuera de iCloud, las últimas 20 veces. Si algo de esto falla, la app abre igual.
+const CRONO = (() => {
+  let g = null; try { g = globalThis.__overa_crono || null; } catch (e) {}
+  const ini = Date.now(), t0 = (g && g.t0) || ini, d = new Date(ini), p2 = (x) => String(x).padStart(2, "0");
+  const r = {id: ini, d: d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()) + " " + p2(d.getHours()) + ":" + p2(d.getMinutes()), v: (g && g.v) || "", l: g ? ini - t0 : null};
+  let fl = null, ruta = null, ult = ini, abriendo = true;
+  try { fl = FileManager.local(); ruta = fl.joinPath(fl.libraryDirectory(), INST.slug + "_tiempos.json"); } catch (e) { fl = null; }
+  const lista = () => { let L = []; try { if (fl && fl.fileExists(ruta)) L = JSON.parse(fl.readString(ruta)) || []; } catch (e) {}
+    if (g && g.red != null) r.red = g.red; return [...L.filter((x) => x && x.id !== r.id), r].slice(-20); };
+  return {r, g, lista,
+    paso(k) { if (!abriendo) return; const a = Date.now(); r[k] = (r[k] || 0) + (a - ult); ult = a; },   // lo que ha pasado desde el paso anterior se apunta en «k»
+    visto() { if (abriendo) r.tot = Date.now() - t0; abriendo = false; },
+    guardar() { try { if (fl) fl.writeString(ruta, JSON.stringify(lista())); } catch (e) {} }};
+})();
+// iCloud: lo que se va a leer se pide todo a la vez (antes, un fichero detrás de otro). Si la carpeta solo la escribe este iPhone
+// (la app se instaló sola aquí), solo se pide lo que no esté ya bajado; si el código llega desde otro equipo, se pide siempre lo último
+const OTRO_EQUIPO = INST.modulo.indexOf("/") < 0;
+async function bajar(rutas) {
+  await Promise.all(rutas.map(async (r) => {
+    CRONO.r.icn = (CRONO.r.icn || 0) + 1;
+    try { if (!OTRO_EQUIPO && fm.isFileDownloaded(r)) return; } catch (e) {}
+    CRONO.r.icf = (CRONO.r.icf || 0) + 1; try { await fm.downloadFileFromiCloud(r); } catch (e) {} }));
+}
+const rutasDatos = () => { const o = [];
+  for (const c of [INST.carpeta, INST.carpeta + "/banco", INST.carpeta + "/demo"]) { const d = fm.joinPath(raiz, c); if (!fm.fileExists(d)) continue;
+    for (const n of fm.listContents(d)) if (n.endsWith(".json")) o.push(fm.joinPath(d, n)); }
+  return o; };
+// (el módulo: si no se pide, el iPhone puede usar uno antiguo; va en la misma tanda que los datos y el app.html)
+let PRIMERA = null;
+try { PRIMERA = bajar([fm.joinPath(raiz, INST.modulo + ".js"), rutaHtml, ...rutasDatos()]); await PRIMERA; } catch (e) {}
+CRONO.paso("ic");
 const Banco = importModule(INST.modulo);
+const esMovs = (r) => /(^|\/)movimientos\.json$/.test(r);
 
 async function leer(nombre, defecto) {
   const ruta = fm.joinPath(dir, nombre);
   if (!fm.fileExists(ruta)) return defecto;
-  await fm.downloadFileFromiCloud(ruta);
-  try { return JSON.parse(fm.readString(ruta)); } catch (e) { return defecto; }
+  try { const d = JSON.parse(fm.readString(ruta)); return esMovs(ruta) ? Banco.conHora(fm, ruta, d) : d; } catch (e) { return defecto; }
 }
 // el «disco» que usa Banco.atender(): rutas desde la carpeta de Scriptable («Gastos/ajustes.json», «presupuesto.json»)
 const ruta = (r) => fm.joinPath(raiz, r);
 const disco = {
-  leer(r, d) { const x = ruta(r); if (!fm.fileExists(x)) return d; try { return JSON.parse(fm.readString(x)); } catch (e) { return d; } },
-  escribir(r, datos) { const x = ruta(r), c = x.slice(0, x.lastIndexOf("/")); if (!fm.fileExists(c)) fm.createDirectory(c, true); fm.writeString(x, JSON.stringify(datos)); },
-  borrar(r) { const x = ruta(r); if (fm.fileExists(x)) fm.remove(x); },
+  leer(r, d) { const x = ruta(r); if (!fm.fileExists(x)) return d; try { const o = JSON.parse(fm.readString(x)); return esMovs(x) ? Banco.conHora(fm, x, o) : o; } catch (e) { return d; } },
+  // r26b · lo que no ha cambiado no se vuelve a escribir (cada escritura es una subida a iCloud)
+  escribir(r, datos) { const x = ruta(r), c = x.slice(0, x.lastIndexOf("/")); if (!fm.fileExists(c)) fm.createDirectory(c, true);
+    if (esMovs(x)) Banco.guardarMovs(fm, x, datos); else Banco.escribirSiCambia(fm, x, JSON.stringify(datos)); },
+  borrar(r) { const x = ruta(r); if (fm.fileExists(x)) fm.remove(x); if (esMovs(x)) { const h = x.replace(/\.json$/, ".hora.json"); if (fm.fileExists(h)) fm.remove(h); } },
   existe(r) { return fm.fileExists(ruta(r)); },
 };
-// baja de iCloud lo que se va a leer sin esperar (ajustes, configuración y datos de ejemplo)
+// baja de iCloud lo que se va a leer sin esperar (ajustes, configuración y datos de ejemplo). La primera vez ya está pedido arriba
 async function bajarTodo() {
-  for (const c of [INST.carpeta, INST.carpeta + "/banco", INST.carpeta + "/demo"]) {
-    const d = ruta(c); if (!fm.fileExists(d)) continue;
-    for (const n of fm.listContents(d)) if (n.endsWith(".json")) { try { await fm.downloadFileFromiCloud(fm.joinPath(d, n)); } catch (e) {} }
-  }
+  if (PRIMERA) { const p = PRIMERA; PRIMERA = null; await p; return; }
+  await bajar([rutaHtml, ...rutasDatos()]);
 }
 
-const rutaHtml = fm.joinPath(raiz, "OveraApp/actual/app.html");   // Overa: el código va aparte de tus datos
 // registro de fallos de los bancos (no se enseña en la app): Gastos/registro_errores.txt, lo último arriba, máx. 300 líneas
 function registrar(errores) {
   if (!errores || !errores.length) return;
@@ -97,7 +127,31 @@ let modo = "app";
 function guardarWidget(datos, aj) {
   if (modo === "demo") { Banco.guardarWidgetFs(disco, datos, aj); return; }
   if (!datos) return;
-  try { fm.writeString(rutaWidget, JSON.stringify(Banco.calcular(datos, aj))); } catch (e) { console.error(e); }
+  try { Banco.escribirSiCambia(fm, rutaWidget, JSON.stringify(Banco.calcular(datos, aj))); } catch (e) { console.error(e); }
+}
+
+// r26b · el lanzador (el script instalado en Scriptable) es lo único que no se actualiza solo. Si la versión trae uno nuevo
+// («Lanzador.js», con su sha256 en version.json como los demás ficheros), la app lo cambia así: comprueba el sha256; lo prueba en este
+// iPhone (tiene que cargar y ver la versión instalada, sin abrir nada); guarda el de antes (OveraApp/lanzador_anterior.js); lo escribe
+// y lo vuelve a leer. Si algo no cuadra, se queda el de antes. Y si el nuevo fallara al abrir, él mismo abre con el guardado.
+async function ponerLanzador() {
+  try {
+    if (OTRO_EQUIPO || config.runsInWidget) return;
+    const cod = fm.joinPath(raiz, INST.modulo.slice(0, INST.modulo.lastIndexOf("/"))), rN = fm.joinPath(cod, "Lanzador.js"), rV = fm.joinPath(cod, "version.json");
+    if (!fm.fileExists(rN) || !fm.fileExists(rV)) return;
+    const a = (JSON.parse(fm.readString(rV)).archivos || {})["Lanzador.js"]; if (!a) return;
+    const nuevo = fm.readString(rN); if (nuevo.length !== a.caracteres || Banco.hex(Banco.sha256(Banco.utf8(nuevo))) !== a.sha256) return;
+    const rM = fm.joinPath(raiz, Script.name() + ".js"); if (!fm.fileExists(rM)) return;
+    const mio = fm.readString(rM); if (mio === nuevo) return;
+    const num = (x) => +((/^const LANZADOR = (\d+);/m.exec(x) || [])[1] || 0);
+    if (!num(mio) || num(nuevo) <= num(mio)) return;   // solo sobre un lanzador de Overa, y solo hacia delante
+    const AF = Object.getPrototypeOf(async function () {}).constructor, P = {};
+    globalThis.__overa_prueba = P; try { await new AF(nuevo)(); } finally { try { delete globalThis.__overa_prueba; } catch (e) { globalThis.__overa_prueba = null; } }
+    if (P.ok !== num(nuevo) || !P.actual) return;
+    fm.writeString(fm.joinPath(raiz, INST.modulo.split("/")[0] + "/lanzador_anterior.js"), mio);
+    fm.writeString(rM, nuevo);
+    if (fm.readString(rM) !== nuevo) { fm.writeString(rM, mio); registrar(["lanzador: no se ha podido cambiar; se queda el de antes"]); }
+  } catch (e) { try { registrar(["lanzador: " + String((e && e.message) || e)]); } catch (e2) {} }
 }
 
 let eventosAlCargar = null;   // avisos para la app nada más abrirse (Fase 3: la vuelta del banco con code y state)
@@ -114,8 +168,8 @@ async function paginaHtml() {
   const datos = await leer(sinCarpeta(r.movs), null);
   const ajustes = await leer(sinCarpeta(r.aj), {});
   const hogar = r.hogar ? await leer(sinCarpeta(r.hogar), null) : null;   // r20 · totales de la pareja (si los hay)
-  await fm.downloadFileFromiCloud(rutaHtml);
   guardarWidget(datos, ajustes);
+  CRONO.paso("le");
   const seguro = (o) => JSON.stringify(o).replace(/</g, "\\u003c");
   let idioma = "es"; try { idioma = /^en/i.test(Device.language()) ? "en" : "es"; } catch (e) {}
   // en la app, lo mismo de siempre; en la bienvenida y en el ejemplo, además el modo y el idioma del iPhone
@@ -127,8 +181,12 @@ async function paginaHtml() {
   const extra = hg + (modo === "app" ? "" : `window.MODO=${seguro(modo)};window.IDIOMA_IPHONE=${seguro(idioma)};`) + (eventosAlCargar ? `window.ONB_EVENTO=${seguro(eventosAlCargar)};` : "")
     + (INST.prueba ? `window.INSTANCIA=${seguro({nombre: INST.nombre, widgetScript: INST.widgetScript})};` : `window.INSTANCIA=${seguro({widgetScript: INST.widgetScript})};`);
   eventosAlCargar = null;
-  return {datos, html: fm.readString(rutaHtml).replace("<!--DATOS-->",
-    `<script>window.DATOS=${seguro(datos)};window.AJUSTES=${seguro(ajustes)};window.HOST="scriptable";${hogar ? `window.HOGAR=${seguro(hogar)};` : ""}${extra}</script>`)};
+  // (el app.html: si el lanzador ya lo ha leído al comprobar la versión, se usa ese texto la primera vez y no se lee dos veces)
+  let base = null; if (CRONO.g && CRONO.g.html) { base = CRONO.g.html; CRONO.g.html = null; }
+  const html = (base || fm.readString(rutaHtml)).replace("<!--DATOS-->",
+    `<script>window.DATOS=${seguro(datos)};window.AJUSTES=${seguro(ajustes)};window.HOST="scriptable";${hogar ? `window.HOGAR=${seguro(hogar)};` : ""}${extra}</script>`);
+  if (CRONO.r.tot == null) { CRONO.paso("pg"); CRONO.r.kb = Math.round(html.length / 1024); CRONO.r.modo = modo; }
+  return {datos, html};
 }
 
 // r8 · «Another script is running in Scriptable»: al cerrar la app el script termina SIEMPRE (Script.complete en un finally) y no
@@ -194,7 +252,15 @@ if (!fm.fileExists(rutaHtml)) {
     actualizando = true;
     avisar("Actualizando bancos…");
     try {
+      const tA = Date.now();
       const r = await Banco.actualizarDesdeIphone(true);   // lo lanzas tú: el banco no lo cuenta en su límite
+      if (CRONO.r.act == null) { CRONO.r.act = Date.now() - tA; CRONO.r.actn = r.nuevos || 0; CRONO.guardar(); }
+      // r26b · si no ha llegado nada nuevo (lo guardado es lo mismo que ya tiene la pantalla), no se le vuelve a mandar todo ni se
+      // recalcula nada: solo cambia la hora de «Actualizado…». Con cualquier diferencia, como siempre
+      let igual = false;
+      if (modo === "app" && datos) { try { const nuevo = await leer(Banco.rutasDatos(disco).movs.slice(INST.carpeta.length + 1), null), sinHora = (x) => JSON.stringify(Object.assign({}, x, {actualizado: null}));
+        if (nuevo && sinHora(nuevo) === sinHora(datos)) { igual = (await wv.evaluateJavaScript(`typeof soloHora26==="function"?soloHora26(${JSON.stringify(nuevo.actualizado || null)}):0`)) === 1; if (igual) datos = nuevo; } } catch (e) { igual = false; } }
+      if (!igual) {
       // recuerda la pestaña y el mes para volver al mismo sitio tras recargar
       const donde = await dondeEstoy();
       ({datos, html} = await paginaHtml());
@@ -204,6 +270,7 @@ if (!fm.fileExists(rutaHtml)) {
       if (!enSitio) {
         await wv.loadHTML(html);
         if (donde) await volverA(donde);
+      }
       }
       // los fallos no se enseñan en la app: se apuntan en Gastos/registro_errores.txt (solo para ti)
       registrar(r.errores || []);
@@ -221,7 +288,7 @@ if (!fm.fileExists(rutaHtml)) {
   async function atender(url) {
     const id = (/[?&]id=([^&]+)/.exec(url) || [])[1];
     try {
-      const o = await Banco.atender(url, disco, {simular: SIMULAR, real: SIMULAR ? null : real, hogar: HOG, hogarSes: HOG_SES, avisar: (ev, d) => responder(ev, d)});
+      const o = await Banco.atender(url, disco, {simular: SIMULAR, real: SIMULAR ? null : real, hogar: HOG, hogarSes: HOG_SES, tiempos: CRONO.lista, avisar: (ev, d) => responder(ev, d)});
       registrar(o.errores || []);   // el detalle técnico, solo al registro
       if (o.real) {   // algo que Banco.atender no sabe hacer: la app recibe «no se ha podido», el detalle va al registro
         registrar(["Gastos: «" + o.real + "» no está disponible"]);
@@ -294,6 +361,9 @@ if (!fm.fileExists(rutaHtml)) {
     return false;
   };
   await wv.loadHTML(html);
+  CRONO.paso("wv"); CRONO.visto(); CRONO.guardar();
+  try { if (CRONO.g && CRONO.g.alVerse) CRONO.g.alVerse(); } catch (e) {}   // la app ya se ve: el lanzador puede mirar si hay versión nueva
+  seguir(ponerLanzador());
   cargada();
   if (vuelta) seguir(terminarVuelta(vuelta));   // sin esperar: la app ya enseña «Conectando…» y recibe los avisos
   await wv.present(true);
@@ -302,5 +372,6 @@ if (!fm.fileExists(rutaHtml)) {
   try { registrar([String((e && e.message) || e)]); } catch (e2) {}   // nunca un error técnico en pantalla
 } finally {
   try { await cerrar(); } catch (e) {}
+  CRONO.guardar();
   Script.complete();
 }

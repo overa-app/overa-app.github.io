@@ -533,7 +533,7 @@ function alEvento(id, d) {
 // datos de ejemplo: entrar (desde Ajustes o la bienvenida) y salir. Van aparte (Gastos/demo/): tus datos no se tocan
 function entrarDemo(conj) { clearTimeout(tG); hostEnviar("gastos://demo?conjunta=" + (conj ? 1 : 0) + "&idioma=" + (AJ.idioma === "en" ? "en" : "es") + "&moneda=" + MON); }
 function salirDemo() { hostEnviar("gastos://salirdemo"); }
-const VERSION = "Overa 2026.12.15-1";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
+const VERSION = "Overa 2026.12.15-2";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
 // Orden dentro de un mismo día (el banco solo manda la fecha): 1) la hora, si la hay; 2) en Revolut, su identificador,
 // que crece con el tiempo (comprobado: nunca contradice las fechas); 3) cuándo apareció al actualizar («visto»):
 // si refrescas y salen 2 nuevos, esos van por encima de los que ya estaban.
@@ -4787,6 +4787,19 @@ function nuevosDatos(nd) {
     return 1;
   } catch (e) { console.error(e); return 0; }
 }
+// r26b · la actualización no ha traído nada nuevo: no se vuelven a recibir ni a preparar los datos (son los mismos); solo cambia la
+// hora de «Actualizado…» y se repinta igual que con nuevosDatos (lo que estabas viendo se queda donde estaba)
+function soloHora26(ts) {
+  try {
+    const y = scrollY; if (ts) D.actualizado = ts;
+    finActualizar();
+    const repinta = () => { const y2 = scrollY; sinAnim = true; anim = null; pintar(); scrollTo(0, y2); };
+    const escribe = document.activeElement && document.activeElement.matches("input,textarea,select");
+    if (escribe) document.activeElement.addEventListener("blur", () => setTimeout(repinta, 50), {once: true});
+    else { sinAnim = true; anim = null; pintar(); scrollTo(0, y); }
+    return 1;
+  } catch (e) { console.error(e); return 0; }
+}
 function finActualizar() { actualizandoYa = false; document.querySelectorAll(".ptr-mini").forEach((x) => x.remove()); const e = document.getElementById("hace"); if (e) ponT(e, textoHace()); }
 // ruedita de carga de iOS (8 rayas)
 const RUEDA = (w) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24">${[...Array(8)].map((_, i) => `<rect x="11" y="1.5" width="2.2" height="6" rx="1.1" fill="#8E8E93" opacity="${(i + 1) / 8}" transform="rotate(${i * 45} 12 12)"/>`).join("")}</svg>`;
@@ -7442,6 +7455,9 @@ function ponModo20(t, v) { const m = typeof AJ.modo === "string" ? {evolucion: A
 const enHogar20 = () => !!HOGAR20 && !pila.length && tabHogar20() && modo20() === "hogar";
 // r24 · con la pareja de verdad, el nombre que tú le has puesto (Ajustes › Compartes con) y, si no, el que ella se ha puesto
 const nomPar20 = () => String((HOGAR20 && !HOGAR20.ficticio && PAREJA.nombre) || (HOGAR20 && HOGAR20.nombre) || "").trim() || "Pareja";
+// r26b · regla 30: el círculo (la inicial) de tu pareja sale solo del nombre que ella ha puesto en su propia app (llega con sus
+// totales o al vincular); nunca del que le has puesto tú en «Compartes con». Sin ese nombre, el icono de persona (nunca «P»)
+const iniPar20 = (extra) => { let e = ""; try { e = (HOGAR_EST24 && HOGAR_EST24.pareja) || ""; } catch (x) {} return String((HOGAR20 && HOGAR20.nombre) || e || extra || "").trim(); };
 const nomYo20 = () => String(AJ.nombre || YO.nombre || "").trim().split(/\s+/)[0] || "";
 const parMes20 = (mm) => { const x = HOGAR20 && HOGAR20.meses[mm]; return x && typeof x === "object" ? x : null; };
 const parVal20 = (mm, k) => { const x = parMes20(mm), v = x ? x[k] : null; return typeof v === "number" && isFinite(v) ? v : null; };
@@ -7461,7 +7477,7 @@ function avatar20(txt, color, px) {
 function avatares20(px) {
   const C = COL20(), yo = avatar20(nomYo20(), C.yo, px);
   if (modo20() !== "hogar") return h("span", {class: "avs20"}, yo);
-  const par = avatar20(nomPar20(), C.par, px); par.style.marginLeft = -Math.round(px * 0.32) + "px";
+  const par = avatar20(iniPar20(), C.par, px); par.style.marginLeft = -Math.round(px * 0.32) + "px";
   return h("span", {class: "avs20"}, yo, par);
 }
 // la primera vez que se abre el menú, debajo de «Hogar», en gris: «En Evolución y Proyección. Lo demás es siempre tuyo.» (AJ.menu_hogar)
@@ -8214,7 +8230,7 @@ function vAjHogar24() {
       h("button", {class: "link", style: "display:block;margin:14px auto 0;font-size:15px", onclick: () => { HG24 = {paso: null, codigo: "", error: "", ocupado: false}; pintar(); }}, "Cancelar")];
     // r26 · D-7: si tu pareja desvinculó, este móvil ya se ha desvinculado solo: se dice aquí, en gris, quién y cuándo
     const dv = E.desvinculo, C = COL20();
-    return [h("div", {class: "card hg24cab"}, h("div", {class: "hg24av"}, avatar20(nomYo20(), C.yo, 44), avatar20(PAREJA.nombre || (dv && dv.nombre) || "", C.par, 44)),
+    return [h("div", {class: "card hg24cab"}, h("div", {class: "hg24av"}, avatar20(nomYo20(), C.yo, 44), avatar20(iniPar20(dv && dv.nombre), C.par, 44)),
         h("div", {style: "font-weight:600;font-size:17px;margin-top:10px"}, "Vuestro hogar, juntos"),
         h("div", {class: "sm mu", style: "margin-top:4px;line-height:1.4"}, N24("En Evolución y Proyección, lo de los dos. " + QUE, "In Trends and Forecast, both of you. " + trad(QUE)))),
       dv ? h("div", {class: "sm mu hg26dv"}, N24(nomDe24(dv.nombre) + " desvinculó su móvil el " + diaTxt24(dv.ts) + ". Podéis volver a vincularos cuando queráis.",
@@ -8246,7 +8262,7 @@ function vAjHogar24() {
     : E.estado === "pausado" ? N24(par + " ha pausado el hogar: ninguno de los dos lo ve hasta que vuelva a compartir.", par + " has paused the household: neither of you sees it until they share again.")
     : N24(par + " ve tus gastos, ingresos y saldo de cada mes. Nunca tus movimientos ni en qué gastas.", par + " sees your monthly spending, income and balance. Never your transactions or what you spend on.");
   return [h("div", {class: "card", style: "padding:0 14px"},
-      h("div", {class: "row", style: "cursor:default"}, h("span", {class: "hg24av", style: "margin-right:10px"}, avatar20(nomYo20(), C.yo, 30), avatar20(par, C.par, 30)), h("span", {style: "flex:1"}, N24("Con " + par, "With " + par)),
+      h("div", {class: "row", style: "cursor:default"}, h("span", {class: "hg24av", style: "margin-right:10px"}, avatar20(nomYo20(), C.yo, 30), avatar20(iniPar20(), C.par, 30)), h("span", {style: "flex:1"}, N24("Con " + par, "With " + par)),
         h("span", {class: "mu"}, act ? N24("Actualizado " + act, "Updated " + act) : "")),
       h("div", {class: "row", style: "cursor:default"}, h("span", {style: "flex:1"}, "Compartir mis totales"), sw)),
     nota(estado),
