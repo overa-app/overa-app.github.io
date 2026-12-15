@@ -59,7 +59,7 @@ function alDia(d) {
     b.al_dia = g / dia;
     b.limite_dia = p / dias;
     b.ritmo_pct = p ? Math.round(100 * b.al_dia / b.limite_dia) : null;
-    b.color = d.sin_presupuesto ? "gris" : g > p || b.ritmo_pct > u.rojo ? "rojo" : b.ritmo_pct > u.ambar ? "ambar" : "verde";
+    b.color = d.sin_presupuesto || b.sin_presupuesto ? "gris" : g > p || b.ritmo_pct > u.rojo ? "rojo" : b.ritmo_pct > u.ambar ? "ambar" : "verde";
     b.marca = actual && p && g <= p && g > p * dia / dias ? dia / dias : null;   // triangulito: solo si vas por encima
   }
   return d;
@@ -110,7 +110,7 @@ function pildora(stack, b, tam) {
 
 function cifras(stack, b, tam) {
   // en inglés, cada importe con su £/€ delante («£269 / £600»); en español, como siempre («269 / 600 €»)
-  if (SIN_PPTO) { texto(stack, eur(b.gastado), Font.boldSystemFont(tam), C.texto); return; }   // r6 · sin presupuesto: solo lo gastado
+  if (SIN_PPTO || b.sin_presupuesto) { texto(stack, eur(b.gastado), Font.boldSystemFont(tam), C.texto); return; }   // r6 · sin presupuesto: solo lo gastado
   texto(stack, EN ? eur(b.gastado) : miles(b.gastado), Font.boldSystemFont(tam), b.gastado > b.presupuesto ? C.exceso : C.texto);
   texto(stack, " / " + eur(b.presupuesto), Font.systemFont(tam - 4), C.tenue);
 }
@@ -120,10 +120,10 @@ function fila(w, b, ancho, grande) {
   const f = w.addStack(); f.layoutHorizontally(); f.centerAlignContent();
   if (!b.sinNombre) texto(f, nombreDe(b), Font.semiboldSystemFont(grande ? 15 : 14), C.texto);   // sin conjunta, sin rótulo (como en Mes)
   if (O.dia) { if (!b.sinNombre) f.addSpacer(6); pildora(f, b, grande ? 12 : 11); }
-  if (O.limite && !SIN_PPTO) { f.addSpacer(5); texto(f, (EN ? "limit " : "límite ") + eur(b.limite_dia), Font.systemFont(grande ? 12 : 11), C.tenue); }   // r10b: también el clásico, con moneda (decisión de la Diseñadora)
+  if (O.limite && !SIN_PPTO && !b.sin_presupuesto) { f.addSpacer(5); texto(f, (EN ? "limit " : "límite ") + eur(b.limite_dia), Font.systemFont(grande ? 12 : 11), C.tenue); }   // r10b: también el clásico, con moneda (decisión de la Diseñadora)
   f.addSpacer();
   const c = f.addStack(); c.bottomAlignContent(); cifras(c, b, grande ? 17 : 16);
-  if (SIN_PPTO) return;   // r6 · sin presupuesto no hay barra
+  if (SIN_PPTO || b.sin_presupuesto) return;   // r6 · sin presupuesto no hay barra (r26 · F1: tampoco en la cuenta que está «sin poner»)
   w.addSpacer(grande ? 3 : 1);
   const img = w.addImage(dibujarBarra(ancho, grande ? 12 : 10, b.gastado, b.presupuesto, C[b.color], b.marca));
   img.imageSize = new Size(ancho, (grande ? 12 : 10) + TRI);
@@ -231,7 +231,7 @@ else if (!d || !d.barras) {
       if (!b.sinNombre) texto(l, nombreDe(b), Font.semiboldSystemFont(12), C.texto); l.addSpacer(); if (O.dia) pildora(l, b, 10);
       w.addSpacer(3);
       const c = w.addStack(); c.bottomAlignContent(); cifras(c, b, 14); c.addSpacer();
-      if (SIN_PPTO) return;   // r6 · sin presupuesto no hay barra
+      if (SIN_PPTO || b.sin_presupuesto) return;   // r6 · sin presupuesto no hay barra
       w.addSpacer(1);
       const img = w.addImage(dibujarBarra(W, 8, b.gastado, b.presupuesto, C[b.color], b.marca));
       img.imageSize = new Size(W, 8 + TRI);
@@ -291,7 +291,7 @@ function pintarV2(w, d) {
   const todas = {};
   for (const b of d.barras) {
     const conj = b.nombre === "Conjunta (total)", f = conj ? 0.5 : 1, k = b.nombre === "Personal" ? "personal" : conj ? "conjunta" : "global";
-    const gv = b.gastado * f, pv = sinP ? null : b.presupuesto * f, gf = (b.fijos || 0) * f, mf = b.fijos_media == null ? null : b.fijos_media * f;
+    const gv = b.gastado * f, pv = sinP || b.sin_presupuesto ? null : b.presupuesto * f, gf = (b.fijos || 0) * f, mf = b.fijos_media == null ? null : b.fijos_media * f;
     const sv = (b.serie || []).map((x) => x * f), sf = (b.serie_fijos || []).map((x) => x * f);
     const g = mide === "fijos" ? gf : mide === "total" ? gv + gf : gv, t = mide === "fijos" ? (mf > 0.5 ? mf : null) : mide === "total" ? (pv == null ? null : pv + gf) : pv;
     const serie = mide === "fijos" ? sf : mide === "total" ? sv.map((x, i) => x + (sf[i] || 0)) : sv;

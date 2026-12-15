@@ -533,7 +533,7 @@ function alEvento(id, d) {
 // datos de ejemplo: entrar (desde Ajustes o la bienvenida) y salir. Van aparte (Gastos/demo/): tus datos no se tocan
 function entrarDemo(conj) { clearTimeout(tG); hostEnviar("gastos://demo?conjunta=" + (conj ? 1 : 0) + "&idioma=" + (AJ.idioma === "en" ? "en" : "es") + "&moneda=" + MON); }
 function salirDemo() { hostEnviar("gastos://salirdemo"); }
-const VERSION = "Overa 2026.12.11-6";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
+const VERSION = "Overa 2026.12.15-1";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
 // Orden dentro de un mismo día (el banco solo manda la fecha): 1) la hora, si la hay; 2) en Revolut, su identificador,
 // que crece con el tiempo (comprobado: nunca contradice las fechas); 3) cuándo apareció al actualizar («visto»):
 // si refrescas y salen 2 nuevos, esos van por encima de los que ya estaban.
@@ -1000,6 +1000,8 @@ function presupuestos(mm) {
   if (fijados.length) { const f = AJ.presupuestos[fijados[fijados.length - 1]]; for (const k of ["personal", "conjunta"]) if (f[k] != null) p[k] = f[k]; }
   if (!HAY_CONJ) p.conjunta = 0;
   p.global = p.personal + p.conjunta / 2;
+  // r26 · F1: con conjunta, uno de los dos puede estar «sin poner» (0): esa cuenta va sin presupuesto y no hay presupuesto global
+  if (HAY_CONJ && (p.personal > 0) !== (p.conjunta > 0)) { p.parcial = true; p.global = 0; }
   return p;
 }
 function totales(mm) {   // lo variable (lo que mide el presupuesto) y, aparte, los fijos
@@ -1045,6 +1047,13 @@ function barrasPresupuesto(mm) {
   const card = h("div", {class: "card"});
   // r11b · D-2 (opción 2): cada cifra redondeada por su cuenta (sin reparto del resto)
   for (const [n, g, pp] of [["Personal", t.per, p.personal], ["Conjunta", t.con / 2, p.conjunta / 2]].slice(0, HAY_CONJ ? 2 : 1)) {   // conjunta: tu mitad
+    // r26 · F1: la cuenta «sin poner», con la fila neutra de cuando no hay presupuesto (pastilla gris, lo gastado y su barra en azul)
+    if (!(pp > 0)) { const mx = Math.max(1, t.per, t.con / 2), dia0 = mm === MES_HOY ? hoy.getDate() : diasMes(mm);
+      card.append(h("div", {class: "pr2", style: "cursor:pointer", onclick: () => verMes(n, (m2) => (m) => mesDe(m) === m2 && esVariable(m) && (n === "Personal" ? m.grupo !== "conjunta" : m.grupo === "conjunta"))},
+        h("div", {class: "pr2c"}, h("span", {class: "nm"}, n === "Conjunta" ? "Conjunta (½)" : n), h("span", {class: "pil gris"}, miles(Math.max(0, g) / dia0) + (" " + MS + "/día")),
+          h("span", {class: "gs2"}, enIngles() ? h("span", {}, MS) : null, h("b", {}, miles(g)), enIngles() ? null : h("span", {}, (" " + MS)))),
+        h("div", {class: "pbw"}, h("div", {class: "pb2"}, h("div", {style: `width:${Math.max(0, g) / mx * 100}%;background:${n === "Personal" ? "var(--per)" : "#93A5F5"}`})))));
+      continue; }
     const ritmo = ritmoDe(g, pp, mm), est = colorPct(g, pp, ritmo), col = `var(--${est})`;
     const pas = g > pp;
     const barra = h("div", {class: "pb2"});
@@ -1258,7 +1267,7 @@ function vEvolucion0() {   // r7b: la de antes; la nueva («Ver por») está en 
     ids.gfij = [...ids.alq, ...ids.far, ...ids.otr]; ids.gvar = [...ids.var];
     // la raya usa los fijos del propio mes (también en el mes en curso), como Resumen
     const fTot = fk.alq + fk.far + fk.otr, fEsp = fTot;
-    const lim = !p ? null : vistaEvo === "variables" ? p.global : vistaEvo === "global" ? p.global + fEsp : null;
+    const lim = !p || p.parcial ? null : vistaEvo === "variables" ? p.global : vistaEvo === "global" ? p.global + fEsp : null;
     const gtot = per + con + fTot, glim = p ? p.global + fEsp : 0;
     return {mm, capas, ids, tot: capas.reduce((a, [, v]) => a + v, 0), lim, gtot, glim};
   });
@@ -4115,7 +4124,7 @@ function vSugerencias0() {   // r7b: la de antes; la nueva (S-3) está en fuente
   const tl = tarjetaLorenz(); if (tl) out.push(tl);
   // ritmo del mes en curso (sin cifra de ahorro)
   const p = presupuestos(MES_HOY), tt = totales(MES_HOY), dia = hoy.getDate(), dias = diasMes(MES_HOY);
-  if (p) {
+  if (p && !p.parcial) {
     const queda = p.global - tt.glob, porDia = queda / (dias - dia + 1), proy = tt.glob / dia * dias, malo = dia >= 5 && proy > p.global;
     out.push(h("div", {class: "card", style: malo ? "border:1.5px solid #F3B2B2" : ""}, h("div", {class: "b", style: "font-size:14px"}, (malo ? "🚨 " : "🧭 ") + nomMes(MES_HOY) + ": " + (queda >= 0 ? `puedes gastar ${eur(porDia)} al día` : `te has pasado ${eur(-queda)}`)),
       h("div", {class: "xs mu", style: "margin-top:2px"}, `Llevas ${eur(tt.glob)} de ${eur(p.global)}` + (HAY_CONJ ? " (global)." : ".") + (dia >= 5 ? ` A este ritmo acabarías en ${eur(proy)}.` : ""))));
@@ -4136,7 +4145,13 @@ const mesMas = (mm, d) => { const [y, n] = mm.split("-").map(Number), t = new Da
 // Horizonte de la app (Proyección, Ideas y cualquier «hasta …»): un año desde el primer mes completo de datos.
 // Datos desde el 8 sep 2026 → primer mes completo oct 2026 → hasta sep 2027. Nunca antes del mes en curso.
 const MES_INICIO = MES_PARCIAL ? mesMas(MES_PARCIAL, 1) : DATOS_DESDE ? DATOS_DESDE.slice(0, 7) : MES_HOY;
-const FIN_PROY = [mesMas(MES_INICIO, 11), MES_HOY].sort().pop();
+// r26 · D: en las instalaciones nuevas (reglas_genericas) el horizonte va con el mes en curso: éste y los 8 siguientes (9 meses: con los 3
+// meses reales de antes, las 12 columnas de siempre). Es lo mismo que ya veía quien empezaba con 3 meses de historial; pero con la
+// regla de arriba, a quien el banco le da más de un año se le acababa en el mes en curso («Previsto dic–dic»). Las de antes, igual.
+// HORIZ26 = 12 daría un año entero (15 columnas): las cifras de la gráfica se pisan a 375 y a 390, así que queda pendiente de decidir
+// (window.HORIZ26 solo existe en las capturas que comparan las dos opciones).
+const HORIZ26 = +window.HORIZ26 || 9;
+const FIN_PROY = CFG.reglas_genericas === true ? mesMas(MES_HOY, HORIZ26 - 1) : [mesMas(MES_INICIO, 11), MES_HOY].sort().pop();
 const FIN_VIEJO = "2027-08";   // el «hasta» fijo de antes: lo guardado con ese valor era el de por defecto y pasa a ser el final
 const mesAno = (mm) => corto(mm) + " " + mm.slice(0, 4);   // «ago 2027», nunca «ago 27» (parece una fecha)
 const mesesHasta = (a, b) => { const o = []; for (let m = a; m <= b; m = mesMas(m, 1)) o.push(m); return o; };
@@ -4849,7 +4864,8 @@ function construye() {
     // r20 · con los totales de la pareja (hogar_pareja.json), en Evolución y Proyección van los avatares y el menú Yo / Hogar
     const yo = hogarHay20() && tabHogar20() && !enEjer ? botonHogar20() : hogarHay20() && !nav && !enEjer ? botonJ20() : tab === "evolucion" && !enEjer ? h("button", {"aria-label": "Ajustes", style: "flex:none;width:34px;height:34px;border-radius:17px;border:0;padding:0;background:linear-gradient(#A6ADBD,#7D8496);color:#fff;font-weight:600;font-size:15px;display:flex;align-items:center;justify-content:center;cursor:pointer",
       onclick: () => abrir({t: "ajustes"})}, (AJ.nombre || YO.nombre || "").trim().charAt(0).toUpperCase()   // r9b · D-5: la inicial del nombre que diste; sin nombre, el icono de persona
-        || h("span", {style: "display:flex", html: '<svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 20.5c.8-4 3.8-6.3 7.5-6.3s6.7 2.3 7.5 6.3z"/></svg>'})) : null;
+        || h("span", {style: "display:flex", html: '<svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 20.5c.8-4 3.8-6.3 7.5-6.3s6.7 2.3 7.5 6.3z"/></svg>'}))
+      : tab === "proyeccion" && !enEjer ? botonJ20() : null;   // r26 · D-6: en Proyección, la inicial con su desplegable «Yo / Ajustes» (como en Mes)
     if (enHogar20()) sub = "Hogar";
     cabN = [h("div", {class: "hrow"}, h("h1", {}, titulo, pillDemo()), nav && hogarHay20() && !enEjer ? h("span", {style: "display:flex;align-items:center;gap:10px;flex:none"}, nav, botonJ20()) : nav || yo),   /* r21 · con pareja, tu inicial también junto al mes */ ...(enEjer ? [] : lineasHogar20()), ...(enEjer ? [] : [sync])];
     cuerpo = enEjer ? {gastos: () => vRevision(), ingresos: vIngresos, internos: vRevisionInternos, cuentas: vCuadre}[ejer]()
@@ -5595,10 +5611,10 @@ P["10"] = () => {
   const p = AJ.presupuestos[MES_HOY], bs = bancosOk().map((b) => b.banco).join(", ");
   const filas = [fila("", t("10.bancos"), `<span class="mu" style="font-size:15px">${esc(bs)}</span>`)];
   if (tienePareja() && HAY_CONJ) filas.push(fila("", t("10.conj"), `<span class="mu" style="font-size:15px">${esc(t("10.conj2", {n: nombrePareja()}))}</span>`));
-  // «Personal 600 · Conjunta 1.175» (en español sin «€», como se aprobó, para que quepa en la fila; en inglés con £ delante, «Personal £600 · Joint £1,175»).
-  // El rótulo «Presupuesto» no se corta (.ppto) y, si las cifras no caben, la letra baja hasta 13 (en pintarOnb)
-  const cif = (n) => ONB_EN() ? eurO(n) : miles(n);
-  const txP = p ? (HAY_CONJ ? t("10.per") + " " + cif(p.personal) + " · " + t("10.con") + " " + cif(p.conjunta / 2) : eurO(p.personal)) : t("10.sinppto");
+  // r26 · F6: «Personal 750 € · Conjunta 950 €», con la moneda y el mismo formato de importe en los dos idiomas («Personal £800 · Joint £1,175»).
+  // r26 · F1: el que no tiene cifra, «–» (sin poner). El rótulo «Presupuesto» no se corta (.ppto) y, si no cabe, la letra baja hasta 13 (en pintarOnb)
+  const cif = (n) => n > 0 ? eurO(n) : "–";   // («sin poner» no cabe en la fila de un iPhone estrecho: una raya, como las celdas vacías del resto de la app)
+  const txP = p && (p.personal > 0 || p.conjunta > 0) ? (HAY_CONJ ? t("10.per") + " " + cif(p.personal) + " · " + t("10.con") + " " + cif(p.conjunta / 2) : eurO(p.personal)) : t("10.sinppto");
   filas.push(fila("", t("10.ppto"), `<span class="mu" style="font-size:15px">${esc(txP)}</span>`, "ppto"));
   return `${nav(0)}<div class="cu" style="padding-top:40px">   <!-- r23 · C-1: «Todo listo» también tiene ‹ (y se puede volver deslizando) -->
   <div style="width:92px;height:92px;border-radius:46px;background:var(--verde);margin:0 auto 22px;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 24px rgba(40,167,69,.3)">${visto("#fff", 46)}</div>
@@ -5693,7 +5709,8 @@ function pintarOnb(arriba) {
     + (toastOnb ? `<div class="toast on">${visto("#34C759", 14)} ${esc(toastOnb)}</div>` : "");
   // el logo grande de la hoja «Autoriza en…» con las esquinas del prototipo
   const lg = raiz.querySelector('.logo[data-g]'); if (lg) { lg.style.borderRadius = "15px"; lg.style.fontSize = "30px"; }
-  for (const v of raiz.querySelectorAll(".row.ppto .mu")) for (let f = 15; f > 13 && v.scrollWidth > v.clientWidth; f--) v.style.fontSize = (f - 1) + "px";
+  // (r26 · F6: con la moneda es más largo; en un iPhone estrecho la letra baja hasta 11,5 para que se lea entero)
+  for (const v of raiz.querySelectorAll(".row.ppto .mu")) for (let f = 15; f > 11.5 && v.scrollWidth > v.clientWidth; f -= 0.5) v.style.fontSize = (f - 0.5) + "px";
   // onb2 · garantías de la pantalla 4: cada una en una línea de 30 px; en pantallas estrechas (iPhone mini/SE, en inglés) la letra baja hasta 12,5 en vez de partirse
   for (const v of raiz.querySelectorAll(".lista2.ajusta > div")) { v.style.whiteSpace = "nowrap"; for (let f = 14; f > 12.5 && v.scrollWidth > v.clientWidth; f -= .5) v.style.fontSize = (f - .5) + "px"; }
   raiz.scrollTop = arriba ? 0 : y;
@@ -5812,10 +5829,12 @@ const ACC = {
     if (p === "6") { if (tienePareja()) { if (a.conjuntas == null && a.conjunta == null) a.conjuntas = cuentasEncontradas().filter((c) => c.sugerida).map((c) => String(c.id)); return irA("7"); } return aPresupuesto(); }
     if (p === "7") return aPresupuesto();
     if (p === "8") {
-      const per = leeCifra((document.getElementById("oPer") || {}).value || ""), con = HAY_CONJ ? leeCifra((document.getElementById("oCon") || {}).value || "") : 0;
-      if (per == null || con == null) { delete AJ.presupuestos[MES_HOY]; a.ppto = null; return irA("9"); }
-      AJ.presupuestos[MES_HOY] = {personal: per, conjunta: con * 2}; a.ppto = {personal: per, conjunta: con};
-      pedir("config", {d: {presupuestos: {personal: per, conjunta: con * 2}}});
+      // r26 · F1: se guarda cada campo que tenga cifra; el que se deja vacío (o a 0) queda «sin poner» (antes, con uno vacío se perdían los dos)
+      const per = leeCifra((document.getElementById("oPer") || {}).value || ""), con = HAY_CONJ ? leeCifra((document.getElementById("oCon") || {}).value || "") : null;
+      const hayP = per > 0, hayC = HAY_CONJ && con > 0;
+      if (!hayP && !hayC) { delete AJ.presupuestos[MES_HOY]; a.ppto = null; return irA("9"); }
+      AJ.presupuestos[MES_HOY] = {personal: hayP ? per : 0, conjunta: hayC ? con * 2 : 0}; a.ppto = {personal: hayP ? per : null, conjunta: hayC ? con : null};
+      pedir("config", {d: {presupuestos: {personal: hayP ? per : 0, conjunta: hayC ? con * 2 : 0}}});
       return irA("9");
     }
     if (p === "9") return irA("10");
@@ -5921,11 +5940,11 @@ if (window.matchMedia) matchMedia("(prefers-color-scheme: dark)").addEventListen
 
 // --- miniaturas «Claro / Oscuro» (como Ajustes › Pantalla y brillo) con el fondo elegido: el mismo HTML en Ajustes y en «Hazla tuya»
 function miniTema(osc, k) {
-  const f = paletaDe(k || AJ.fondo), g = osc ? f.o : f.c, ac = f.ac[osc ? 1 : 0], card = osc ? "#1C1C1E" : "#fff", ln = osc ? "#3A3A3C" : "#E5E5EA", bajo = osc ? "#000" : "#F2F2F7";
+  const f = paletaDe(k || AJ.fondo), g = osc ? f.o : f.c, ac = f.ac[osc ? 1 : 0], card = osc ? "#1c1c1e" : "#ffffff", ln = osc ? "#3A3A3C" : "#E5E5EA", bajo = osc ? "#000" : "#F2F2F7";   // r26 · F5: en minúsculas, para que el modo oscuro de la app no les cambie el color (salían al revés)
   const id = "mt" + (osc ? 1 : 0) + (k || AJ.fondo || "azul");
   return `<svg width="62" height="118" viewBox="0 0 62 118" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${g[0]}"/><stop offset=".45" stop-color="${g[2]}"/><stop offset="1" stop-color="${bajo}"/></linearGradient></defs>
-  <rect x=".5" y=".5" width="61" height="117" rx="11" fill="url(#${id})" stroke="${osc ? "#3A3A3C" : "#D1D1D6"}"/>
-  <rect x="7" y="13" width="26" height="5" rx="2.5" fill="${osc ? "#fff" : "#000"}"/>
+  <rect x=".5" y=".5" width="61" height="117" rx="11" fill="url(#${id})" stroke="${osc ? "#3A3A3C" : "#d1d1d6"}"/>
+  <rect x="7" y="13" width="26" height="5" rx="2.5" fill="${osc ? "#ffffff" : "#000"}"/>
   <rect x="7" y="25" width="48" height="30" rx="6" fill="${card}"/><rect x="11" y="31" width="22" height="3" rx="1.5" fill="${osc ? "#8E8E93" : "#C7C7CC"}"/>
   <rect x="11" y="39" width="40" height="4" rx="2" fill="${ln}"/><rect x="11" y="39" width="24" height="4" rx="2" fill="#30C759"/><rect x="11" y="47" width="40" height="4" rx="2" fill="${ln}"/><rect x="11" y="47" width="15" height="4" rx="2" fill="${f.per[osc ? 1 : 0]}"/>
   <rect x="7" y="60" width="48" height="26" rx="6" fill="${card}"/><circle cx="14" cy="67" r="3" fill="${ac}"/><rect x="20" y="65.5" width="28" height="3" rx="1.5" fill="${ln}"/><circle cx="14" cy="79" r="3" fill="${ac}"/><rect x="20" y="77.5" width="22" height="3" rx="1.5" fill="${ln}"/>
@@ -6209,7 +6228,7 @@ const NOM_MIDE = {variable: "GASTO VARIABLE", total: "GASTO TOTAL", fijos: "FIJO
 function vistaWidget(W, tam) {
   W = opcW7(W); tam = tam || "mediano";
   const sinP = !presupuestos(MES_HOY);   // r7b · sin presupuesto (bienvenida › «Ahora no»): nunca «0 €»; lo gastado y «Sin presupuesto»
-  if (W.estilo === "barras" && W.mide === "variable" && !sinP) return vistaWidgetR6(W, tam);   // W-1 tal cual r6
+  if (W.estilo === "barras" && W.mide === "variable" && !sinP && !presupuestos(MES_HOY).parcial) return vistaWidgetR6(W, tam);   // W-1 tal cual r6 (r26 · F1: con una cuenta «sin poner», el dibujo general, que ya sabe pintar una cuenta sin tope)
   const en = enIngles(), osc = W.tema === "oscuro" || (W.tema === "auto" && temaOscuro()), pal = paletaDe(AJ.fondo), ac = pal.ac[osc ? 1 : 0];
   const bg = W.color === "app" ? `linear-gradient(180deg,${(osc ? pal.o : pal.c)[0]},${(osc ? pal.o : pal.c)[2]})` : osc ? "#1C1C1E" : "#fff";
   const tx = osc ? "#fff" : "#000", te = osc ? "#98989D" : "#8E8E93", pista = osc ? "#3A3A3C" : "rgba(118,118,128,.14)";
@@ -6480,7 +6499,8 @@ function grafR7(cfg) {
     const totM = Object.fromEntries(ms.map((mm) => [mm, series.reduce((a, s) => a + Math.max(0, s.vals[mm] || 0), 0)]));
     const tot = ms.reduce((a, mm) => a + totM[mm], 0) || 1, mx = Math.max(1, ...ms.map((mm) => Math.max(totM[mm], (cfg.lim || {})[mm] || 0, cfg.ingEscala ? (cfg.ing || {})[mm] || 0 : 0))) * 1.16;
     // se quedan con nombre propio las que pesan ≥ 6 % y miden de media ≥ 16 px (caben sus números), hasta 5; el resto, a «Otros»
-    const orden = series.map((s) => ({s, tot: sumS(s, ms), alto: ms.reduce((a, mm) => a + Math.max(0, s.vals[mm] || 0), 0) / ms.length / mx * G7_H})).sort((a, b) => b.tot - a.tot);
+    const E = cfg.escala25 ? escala25(ms, cfg.escala25, cfg.escalaSaldo25) : null;   // r25 · con la escala común, lo que de verdad va a medir
+    const orden = series.map((s) => ({s, tot: sumS(s, ms), alto: ms.reduce((a, mm) => a + Math.max(0, s.vals[mm] || 0), 0) / ms.length * (E ? E.k : G7_H / mx)})).sort((a, b) => b.tot - a.tot);
     // r12 · C-3+: como mucho 4 con nombre (+ «Otras»). En Saldo, hasta 6 cuentas no se esconde ninguna (I-11, incoherencia 3)
     const saldo6 = /^saldo/.test(id) && series.length <= 6, maxN = saldo6 ? 6 : 4;
     const quedan = []; for (const o of orden) if (quedan.length < maxN && (saldo6 || (o.tot / tot >= G7_PCT && o.alto >= G7_MIN))) quedan.push(o.s.k);
@@ -6537,21 +6557,26 @@ function grafR7(cfg) {
   const reescala = (animar) => {
     const i0 = Math.round(sc.scrollLeft / colW()); ini = Math.max(0, Math.min(n - vis, i0)); G7.sc[id] = ini;
     const vs = [...card.querySelectorAll(".g7c")].slice(ini, ini + vis);
-    const mx = Math.max(1, ...vs.map((c) => Math.max(+c.dataset.t, +c.dataset.l, cfg.ingEscala ? +c.dataset.i : 0))) * 1.24, k = G7_H / mx;
+    // r25 · en Evolución, Gastos, Ingresos, Ahorro y Saldo con la misma escala (escala25): 800 € miden lo mismo en todas, y el cero
+    // cae a la misma altura (si Ahorro tiene meses en negativo, las demás suben la base lo mismo que sube su cero)
+    const E = cfg.escala25 ? escala25(vs.map((c) => c.dataset.mm), cfg.escala25, cfg.escalaSaldo25) : null, cero = E ? E.cero : 0;
+    const mx = Math.max(1, ...vs.map((c) => Math.max(+c.dataset.t, +c.dataset.l, cfg.ingEscala ? +c.dataset.i : 0))) * 1.24, k = E ? E.k : G7_H / mx;
+    { const cc = card.querySelector(".g7cols"); cc.classList.toggle("c25", cero > 0); cc.style.setProperty("--cero", cero + "px"); }
     // r9 H-6: la cifra de la raya va centrada sobre su columna; si en lo que se ve todas difieren menos de un 1 %, una sola, al final
     const lvs = vs.map((c) => c.querySelector(".g7lv")).filter(Boolean), lvV = lvs.map((x) => +x.dataset.v), unaSola = lvs.length > 1 && (Math.max(...lvV) - Math.min(...lvV) < 5 || Math.max(...lvV) <= Math.min(...lvV) * 1.01);   // r11a · H-6: también si cambia menos de 5 €
     // r11a · H-6: si no es una sola, cada tramo de meses seguidos que cambia menos de 5 € lleva una sola cifra (la del primero del tramo)
     const oculta = new Set(); if (!unaSola) { let ref = null; lvs.forEach((x) => { const v = +x.dataset.v; if (ref != null && Math.abs(v - ref) < 5) oculta.add(x); else ref = v; }); }
     card.querySelectorAll(".g7lv").forEach((x) => { const fin = unaSola && x === lvs[lvs.length - 1]; x.classList.toggle("fin", fin); x.style.visibility = (unaSola && !fin) || oculta.has(x) ? "hidden" : ""; });
     card.querySelectorAll(".g7c").forEach((c) => { c.querySelectorAll(".g7s").forEach((s) => { const hh = +s.dataset.v * k; s.style.height = Math.max(3, hh) + "px"; s.classList.toggle("chico", hh < 11); s.classList.toggle("mini", hh >= 11 && hh < G7_MIN); });
-      c.querySelectorAll(".g7l").forEach((l) => { l.style.bottom = (+l.dataset.v * k) + "px"; });
+      c.style.paddingBottom = cero ? cero + "px" : "";
+      c.querySelectorAll(".g7l").forEach((l) => { l.style.bottom = (+l.dataset.v * k + cero) + "px"; });
       // cifra del presupuesto: encima de la raya si no pisa el total de la barra; si no, debajo (solo si ahí no hay barra); si tampoco, no se pone
       const lv = c.querySelector(".g7lv"); if (lv) { const bH = [...c.querySelectorAll(".g7s")].reduce((a, x) => a + parseFloat(x.style.height || 0), 0), y = +lv.dataset.v * k;
         const tot = [bH + 2, bH + 21], cruza = (a, b) => a[0] < b[1] && b[0] < a[1];
         const libre = (a) => a[0] >= bH && !cruza(a, tot);   // ni sobre la barra ni sobre su total
         const pos = libre([y + 1, y + 15]) ? y + 2 : libre([y - 15, y - 1]) ? y - 14 : Math.max(y + 2, bH + 22);   // si no, encima del total
-        lv.style.bottom = pos + "px"; }
-      c.querySelectorAll("[data-iv]").forEach((x) => { x.style[x.dataset.prop || "bottom"] = (+x.dataset.iv * k) + "px"; }); });
+        lv.style.bottom = (pos + cero) + "px"; }
+      c.querySelectorAll("[data-iv]").forEach((x) => { x.style[x.dataset.prop || "bottom"] = (+x.dataset.iv * k + (x.dataset.prop ? 0 : cero)) + "px"; }); });
     // r8 · cifras de los trozos chicos (van fuera, en el hueco entre columnas): en la última columna, a la izquierda (a la derecha
     // las cortaría el borde); las que caen en el mismo hueco se separan en vertical 11 px como mínimo, y llevan fondo de tarjeta
     // por si rozan la barra de al lado: todas se leen
@@ -6618,7 +6643,9 @@ function g7Ley(modo) {
 .g7sc::-webkit-scrollbar{display:none}
 .g7in{width:calc((100% + 14px) * var(--n) / var(--vis) - 14px)}
 .g7cols{isolation:isolate;display:flex;gap:14px;align-items:flex-end;height:${G7_H + 30}px;border-bottom:1px solid #D1D1D6;position:relative}
-.g7c{flex:1;min-width:0;height:100%;position:relative;display:flex;align-items:flex-end;scroll-snap-align:start}
+.g7c{flex:1;min-width:0;height:100%;position:relative;display:flex;align-items:flex-end;scroll-snap-align:start;box-sizing:border-box}
+.g7cols.c25{border-bottom-color:transparent!important}.g7cols.c25::before{content:"";position:absolute;left:0;right:0;bottom:var(--cero,0);border-top:1px solid #D1D1D6;z-index:-1}
+html.oscuro .g7cols.c25::before{border-top-color:#48484A}
 .g7p{flex:1;display:flex;flex-direction:column;align-items:stretch;position:relative}
 .g7t{text-align:center;font-size:13px;font-weight:700;margin:0 auto 3px;width:max-content;padding:0 3px;border-radius:4px;background:var(--card);position:relative;z-index:3}   /* r9 B-4: la raya no cruza el total */.g7c.cur .g7t{color:var(--te)}
 .g7b{display:flex;flex-direction:column;border-radius:6px 6px 0 0;overflow:visible}
@@ -6703,7 +6730,7 @@ function seriesR7(dim, vista, filtro) {
 }
 function limR7(vista, dim) {
   if (vista === "fijos" || !["tipo", "persconj", "total"].includes(dim) || R7.solo) return null;
-  const L = {}; for (const mm of mesesR7()) { const p = presupuestos(mm); if (!p) continue; L[mm] = p.global + (vista === "global" ? totales(mm).fijo.glob : 0); } return L;
+  const L = {}; for (const mm of mesesR7()) { const p = presupuestos(mm); if (!p || p.parcial) continue; L[mm] = p.global + (vista === "global" ? totales(mm).fijo.glob : 0); } return L;
 }
 var R7MENU_N = 0; const menuR7 = (valor, opts, actual, fn) => menuEvo(valor, opts, actual, (v) => { fn(v); G7.desg = null; }, "r7m" + (R7MENU_N++ % 2));
 function vEvolucion() {
@@ -6787,7 +6814,7 @@ function datosIdeasR7() {
   filas.forEach((x) => { x.dif = x.md ? (x.v - x.md) / x.md : 0; });
   const t = totales(MES_HOY), p = presupuestos(MES_HOY), dia = hoy.getDate(), dias = diasMes(MES_HOY);
   const mdTot = MEDIA3.length ? MEDIA3.reduce((a, mm) => a + totales(mm).glob, 0) / MEDIA3.length * pr : null;
-  return {filas, coms: Object.entries(coms).sort((a, b) => b[1] - a[1]), t, p, dia, dias, mdTot, pend: pendientesRevision(), ahorro: ideasAhorroR7()};
+  return {filas, coms: Object.entries(coms).sort((a, b) => b[1] - a[1]), t, p: p && !p.parcial ? p : null, dia, dias, mdTot, pend: pendientesRevision(), ahorro: ideasAhorroR7()};
 }
 const ICOC = (c) => h("span", {style: `width:26px;height:26px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;font-size:15px;background:${(ICO_COL[c] || "#8E8E93")}22`}, ICONO[c] || "•");
 // S-1 · tarjeta de destacado: cabecera de color, una frase con la cifra y la comparación «este mes / tu media» en dos barras con números
@@ -6873,7 +6900,7 @@ function selector8() {
   return null;   // T-5: sin selector arriba (las otras vistas, en filas debajo)
 }
 // ---- gráfica con signo (Ahorro): deslizable como las demás, verde arriba / rojo abajo, % de ahorro bajo el mes
-function grafSigno8(meses, vals, sub) {
+function grafSigno8(meses, vals, sub, esc25) {   // r25 · esc25: "yo" | "hogar" → la escala común de Evolución
   const n = meses.length, vis = 4, id = "ah";
   const cols = meses.map((mm, i) => { const v = vals[i], cur = mm === MES_HOY;
     return `<div class="g8c${cur ? " cur" : ""}" data-v="${v}"><b class="g8n">${(v >= 0 ? "+" : "−") + miles(Math.abs(v))}</b><i class="g8b ${v >= 0 ? "p" : "n"}"></i></div>`; }).join("");
@@ -6883,8 +6910,10 @@ function grafSigno8(meses, vals, sub) {
   const sc = card.querySelector(".g7sc"), colW = () => sc.querySelector(".g8c").getBoundingClientRect().width + 14;
   let ini = G7.sc[id] != null ? G7.sc[id] : Math.max(0, n - vis);
   const reescala = (anim) => { ini = Math.max(0, Math.min(n - vis, Math.round(sc.scrollLeft / colW()))); G7.sc[id] = ini;
-    const vs = vals.slice(ini, ini + vis), pos = Math.max(0, ...vs), neg = Math.max(0, ...vs.map((v) => -v)), H = 200, tot = (pos + neg) * 1.25 || 1, cero = neg / tot * H + (neg ? 22 : 0);
-    card.querySelectorAll(".g8c").forEach((c) => { const v = +c.dataset.v, hh = Math.max(3, Math.abs(v) / tot * H), b = c.querySelector(".g8b"), t = c.querySelector(".g8n");
+    const vs = vals.slice(ini, ini + vis), pos = Math.max(0, ...vs), neg = Math.max(0, ...vs.map((v) => -v)), H = 200, tot = (pos + neg) * 1.25 || 1;
+    const E = esc25 ? escala25(meses.slice(ini, ini + vis), esc25, "ahorro") : null, k = E ? E.k : H / tot, cero = E ? E.cero : neg / tot * H + (neg ? 22 : 0);
+    if (E) card.querySelector(".g8cols").style.height = E.abajo && cero ? (244 + cero) + "px" : "";   // r25 · «abajo»: crece hacia abajo
+    card.querySelectorAll(".g8c").forEach((c) => { const v = +c.dataset.v, hh = Math.max(3, Math.abs(v) * k), b = c.querySelector(".g8b"), t = c.querySelector(".g8n");
       b.style.height = hh + "px"; b.style.bottom = (v >= 0 ? cero : cero - hh) + "px"; t.style.bottom = (v >= 0 ? cero + hh + 3 : cero - hh - 17) + "px"; });
     card.querySelector(".g8cols").style.setProperty("--cero", cero + "px"); card.classList.toggle("anima", !!anim); };
   let t0; sc.addEventListener("scroll", () => { clearTimeout(t0); t0 = setTimeout(() => reescala(true), 110); }, {passive: true});
@@ -6912,7 +6941,7 @@ function vistaGastos8(cab0) {
   } else if (R8.t1 === "b") {   // dos desplegables iguales: «Mostrar» y «Ver por»
     cab.push(h("span", {class: "mu", style: "font-size:13px"}, "Mostrar"), menuR7(MOS.find(([k]) => k === vistaEvo)[1], MOS, vistaEvo, (v) => { vistaEvo = v; G7.aislar = {}; }), h("span", {style: "flex:1"}), ...menuVer);
   } else cab.push(...menuVer);
-  const card = grafR7({id, meses: ms, series, orden: ver !== "tipo", neto: ver === "cuenta" || ver === "banco", lim: limR7(vistaEvo, ver), limNombre: vistaEvo === "global" ? "Presupuesto + fijos" : "Presupuesto",
+  const card = grafR7({id, escala25: "yo", meses: ms, series, orden: ver !== "tipo", neto: ver === "cuenta" || ver === "banco", lim: limR7(vistaEvo, ver), limNombre: vistaEvo === "global" ? "Presupuesto + fijos" : "Presupuesto",
     otros: vistaEvo === "fijos" ? "Otros fijos" : ver === "categoria" ? "Otras categorías" : "Otros", colorOtros: vistaEvo === "fijos" ? "#E4E7F0" : "#D9DCE6", cab,
     alAislar: ver === "tipo" && vistaEvo === "global" ? (k) => { if (k !== "var" && k !== "fij") return false; G7.aislar = {}; ponV(k === "var" ? "variables" : "fijos"); return true; } : null,
     ing: R7.ing ? Object.fromEntries(ms.map((mm) => [mm, ingresosMes(mm)])) : null, ingModo: R7.ing, ingEscala: R7.ing === "E-8"});
@@ -6937,12 +6966,12 @@ function vistaIngresos8(cab0) {
   if (por === "categoria") { const vis = ms.slice(-4), conV = Object.values(S).filter((s) => vis.some((mm) => (s.vals[mm] || 0) > 0.5));
     if (conV.length <= 1) { const t = {k: "t", nombre: "Ingresos", color: "var(--verde)", vals: {}}; for (const s of Object.values(S)) for (const [mm, v] of Object.entries(s.vals)) t.vals[mm] = (t.vals[mm] || 0) + v; for (const k in S) delete S[k]; S.t = t; } }
   const cab = [...(cab0 || []), h("span", {class: "mu", style: "font-size:13px"}, "Ver por"), menuR7({total: "Total", cuenta: "Cuenta", categoria: "Categoría"}[por], [["total", "Total"], ["cuenta", "Cuenta"], ["categoria", "Categoría"]], por, (v) => { R8.verI = v; AJ.evo_ver_ing = v; guardar(); })];
-  return grafR7({id: "ing" + por, meses: ms, series: Object.values(S), cab, otros: por === "categoria" ? "Otras" : "Otros"});
+  return grafR7({id: "ing" + por, escala25: "yo", meses: ms, series: Object.values(S), cab, otros: por === "categoria" ? "Otras" : "Otros"});
 }
 function vistaAhorro8(cab0) {
   // r10b · D-2: Ahorro sale de las mismas cuentas que Resumen (ingresos + gastos, sin redondear antes): Ahorro = Resultado − Traspasos, al euro
   const R = datosResumen().D, ms = meses8(), vals = ms.map((mm) => ((R.ing || {})[mm] || 0) + ((R.gas || {})[mm] || 0));
-  const card = grafSigno8(ms, vals, (mm, i) => { const ing = (R.ing || {})[mm] || 0; return ing && mm !== MES_HOY ? Math.round(vals[i] / ing * 100) + " %" : ""; });   // el mes en curso, sin % (engañaría a mitad de mes)
+  const card = grafSigno8(ms, vals, (mm, i) => { const ing = (R.ing || {})[mm] || 0; return ing && mm !== MES_HOY ? Math.round(vals[i] / ing * 100) + " %" : ""; }, "yo");   // el mes en curso, sin % (engañaría a mitad de mes)
   if (!AHORRO_CUADRE && cab0 && cab0.length) card.prepend(h("div", {class: "evoCab"}, ...cab0));   // como antes de r21
   // r21 · «Ahorro al mes» con una «i» discreta: abre «Cómo cuadra con tu saldo» (una página, con los meses en columnas)
   // (oculto por ahora con AHORRO_CUADRE = false: sin título ni «i»; el código de la página sigue en r21.js para retomarlo)
@@ -6957,7 +6986,7 @@ function vistaSaldo8(cab0) {
   const cab = [...(cab0 || []), h("span", {class: "mu", style: "font-size:13px"}, "Ver por"), menuR7({cuenta: "Cuenta", banco: "Banco", total: "Total"}[por], [["cuenta", "Cuenta"], ["banco", "Banco"], ["total", "Total"]], por, (v) => { R8.verS = v; AJ.evo_ver_saldo = v; guardar(); })];
   const sinSaldo = Object.values(CUENTAS).filter((c) => !c.saldo).map(nomCta8);
   if (!Object.keys(S).length) return [h("div", {class: "card", style: "padding:14px;margin-top:12px;color:var(--te)"}, "Tu banco no da el saldo.")];
-  return [grafR7({id: "saldo" + por, meses: ms, series: Object.values(S), cab, otros: "Otras"}), h("div", {class: "xs mu", style: "margin:6px 6px 0"}, (HAY_CONJ ? "Dinero en tus cuentas el último día de cada mes (de la conjunta, tu mitad). El mes en curso, hoy." : "Dinero en tus cuentas el último día de cada mes. El mes en curso, hoy.")   /* r10a · H-7 */),
+  return [grafR7({id: "saldo" + por, escala25: "yo", escalaSaldo25: true, meses: ms, series: Object.values(S), cab, otros: "Otras"}), h("div", {class: "xs mu", style: "margin:6px 6px 0"}, (HAY_CONJ ? "Dinero en tus cuentas el último día de cada mes (de la conjunta, tu mitad). El mes en curso, hoy." : "Dinero en tus cuentas el último día de cada mes. El mes en curso, hoy.")   /* r10a · H-7 */),
     sinSaldo.length ? h("div", {class: "xs mu", style: "margin:4px 6px 0"}, "Sin saldo de: " + sinSaldo.join(", ")) : null,
     /* r21 · sin la nota «… saldría en negativo» (era para revisar nosotros): esa cuenta cuenta 0 */];
 }
@@ -6979,7 +7008,7 @@ function vEvolucion() {
   // Fijos) y Ahorro ninguna, así que en las demás se reserva arriba el hueco que falta para que la base de la gráfica caiga en el
   // mismo sitio que en Gastos (se mide antes de pintar el siguiente fotograma: no se ve ningún salto)
   requestAnimationFrame(() => { const c = document.querySelector("#vista .card.g7"); if (!c || c.querySelector(".t8hueco")) return; const g = c.querySelector(".g7cols, .g8cols"); if (!g) return;
-    const bot = g.getBoundingClientRect().bottom - c.getBoundingClientRect().top;
+    const bot = g.getBoundingClientRect().bottom - c.getBoundingClientRect().top - ceroDe25(g);   // r25 · el cero, no la base
     if (R8.tipo === "gastos") { R8.eje = bot; return; }
     const d = Math.round((R8.eje || 88 + G7_H + 30) - bot); if (d > 0) { const hu = h("div", {class: "t8hueco", style: `height:${d}px`}), cb = c.querySelector(".evoCab"); if (cb) cb.after(hu); else c.prepend(hu); } });   // r13 · VP-1: «Ver por» arriba y el hueco debajo
   out.push(...[v].flat());
@@ -7418,7 +7447,10 @@ const parMes20 = (mm) => { const x = HOGAR20 && HOGAR20.meses[mm]; return x && t
 const parVal20 = (mm, k) => { const x = parMes20(mm), v = x ? x[k] : null; return typeof v === "number" && isFinite(v) ? v : null; };
 // colores: conjunta lavanda (la de siempre); tú, menta; la pareja, melocotón ([claro, oscuro])
 // r23 · D-7: tú en azul, la pareja en rosa y la conjunta en gris (pasteles BP-3; en oscuro, un punto más hondos), también en las iniciales
-const COL20 = () => { const o = temaOscuro(); return {con: o ? "#9EA3AE" : "#C9CDD6", yo: o ? "#7FA6EC" : "#A7C1F4", par: o ? "#E78FB3" : "#F5B4CC"}; };
+// r26 · D-3: cada persona, su color en los dos móviles: quien creó el hogar (el código), en azul; quien lo escribió, en rosa
+const COL20 = () => { const o = temaOscuro(), az = o ? "#7FA6EC" : "#A7C1F4", ro = o ? "#E78FB3" : "#F5B4CC"; let b = false;
+  try { b = !!(HOGAR_EST24 && HOGAR_EST24.vinculado && HOGAR_EST24.rol === "B") && !(HOGAR20 && HOGAR20.ficticio); } catch (e) {}
+  return {con: o ? "#9EA3AE" : "#C9CDD6", yo: b ? ro : az, par: b ? az : ro}; };
 // ---- cabecera: avatares en lugar del círculo gris, con ⌄; al tocar, el menú Yo / Hogar (formato de los desplegables) y Ajustes
 const SVG_PERS20 = '<svg width="16" height="16" viewBox="0 0 24 24" fill="#111"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 20.5c.8-4 3.8-6.3 7.5-6.3s6.7 2.3 7.5 6.3z"/></svg>';
 function avatar20(txt, color, px) {
@@ -7514,19 +7546,19 @@ function vistaGastosHg20() {
   if (!MOS.some(([k]) => k === vistaEvo)) vistaEvo = "global";
   const ponV = (k) => { vistaEvo = k; AJ.evo_mostrar = k; guardar(); G7.desg = null; G7.aislar = {}; pintar(); };
   const {ms, falta, series} = gastosHogar20(vistaEvo);
-  const card = marcaFalta20(grafR7({id: "hgG" + vistaEvo, meses: ms, series, sinOtros: true, otros: "Otras"}), falta);
+  const card = marcaFalta20(grafR7({id: "hgG" + vistaEvo, escala25: "hogar", meses: ms, series, sinOtros: true, otros: "Otras"}), falta);
   card.prepend(h("div", {class: "seg segp t8b", style: "margin:0 0 10px"}, MOS.map(([k, t]) => h("button", {class: vistaEvo === k ? "on" : "", onclick: () => ponV(k)}, t))));
   return [card, nota20("La conjunta, entera. De lo personal de cada uno, solo el total del mes."), ...notasPar20(falta)];
 }
 function vistaIngresosHg20() {
   const {ms, falta, series} = ingresosHogar20();
-  const card = marcaFalta20(grafR7({id: "hgI", meses: ms, series, sinOtros: true, otros: "Otras"}), falta);
+  const card = marcaFalta20(grafR7({id: "hgI", escala25: "hogar", meses: ms, series, sinOtros: true, otros: "Otras"}), falta);
   return [card, nota20("Lo que cada uno mete en la conjunta es un traspaso dentro de casa: no cuenta."), ...notasPar20(falta)];
 }
 function vistaAhorroHg20() {
   const I = ingresosHogar20(), G = gastosHogar20("global"), ms = I.ms, falta = [...new Set([...I.falta, ...G.falta])];
   const ing = (mm) => sumaMes20(I.series, mm), vals = ms.map((mm) => falta.includes(mm) ? 0 : ing(mm) - sumaMes20(G.series, mm));
-  const card = grafSigno8(ms, vals, (mm, i) => !falta.includes(mm) && ing(mm) && mm !== MES_HOY ? Math.round(vals[i] / ing(mm) * 100) + " %" : "");
+  const card = grafSigno8(ms, vals, (mm, i) => !falta.includes(mm) && ing(mm) && mm !== MES_HOY ? Math.round(vals[i] / ing(mm) * 100) + " %" : "", "hogar");
   card.id = "hgA";
   ms.forEach((mm, i) => { if (!falta.includes(mm)) return; const c = card.querySelectorAll(".g8c")[i]; if (!c) return; c.querySelector(".g8n").textContent = "–"; c.querySelector(".g8b").style.visibility = "hidden"; });
   card.querySelectorAll(".g7ley > span").forEach((s) => { const t = s.lastChild; if (t && t.nodeType === 3) t.textContent = t.textContent === "Ahorras" ? "Ahorráis" : t.textContent === "Gastas más de lo que entra" ? "Gastáis más de lo que entra" : t.textContent; });
@@ -7534,7 +7566,7 @@ function vistaAhorroHg20() {
 }
 function vistaSaldoHg20() {
   const {ms, falta, neg, series} = saldosHogar20();
-  const card = marcaFalta20(grafR7({id: "saldoHg", meses: ms, series, sinOtros: true, otros: "Otras"}), falta);
+  const card = marcaFalta20(grafR7({id: "saldoHg", escala25: "hogar", escalaSaldo25: true, meses: ms, series, sinOtros: true, otros: "Otras"}), falta);
   return [card, nota20("Dinero del hogar el último día de cada mes: tus cuentas, la conjunta entera y el total de las de " + nomPar20() + ". El mes en curso, hoy."),
     ...notasPar20(falta)];   // r21: sin la nota de cuentas en negativo
 }
@@ -7544,7 +7576,7 @@ function vEvolucionHogar20() {
   out.push(...[({gastos: vistaGastosHg20, ingresos: vistaIngresosHg20, ahorro: vistaAhorroHg20, saldo: vistaSaldoHg20}[R8.tipo] || vistaGastosHg20)()].flat());
   // el eje X no se mueve entre Gastos, Ingresos, Ahorro y Saldo (como en Yo): Gastos lleva una fila más arriba (Todos · Variables · Fijos)
   requestAnimationFrame(() => { const c = document.querySelector("#vista .card.g7"); if (!c || c.querySelector(".t8hueco")) return; const g = c.querySelector(".g7cols, .g8cols"); if (!g) return;
-    const bot = g.getBoundingClientRect().bottom - c.getBoundingClientRect().top;
+    const bot = g.getBoundingClientRect().bottom - c.getBoundingClientRect().top - ceroDe25(g);   // r25 · el cero, no la base
     if (R8.tipo === "gastos") { R8.ejeHg = bot; return; }
     const d = Math.round((R8.ejeHg || 46 + G7_H + 30) - bot); if (d > 0) c.prepend(h("div", {class: "t8hueco", style: `height:${d}px`})); });
   return out;
@@ -7927,12 +7959,13 @@ const hogarSi24 = () => !DEMO && !ONB && HOST === "scriptable";
 // ---- lo que llega de Gastos.js (después de pintar)
 function hogarNuevo24(x, est, red) {
   try {
-    const antes = !!HOGAR20, tenia = JSON.stringify(HOGAR20 && HOGAR20.meses), nom = nomPar20();
+    const antes = !!HOGAR20, tenia = JSON.stringify(HOGAR20 && HOGAR20.meses), nom = nomPar20(), av = (HOGAR_EST24.aviso || {}).id, vinc = !!HOGAR_EST24.vinculado;
     if (est) HOGAR_EST24 = est;
     HOGAR_RED24 = !!red;
     if (!red) HOGAR20 = hogarPrep20(x);
     const cambia = antes !== !!HOGAR20 || tenia !== JSON.stringify(HOGAR20 && HOGAR20.meses) || nom !== nomPar20();
-    const ver = cambia && (antes !== !!HOGAR20 || enHogar20()) || (pila.length && pila[pila.length - 1].t === "ajhogar") || (red && enHogar20());
+    const aviso = av !== (HOGAR_EST24.aviso || {}).id && tab === "evolucion" && !pila.length;   // r26 · D-2: la línea gris del cambio
+    const ver = cambia && (antes !== !!HOGAR20 || enHogar20()) || aviso || vinc !== !!HOGAR_EST24.vinculado || (pila.length && pila[pila.length - 1].t === "ajhogar") || (red && enHogar20());
     if (!ver) return 0;
     const repinta = () => { const y = scrollY; sinAnim = true; anim = null; pintar(); scrollTo(0, y); };
     const escribe = document.activeElement && document.activeElement.matches("input,textarea,select");
@@ -8011,12 +8044,17 @@ function deriva24js(c) {
   return {codigo: c, clave: f("clave"), A: f("caja A"), B: f("caja B")};
 }
 
-// ---- QR (modo byte, corrección M, versiones 1–6): sin servicios de fuera
-function qr24(texto) {
+// ---- QR (modo byte; corrección M, Q o H; versiones 1–6): sin servicios de fuera
+const QR_T24 = {   // por versión: [bytes de datos, [[bloques, tamaño]…], bytes de corrección por bloque]
+  M: [null, [16, [[1, 16]], 10], [28, [[1, 28]], 16], [44, [[1, 44]], 26], [64, [[2, 32]], 18], [86, [[2, 43]], 24], [108, [[4, 27]], 16]],
+  Q: [null, [13, [[1, 13]], 13], [22, [[1, 22]], 22], [34, [[2, 17]], 18], [48, [[2, 24]], 26], [62, [[2, 15], [2, 16]], 18], [76, [[4, 19]], 24]],
+  H: [null, [9, [[1, 9]], 17], [16, [[1, 16]], 28], [26, [[2, 13]], 22], [36, [[4, 9]], 16], [46, [[2, 11], [2, 12]], 22], [60, [[4, 15]], 28]]};
+function qr24(texto, nivel) {
   const datos = Array.from(new TextEncoder().encode(texto));
-  const V = [null, [16, 1, 10], [28, 1, 16], [44, 1, 26], [64, 2, 18], [86, 2, 24], [108, 4, 16]];   // [datos, bloques, corrección por bloque]
+  let V = QR_T24[nivel] || QR_T24.M, niv = QR_T24[nivel] ? nivel : "M";
+  if (datos.length + 2 > V[6][0]) { V = QR_T24.M; niv = "M"; }   // no cabe con tanta corrección: la normal
   let ver = 1; while (ver < 6 && datos.length + 2 > V[ver][0]) ver++;
-  const [nd, nb, ne] = V[ver], n = ver * 4 + 17;
+  const [nd, grupos, ne] = V[ver], n = ver * 4 + 17;
   // bits: modo 0100, longitud (8 bits), los bytes, fin y relleno
   const bits = []; const pon = (v, l) => { for (let i = l - 1; i >= 0; i--) bits.push((v >>> i) & 1); };
   pon(4, 4); pon(datos.length, 8); datos.forEach((b) => pon(b, 8)); pon(0, Math.min(4, nd * 8 - bits.length)); while (bits.length % 8) bits.push(0);
@@ -8026,15 +8064,17 @@ function qr24(texto) {
   const mul = (a, b) => a && b ? EXP[LOG[a] + LOG[b]] : 0;
   let gen = [1]; for (let i = 0; i < ne; i++) { const g = new Array(gen.length + 1).fill(0); gen.forEach((c, j) => { g[j] ^= c; g[j + 1] ^= mul(c, EXP[i]); }); gen = g; }
   const ecc = (blk) => { const r = blk.concat(new Array(ne).fill(0)); for (let i = 0; i < blk.length; i++) { const f = r[i]; if (f) for (let j = 1; j <= ne; j++) r[i + j] ^= mul(gen[j], f); } return r.slice(blk.length); };
-  const lb = nd / nb, bl = [], ec = []; for (let b = 0; b < nb; b++) { const x = cw.slice(b * lb, (b + 1) * lb); bl.push(x); ec.push(ecc(x)); }
-  const fin = []; for (let i = 0; i < lb; i++) bl.forEach((x) => fin.push(x[i])); for (let i = 0; i < ne; i++) ec.forEach((x) => fin.push(x[i]));
+  const bl = []; let p0 = 0; for (const [cnt, tam] of grupos) for (let b = 0; b < cnt; b++) { bl.push(cw.slice(p0, p0 + tam)); p0 += tam; }
+  const ec = bl.map(ecc), lb = Math.max(...bl.map((x) => x.length)), fin = [];
+  for (let i = 0; i < lb; i++) bl.forEach((x) => { if (i < x.length) fin.push(x[i]); }); for (let i = 0; i < ne; i++) ec.forEach((x) => fin.push(x[i]));
   // matriz: patrones fijos
   const M = Array.from({length: n}, () => new Array(n).fill(false)), F = Array.from({length: n}, () => new Array(n).fill(false));
   const fija = (x, y, v) => { if (x < 0 || y < 0 || x >= n || y >= n) return; M[y][x] = v; F[y][x] = true; };
   for (const [cx, cy] of [[3, 3], [n - 4, 3], [3, n - 4]]) for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) { const d = Math.max(Math.abs(dx), Math.abs(dy)); fija(cx + dx, cy + dy, d !== 2 && d !== 4); }
   for (let i = 8; i < n - 8; i++) { fija(6, i, i % 2 === 0); fija(i, 6, i % 2 === 0); }
   if (ver > 1) { const c = n - 7; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) fija(c + dx, c + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1); }
-  const formato = (mask, M2) => { const d = mask; let r = d; for (let i = 0; i < 10; i++) r = (r << 1) ^ ((r >>> 9) * 0x537); const b = ((d << 10) | r) ^ 0x5412, bit = (i) => ((b >>> i) & 1) === 1;
+  const NIV = {L: 1, M: 0, Q: 3, H: 2}[niv];
+  const formato = (mask, M2) => { const d = (NIV << 3) | mask; let r = d; for (let i = 0; i < 10; i++) r = (r << 1) ^ ((r >>> 9) * 0x537); const b = ((d << 10) | r) ^ 0x5412, bit = (i) => ((b >>> i) & 1) === 1;
     const s = (x, y, v) => { M2[y][x] = v; F[y][x] = true; };
     for (let i = 0; i <= 5; i++) s(8, i, bit(i)); s(8, 7, bit(6)); s(8, 8, bit(7)); s(7, 8, bit(8)); for (let i = 9; i < 15; i++) s(14 - i, 8, bit(i));
     for (let i = 0; i < 8; i++) s(n - 1 - i, 8, bit(i)); for (let i = 8; i < 15; i++) s(8, n - 15 + i, bit(i)); s(8, n - 8, true); };
@@ -8054,26 +8094,58 @@ function qr24(texto) {
   for (let m = 0; m < 8; m++) { const Q = M.map((r, y) => r.map((v, x) => F[y][x] ? v : v !== MASK[m](x, y))); formato(m, Q); const p = pena(Q); if (p < pm) { pm = p; mejor = Q; } }
   return mejor;
 }
-function qrSvg24(texto, px) {
-  const Q = qr24(texto), n = Q.length, q = 4, t = n + 2 * q; let d = "";
-  Q.forEach((r, y) => r.forEach((v, x) => { if (v) d += `M${x + q} ${y + q}h1v1h-1z`; }));
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 ${t} ${t}" shape-rendering="crispEdges"><rect width="${t}" height="${t}" fill="#FFFFFE"/><path d="${d}" fill="#000001"/></svg>`;
+// r26 · D-5: el QR, al estilo de iOS: módulos redondeados (sueltos o unidos), esquinas («ojos») redondeadas, en gris oscuro o en el color de
+// la app, sobre una tarjeta blanca; con el símbolo de la app en el centro si se pide (entonces, con corrección H: se sigue leyendo).
+// op: {forma: "cuadro" | "suelto" | "punto" | "liquido", color: "#…" | "ac", logo: bool}. (Los colores van en style: el modo oscuro de la app cambia los
+// fill="#fff" de los SVG, y un QR tiene que seguir siendo oscuro sobre blanco.)
+function qrSvg24(texto, px, op) {
+  op = op || {}; const forma = op.forma || "cuadro", Q = qr24(texto, op.nivel || (forma === "cuadro" && !op.logo ? "M" : "H")), n = Q.length, q = 3, t = n + 2 * q, N = (v) => +v.toFixed(3);
+  const col = op.color === "ac" ? "color-mix(in srgb,var(--ac) 82%,#000)" : op.color || "#1D1D1F";
+  const L = op.logo ? (Math.round(n * (op.logoT || 0.25)) | 1) : 0, l0 = (n - L) / 2;
+  const ojo = (x, y) => forma !== "cuadro" && ((x < 7 && y < 7) || (x >= n - 7 && y < 7) || (x < 7 && y >= n - 7));
+  const on = (x, y) => x >= 0 && y >= 0 && x < n && y < n && Q[y][x] && !ojo(x, y) && !(L && x >= l0 && x < l0 + L && y >= l0 && y < l0 + L);
+  const rr = (x, y, w, r) => `M${N(x + r)} ${N(y)}h${N(w - 2 * r)}a${r} ${r} 0 0 1 ${r} ${r}v${N(w - 2 * r)}a${r} ${r} 0 0 1 ${-r} ${r}h${N(-(w - 2 * r))}a${r} ${r} 0 0 1 ${-r} ${-r}v${N(-(w - 2 * r))}a${r} ${r} 0 0 1 ${r} ${-r}z`;
+  let d = "";
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { if (!on(x, y)) continue; const X = x + q, Y = y + q;
+    if (forma === "suelto") d += rr(X + 0.04, Y + 0.04, 0.92, op.r || 0.3);   // cuadraditos redondeados, separados
+    else if (forma === "punto") { const pr = op.r || 0.44; d += `M${N(X + 0.5 - pr)} ${N(Y + 0.5)}a${pr} ${pr} 0 1 0 ${2 * pr} 0a${pr} ${pr} 0 1 0 ${-2 * pr} 0z`; }
+    else if (forma === "liquido") { const u = on(x, y - 1), b = on(x, y + 1), l = on(x - 1, y), r = on(x + 1, y), R = op.r || 0.5;
+      const tl = !u && !l ? R : 0, tr = !u && !r ? R : 0, br = !b && !r ? R : 0, bq = !b && !l ? R : 0;
+      d += `M${N(X + tl)} ${Y}H${N(X + 1 - tr)}${tr ? `A${R} ${R} 0 0 1 ${X + 1} ${N(Y + tr)}` : ""}V${N(Y + 1 - br)}${br ? `A${R} ${R} 0 0 1 ${N(X + 1 - br)} ${Y + 1}` : ""}H${N(X + bq)}${bq ? `A${R} ${R} 0 0 1 ${X} ${N(Y + 1 - bq)}` : ""}V${N(Y + tl)}${tl ? `A${R} ${R} 0 0 1 ${N(X + tl)} ${Y}` : ""}Z`; }
+    else d += `M${X} ${Y}h1v1h-1z`; }
+  let ojos = "";
+  const RO = op.ojo || [1.4, 0.8, 0.65];   // (más redondos, OpenCV deja de encontrar las esquinas: probado)
+  if (forma !== "cuadro") for (const [ex, ey] of [[0, 0], [n - 7, 0], [0, n - 7]]) ojos += rr(ex + q, ey + q, 7, RO[0]) + rr(ex + q + 1, ey + q + 1, 5, RO[1]) + rr(ex + q + 2, ey + q + 2, 3, RO[2]);
+  const logo = L ? `<path d="${rr(l0 + q - 0.2, l0 + q - 0.2, L + 0.4, 2)}" style="fill:#fff"/>` + MARCA_SVG.claro.replace(/^<svg [^>]*?viewBox/, `<svg x="${N(l0 + q + 0.7)}" y="${N(l0 + q + 0.7)}" width="${N(L - 1.4)}" height="${N(L - 1.4)}" viewBox`) : "";
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 ${t} ${t}"${forma === "cuadro" ? ' shape-rendering="crispEdges"' : ""}><rect width="${t}" height="${t}" rx="${forma === "cuadro" ? 0 : 3.2}" style="fill:#fff"/>`
+    + `<path d="${d}" style="fill:${col}${forma === "liquido" ? `;stroke:${col};stroke-width:.05` : ""}"/>${ojos ? `<path d="${ojos}" fill-rule="evenodd" style="fill:${col}"/>` : ""}${logo}</svg>`;
 }
+// r26 · D-5: el código y el QR, en tres variantes para elegir (HG26_VAR): la letra del código y el QR
+//   A · SF Pro Rounded + QR unido en gris oscuro · B · SF Pro Display + QR unido en el color de la app · C · Rounded + gris oscuro con el símbolo
+// (los módulos sueltos, en puntos o cuadraditos separados, fallaban alguna vez con OpenCV a 2×: se quedan unidos, que se lee siempre)
+var HG26_VAR = "C";
+const VAR26 = {A: {letra: "l26r", qr: {forma: "liquido", color: "#1D1D1F"}}, B: {letra: "l26d", qr: {forma: "liquido", color: "ac"}}, C: {letra: "l26r", qr: {forma: "liquido", color: "#1D1D1F", logo: true}}};
+const var26 = () => VAR26[HG26_VAR] || VAR26.C;
 
-// (blanco y negro «casi»: el modo oscuro de la app cambia los fill="#fff" de los SVG; un QR tiene que seguir siendo negro sobre blanco)
 // ---- Ajustes › Hogar
 let HG24 = {paso: null, codigo: "", error: "", ocupado: false};   // paso: null | "unir"
 // el QR abre la app en el OTRO móvil, así que lleva el nombre del script de Overa (el que tiene quien se instala la app); la copia de
 // prueba, el suyo (se vincula con otra copia de prueba). Desde un móvil con otro nombre de script, el código se escribe a mano
 const scriptQR24 = () => (window.INSTANCIA && window.INSTANCIA.nombre) || "Overa";
 const enlaceQR24 = (c) => "scriptable:///run/" + encodeURIComponent(scriptQR24()) + "?hogar=" + normal24(c);
-// los textos con nombres van ya en los dos idiomas (L24): trad() no los toca
+// los textos con nombres o con «hace…» van ya en su idioma (L24) y como nodos que traduce() no vuelve a tocar (N24): pasados otra vez por
+// la traducción, el «ago» inglés salía como el mes («1 min Aug»)
 const L24 = (es, en) => enIngles() ? en : es;
+const N24 = (es, en) => txtYa(L24(es, en));
+const MES_EN24 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const diaTxt24 = (ts) => { const d = new Date(ts); return L24(d.getDate() + " " + MC[d.getMonth()], d.getDate() + " " + MES_EN24[d.getMonth()]); };
 function haceTxt24(ts) {
   if (!ts) return ""; const m = Math.max(0, Math.round((Date.now() - ts) / 60000)), d = Math.round(m / 1440);
   return m < 1 ? L24("ahora", "now") : m < 60 ? L24("hace " + m + " min", m + " min ago") : m < 60 * 24 ? L24("hace " + Math.round(m / 60) + " h", Math.round(m / 60) + " h ago") : L24("hace " + d + (d === 1 ? " día" : " días"), d + (d === 1 ? " day" : " days") + " ago");
 }
-const nomParAj24 = () => (HOGAR_EST24.pareja || "").trim() || PAREJA.nombre || L24("tu pareja", "your partner");
+// cómo se llama tu pareja: como tú la has puesto (Ajustes › Compartes con) y, si no, como se ha puesto ella
+const nomDe24 = (n) => (PAREJA.nombre || "").trim() || (n || "").trim() || L24("tu pareja", "your partner");
+const nomParAj24 = () => nomDe24(HOGAR_EST24.pareja);
 async function hogarPide24(o, extra) {
   HG24.ocupado = true; HG24.error = ""; pintar();
   const r = await pedir("hogar", Object.assign({o}, extra || {}));
@@ -8118,12 +8190,19 @@ function hojaDesvincular24() {
 }
 function campoCodigo24() {
   const inp = h("input", {type: "text", value: HG24.codigo ? bonito24(normal24(HG24.codigo).slice(0, 8)).replace(/-$/, "") : "", placeholder: "XXXX-XXXX", autocapitalize: "characters", autocomplete: "off", autocorrect: "off", spellcheck: "false",
-    enterkeyhint: "go", maxlength: "9", class: "hg24in", "aria-label": "Código",
+    enterkeyhint: "go", maxlength: "9", class: "hg24in " + var26().letra, "aria-label": "Código",
     oninput: (e) => { const c = normal24(e.target.value).slice(0, 8); HG24.codigo = c; HG24.error = ""; const v = c.length > 4 ? bonito24(c) : c; if (e.target.value !== v) e.target.value = v;
       const b = document.getElementById("hg24ir"); if (b) b.disabled = !valido24(c); },
     onkeydown: (e) => { if (e.key === "Enter" && valido24(HG24.codigo)) { e.target.blur(); unirHogar24(); } }});
   return inp;
 }
+// r26 · D-5: «Compartir código» con la hoja de compartir de iOS (Mensajes, WhatsApp…): el código y dónde escribirlo
+function compartirCodigo26(c) {
+  const t = L24("Mi código de Overa para ver nuestro hogar juntos: " + c + "\nEn Overa: Ajustes › Hogar › Tengo un código.\n" + enlaceQR24(c),
+    "My Overa code to see our household together: " + c + "\nIn Overa: Settings › Household › I have a code.\n" + enlaceQR24(c));
+  pedir("compartir", {t});
+}
+const IC_COMP26 = '<svg width="20" height="22" viewBox="0 0 20 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13.5V2M6.2 5.4 10 1.6l3.8 3.8M5.6 9H4.2A2.2 2.2 0 0 0 2 11.2v7A2.2 2.2 0 0 0 4.2 20.4h11.6a2.2 2.2 0 0 0 2.2-2.2v-7A2.2 2.2 0 0 0 15.8 9h-1.4"/></svg>';
 function vAjHogar24() {
   const E = HOGAR_EST24 || {}, nota = (t) => notaAj(t), err = HG24.error ? h("div", {class: "xs", style: "margin:8px 4px 0;color:#C77700;line-height:1.35"}, HG24.error) : null;
   const QUE = "Cada uno comparte solo sus totales de cada mes: gastos, ingresos y saldo. Nunca movimientos ni en qué se gasta.";
@@ -8133,9 +8212,13 @@ function vAjHogar24() {
       h("div", {class: "card", style: "padding:14px"}, campoCodigo24()), err,
       h("button", {id: "hg24ir", class: "bp hg24bp", disabled: !valido24(HG24.codigo) || HG24.ocupado, onclick: unirHogar24}, HG24.ocupado ? "Vinculando…" : "Vincular"),
       h("button", {class: "link", style: "display:block;margin:14px auto 0;font-size:15px", onclick: () => { HG24 = {paso: null, codigo: "", error: "", ocupado: false}; pintar(); }}, "Cancelar")];
-    return [h("div", {class: "card hg24cab"}, h("div", {class: "hg24av"}, avatar20(nomYo20(), COL20().yo, 44), avatar20(PAREJA.nombre || "", COL20().par, 44)),
+    // r26 · D-7: si tu pareja desvinculó, este móvil ya se ha desvinculado solo: se dice aquí, en gris, quién y cuándo
+    const dv = E.desvinculo, C = COL20();
+    return [h("div", {class: "card hg24cab"}, h("div", {class: "hg24av"}, avatar20(nomYo20(), C.yo, 44), avatar20(PAREJA.nombre || (dv && dv.nombre) || "", C.par, 44)),
         h("div", {style: "font-weight:600;font-size:17px;margin-top:10px"}, "Vuestro hogar, juntos"),
-        h("div", {class: "sm mu", style: "margin-top:4px;line-height:1.4"}, L24("En Evolución y Proyección, lo de los dos. " + QUE, "In Trends and Forecast, both of you. " + trad(QUE)))),
+        h("div", {class: "sm mu", style: "margin-top:4px;line-height:1.4"}, N24("En Evolución y Proyección, lo de los dos. " + QUE, "In Trends and Forecast, both of you. " + trad(QUE)))),
+      dv ? h("div", {class: "sm mu hg26dv"}, N24(nomDe24(dv.nombre) + " desvinculó su móvil el " + diaTxt24(dv.ts) + ". Podéis volver a vincularos cuando queráis.",
+        nomDe24(dv.nombre) + " unlinked their phone on " + diaTxt24(dv.ts) + ". You can link again whenever you like.")) : null,
       h("div", {class: "card", style: "padding:0 14px;margin-top:14px"},
         h("div", {class: "row", style: "color:var(--ac)", onclick: () => { if (!HG24.ocupado) crearHogar24(); }}, h("span", {style: "flex:1"}, HG24.ocupado ? "Creando el código…" : "Vincular con mi pareja"), h("span", {class: "chev"}, "›")),
         h("div", {class: "row", style: "color:var(--ac)", onclick: () => { HG24 = {paso: "unir", codigo: "", error: "", ocupado: false}; pintar(); setTimeout(() => { const i = document.querySelector(".hg24in"); if (i) i.focus(); }, 60); }},
@@ -8144,60 +8227,131 @@ function vAjHogar24() {
   }
   // creado, esperando a que tu pareja lo escriba
   if (E.esperando) {
-    esperaPareja24();
-    return [h("div", {class: "card hg24cod"}, h("div", {class: "sm mu"}, "Tu código"), h("div", {class: "hg24c"}, E.codigo || ""),
-        E.codigo ? h("div", {class: "hg24qr", html: qrSvg24(enlaceQR24(E.codigo), 168)}) : null,
+    esperaPareja24(); const V = var26();
+    return [h("div", {class: "card hg24cod"}, h("div", {class: "sm mu"}, "Tu código"), h("div", {class: "hg24c " + V.letra}, txtYa(E.codigo || "")),
+        E.codigo ? h("div", {class: "hg24qr", html: qrSvg24(enlaceQR24(E.codigo), 184, V.qr)}) : null,
         h("div", {class: "sm mu", style: "line-height:1.4;margin-top:10px"}, "En el móvil de tu pareja: Ajustes › Hogar › Tengo un código. O que escanee el código con la cámara.")),
-      h("div", {class: "card", style: "padding:0 14px;margin-top:14px"}, h("div", {class: "row", style: "cursor:default"}, h("span", {class: "hg24gira"}), h("span", {style: "flex:1"}, L24("Esperando a ", "Waiting for ") + nomParAj24() + "…"))),
+      E.codigo ? h("div", {class: "card", style: "padding:0 14px;margin-top:14px"}, h("div", {class: "row", style: "color:var(--ac)", onclick: () => compartirCodigo26(E.codigo)},
+        h("span", {style: "flex:1"}, "Compartir código"), h("span", {style: "display:flex;flex:none", html: IC_COMP26}))) : null,
+      h("div", {class: "card", style: "padding:0 14px;margin-top:14px"}, h("div", {class: "row", style: "cursor:default"}, h("span", {class: "hg24gira"}), h("span", {style: "flex:1"}, N24("Esperando a " + nomParAj24() + "…", "Waiting for " + nomParAj24() + "…")))),
       h("div", {class: "card", style: "padding:0 14px;margin-top:14px"}, h("div", {class: "row", onclick: hojaDesvincular24}, h("span", {style: "flex:1;color:#FF3B30"}, "Cancelar"))),
       nota(QUE)];
   }
-  // vinculados
-  const par = nomParAj24(), sw = h("button", {class: "sw" + (E.compartir !== false ? " on" : ""), role: "switch", "aria-checked": E.compartir !== false ? "true" : "false",
-    onclick: async () => { const on = E.compartir === false; HOGAR_EST24.compartir = on; pintar(); const r = await hogarPide24("compartir", {on: on ? 1 : 0}); if (!r.ok) toast("No se ha podido guardar"); if (on) { SUBIDO24 = ""; subirHogar24(true); } pintar(); }});
-  const estPar = E.estado === "pausado" ? L24(par + " no comparte ahora sus totales.", par + " isn't sharing their totals right now.") : E.estado === "desvinculado" ? L24(par + " ha desvinculado su móvil.", par + " has unlinked their phone.") : "";
-  const act = HOGAR20 && HOGAR20.leido ? haceTxt24(HOGAR20.ts || HOGAR20.leido) : "";
+  // vinculados. r26 · D-1: la pausa es para los dos (ni tú ni tu pareja veis el hogar mientras uno no comparte)
+  const par = nomParAj24(), comp = E.compartir !== false, sw = h("button", {class: "sw" + (comp ? " on" : ""), role: "switch", "aria-checked": comp ? "true" : "false",
+    onclick: async () => { const on = !comp; HOGAR_EST24.compartir = on; if (!on) HOGAR20 = null; pintar(); const r = await hogarPide24("compartir", {on: on ? 1 : 0}); if (!r.ok) toast("No se ha podido guardar");
+      HOGAR20 = on ? hogarPrep20(r.hogar || null) : null; if (on) { SUBIDO24 = ""; subirHogar24(true); } pintar(); }});
+  const C = COL20(), act = HOGAR20 && HOGAR20.leido ? haceTxt24(HOGAR20.ts || HOGAR20.leido) : "";
+  const estado = !comp ? txt("En pausa: ninguno de los dos ve el hogar hasta que vuelvas a compartir.")
+    : E.estado === "pausado" ? N24(par + " ha pausado el hogar: ninguno de los dos lo ve hasta que vuelva a compartir.", par + " has paused the household: neither of you sees it until they share again.")
+    : N24(par + " ve tus gastos, ingresos y saldo de cada mes. Nunca tus movimientos ni en qué gastas.", par + " sees your monthly spending, income and balance. Never your transactions or what you spend on.");
   return [h("div", {class: "card", style: "padding:0 14px"},
-      h("div", {class: "row", style: "cursor:default"}, h("span", {class: "hg24av", style: "margin-right:10px"}, avatar20(nomYo20(), COL20().yo, 30), avatar20(par, COL20().par, 30)), h("span", {style: "flex:1"}, L24("Con ", "With ") + par),
-        h("span", {class: "mu"}, estPar ? "" : act ? L24("Actualizado ", "Updated ") + act : "")),
+      h("div", {class: "row", style: "cursor:default"}, h("span", {class: "hg24av", style: "margin-right:10px"}, avatar20(nomYo20(), C.yo, 30), avatar20(par, C.par, 30)), h("span", {style: "flex:1"}, N24("Con " + par, "With " + par)),
+        h("span", {class: "mu"}, act ? N24("Actualizado " + act, "Updated " + act) : "")),
       h("div", {class: "row", style: "cursor:default"}, h("span", {style: "flex:1"}, "Compartir mis totales"), sw)),
-    estPar ? h("div", {class: "xs", style: "margin:8px 4px 0;color:#C77700;line-height:1.35"}, estPar) : null,
-    nota(E.compartir !== false ? L24(par + " ve tus gastos, ingresos y saldo de cada mes. Nunca tus movimientos ni en qué gastas.", par + " sees your monthly spending, income and balance. Never your transactions or what you spend on.")
-      : L24("No compartes tus totales: " + par + " no ve el hogar completo.", "You're not sharing your totals: " + par + " doesn't see the whole household.")),
+    nota(estado),
     h("div", {class: "card", style: "padding:0 14px;margin-top:22px"}, h("div", {class: "row", onclick: hojaDesvincular24}, h("span", {style: "flex:1;color:#FF3B30"}, "Desvincular")))];
 }
 // la fila de Ajustes (General): «Hogar · Con Marcos» / «Esperando…»
 const filaHogar24 = () => !hogarSi24() ? null : h("div", {class: "row", onclick: () => { HG24 = {paso: null, codigo: "", error: "", ocupado: false}; abrir({t: "ajhogar"}); }}, h("span", {style: "flex:1"}, "Hogar"),
-  h("span", {class: "mu", style: "margin-right:8px"}, !HOGAR_EST24.vinculado ? "" : HOGAR_EST24.esperando ? "Esperando…" : L24("Con ", "With ") + nomParAj24()), h("span", {class: "chev"}, "›"));
+  h("span", {class: "mu", style: "margin-right:8px"}, !HOGAR_EST24.vinculado ? "" : HOGAR_EST24.esperando ? "Esperando…" : N24("Con " + nomParAj24(), "With " + nomParAj24())), h("span", {class: "chev"}, "›"));
 // el QR escaneado con la cámara abre la app con el código (Gastos.js → window.HOGAR_QR): a Ajustes › Hogar, con el código puesto
 if (window.HOGAR_QR && hogarSi24() && !HOGAR_EST24.vinculado && valido24(window.HOGAR_QR)) setTimeout(() => { HG24 = {paso: "unir", codigo: normal24(window.HOGAR_QR), error: "", ocupado: false}; tab = "mes"; pila = [{t: "ajustes"}, {t: "ajhogar"}]; pintar(); }, 300);
 // en Hogar, si no se ha podido leer lo de la pareja: «actualizado hace X», discreto, junto a «Hogar · Carmen y Marcos»
 { const l0 = lineasHogar20; lineasHogar20 = function () { const out = l0();
-    if (HOGAR_RED24 && out.length && HOGAR20 && HOGAR20.leido && modo20() === "hogar") out[0].append(h("span", {class: "hg24hace"}, L24(" · actualizado ", " · updated ") + haceTxt24(HOGAR20.leido)));
+    if (HOGAR_RED24 && out.length && HOGAR20 && HOGAR20.leido && modo20() === "hogar") out[0].append(h("span", {class: "hg24hace"}, N24(" · actualizado " + haceTxt24(HOGAR20.leido), " · updated " + haceTxt24(HOGAR20.leido))));
     return out; }; }
+
+// ---- r26 · D-2: cuando algo cambia en el hogar (tu pareja se une, pausa, vuelve a compartir o desvincula; o lo haces tú), una línea gris en
+// Evolución, debajo de «Actualizado…», del mismo tamaño y sin caja. Sale la siguiente vez que abres la app después del cambio y, una vez
+// vista, no vuelve (al cerrar la app, o a las 24 h). El estado fijo se ve solo en Ajustes › Hogar.
+function avisoTxt26(a) {
+  const n = nomDe24(a.nombre), yo = !!a.propio;
+  if (a.tipo === "unio") return yo ? L24("Te has unido al hogar de " + n, "You've joined " + n + "'s household") : L24(n + " se ha unido a tu hogar", n + " has joined your household");
+  if (a.tipo === "pausa") return yo ? L24("Hogar en pausa: no compartes ahora", "Household paused: you're not sharing now") : L24("Hogar en pausa: " + n + " no comparte ahora", "Household paused: " + n + " isn't sharing now");
+  if (a.tipo === "vuelve") return yo ? L24("Vuelves a compartir: el hogar está de vuelta", "You're sharing again: the household is back") : L24(n + " vuelve a compartir: el hogar está de vuelta", n + " is sharing again: the household is back");
+  if (a.tipo === "desvinculo") return yo ? L24("Has desvinculado el hogar", "You've unlinked the household") : L24(n + " ha desvinculado el hogar", n + " has unlinked the household");
+  return "";
+}
+const VISTO26 = {};
+function avisoHogar26() {
+  const a = HOGAR_EST24 && HOGAR_EST24.aviso; if (!a || !hogarSi24() || tab !== "evolucion" || pila.length) return;
+  const t = avisoTxt26(a), s = document.querySelector("#cab .sync"); if (!t || !s || document.querySelector("#cab .av26")) return;
+  s.after(h("div", {class: "sync av26"}, txtYa(t)));
+  if (!VISTO26[a.id]) { VISTO26[a.id] = 1; setTimeout(() => hostEnviar("gastos://hogar?o=visto&av=" + encodeURIComponent(a.id)), 400); }
+}
+{ const p0 = pintar; pintar = function () { const r = p0.apply(this, arguments); try { avisoHogar26(); } catch (e) { console.error(e); } return r; }; }
 
 (function () { const st = document.createElement("style"); st.textContent = `
 .hg24cab{padding:18px 16px;text-align:center}
 .hg24av{display:inline-flex;align-items:center}.hg24av .av20+.av20{margin-left:-10px}
 .hg24cod{padding:16px;text-align:center}
-.hg24c{font:600 30px ui-monospace,Menlo,monospace;letter-spacing:2px;margin:4px 0 12px;color:var(--tx)}
-.hg24qr{display:flex;justify-content:center}.hg24qr svg{border-radius:8px}
-.hg24in{width:100%;border:0;outline:none;background:transparent;text-align:center;font:600 28px ui-monospace,Menlo,monospace;letter-spacing:2px;color:var(--tx);padding:4px 0;text-transform:uppercase}
+.hg24c{margin:4px 0 12px;color:var(--tx);white-space:nowrap}
+.hg24c.l26r,.hg24in.l26r{font:700 30px ui-rounded,"SF Pro Rounded",-apple-system,system-ui,sans-serif;letter-spacing:.14em;margin-right:-.14em}
+.hg24c.l26d,.hg24in.l26d{font:600 29px "SF Pro Display",-apple-system,system-ui,sans-serif;letter-spacing:.2em;margin-right:-.2em}
+.hg24qr{display:flex;justify-content:center}.hg24qr svg{border-radius:14px;box-shadow:0 0 0 .5px rgba(60,60,67,.18)}
+.hg24in{width:100%;border:0;outline:none;background:transparent;text-align:center;color:var(--tx);padding:4px 0;text-transform:uppercase;margin-right:0!important}
 .hg24bp{display:block;width:100%;margin-top:16px;height:50px;border-radius:14px;border:0;background:var(--ac);color:#fff;font-size:17px;font-weight:600}
 .hg24bp:disabled{opacity:.4}
 .hg24gira{width:15px;height:15px;margin-right:10px;border:2px solid #8E8E93;border-right-color:transparent;border-radius:50%;animation:gira .8s linear infinite;flex:none}
 .hg24hace{color:#8E8E93}
+.hg26dv{margin:12px 20px 0;line-height:1.4}
+.sync.av26{margin-top:0;min-height:18px}
 `; document.head.append(st); })();
 Object.assign(EN, {"Hogar": "Household", "Vuestro hogar, juntos": "Your household, together", "Vincular con mi pareja": "Link with my partner", "Tengo un código": "I have a code",
   "Creando el código…": "Creating the code…", "Tu código": "Your code", "Vincular": "Link", "Vinculando…": "Linking…", "Desvincular": "Unlink", "Compartir mis totales": "Share my totals",
-  "Esperando…": "Waiting…", "Sin conexión. Prueba otra vez.": "No connection. Try again.", "No se ha podido crear el código.": "Couldn't create the code.",
+  "Compartir código": "Share code", "Esperando…": "Waiting…", "Sin conexión. Prueba otra vez.": "No connection. Try again.", "No se ha podido crear el código.": "Couldn't create the code.",
   "Son 8 letras y números, como en el móvil de tu pareja.": "It's 8 letters and numbers, as on your partner's phone.",
   "No encontramos ese código. Revisa que sea el del móvil de tu pareja.": "We couldn't find that code. Check it's the one on your partner's phone.",
   "Escribe el código que sale en el móvil de tu pareja (Ajustes › Hogar).": "Type the code shown on your partner's phone (Settings › Household).",
   "Cada uno comparte solo sus totales de cada mes: gastos, ingresos y saldo. Nunca movimientos ni en qué se gasta.": "Each of you shares only your monthly totals: spending, income and balance. Never transactions or what it's spent on.",
   "Va cifrado con vuestro código, que solo se guarda en vuestros móviles: nadie más puede leerlo.": "It's encrypted with your code, which is only kept on your phones: no one else can read it.",
   "En el móvil de tu pareja: Ajustes › Hogar › Tengo un código. O que escanee el código con la cámara.": "On your partner's phone: Settings › Household › I have a code. Or scan this with the camera.",
+  "En pausa: ninguno de los dos ve el hogar hasta que vuelvas a compartir.": "Paused: neither of you sees the household until you share again.",
   "Dejaréis de ver el hogar juntos. Tus movimientos no se tocan.": "You'll stop seeing your household together. Your transactions aren't touched."});
+// ================= r25 · Evolución: Gastos, Ingresos, Ahorro y Saldo con la misma escala =================
+// Al pasar de una pestaña a otra (y entre Todos · Variables · Fijos), 800 € miden lo mismo: el máximo es el mayor valor de las cuatro
+// en los meses que se ven (en Gastos, también la raya del presupuesto). Si Ahorro tiene meses en negativo, su cero sube y el de las
+// demás sube lo mismo: el cero, a la misma altura en las cuatro. En Hogar, igual con las cifras del hogar.
+// Saldo: si con él dentro las barras de Gastos, Ingresos y Ahorro se quedarían por debajo del 25 % del alto, Saldo va con su propia
+// escala (ESC25_SALDO = "auto"). "siempre" / "nunca": las otras dos opciones, pendientes de decidir.
+var ESC25_ON = false;   // (false: cada gráfica con su escala, como hasta r24; solo para las capturas de antes / después)
+var ESC25_SALDO = "auto";
+// Ahorro en negativo (pendiente de decidir): "subir" = el cero de las cuatro sube lo que necesita Ahorro (lo pedido); "abajo" = el cero se
+// queda donde siempre en las cuatro y las barras negativas de Ahorro crecen hacia abajo (su tarjeta se alarga)
+var ESC25_NEG = "subir";
+let ESC25 = null;   // las cifras de las cuatro por mes; se rehacen en cada pintar()
+function datos25(modo) {
+  if (ESC25 && ESC25.modo === modo) return ESC25;
+  const ms = meses8(), g = {}, i = {}, a = {}, s = {}, suma = (ser, mm) => ser.reduce((x, y) => x + Math.max(0, y.vals[mm] || 0), 0);
+  if (modo === "hogar") {
+    const G = gastosHogar20("global"), I = ingresosHogar20(), S = saldosHogar20(), falta = new Set([...G.falta, ...I.falta]);
+    for (const mm of ms) { g[mm] = suma(G.series, mm); i[mm] = suma(I.series, mm); s[mm] = suma(S.series, mm); a[mm] = falta.has(mm) ? 0 : i[mm] - g[mm]; }
+  } else {
+    const G = seriesR7("total", "global", null).series, lims = [limR7("global", "tipo"), limR7("variables", "total")].filter(Boolean);
+    const R = datosResumen().D;
+    for (const mm of ms) g[mm] = Math.max(suma(G, mm), ...lims.map((l) => l[mm] || 0));
+    for (const m of MOVS) { const v = ingMov8(m), mm = mesDe(m); if (v && ms.includes(mm)) i[mm] = (i[mm] || 0) + v; }
+    for (const mm of ms) { a[mm] = ((R.ing || {})[mm] || 0) + ((R.gas || {})[mm] || 0); s[mm] = Object.values(CUENTAS).reduce((x, c) => x + Math.max(0, saldoFin8(c, mm) || 0), 0); }
+  }
+  return (ESC25 = {modo, g, i, a, s});
+}
+// → {k: px por unidad de moneda, cero: px desde la base} para los meses que se ven (vis). quien: "saldo" | "ahorro" | nada
+function escala25(vis, modo, quien) {
+  if (!ESC25_ON) return null;
+  const esSaldo = quien === "saldo" || quien === true;
+  const D = datos25(modo), mx = (o) => Math.max(0, ...vis.map((mm) => o[mm] || 0));
+  const base = Math.max(mx(D.g), mx(D.i), mx(D.a)), sal = mx(D.s), neg = Math.max(0, ...vis.map((mm) => -(D.a[mm] || 0)));
+  const H = G7_H / 1.24, conSaldo = ESC25_SALDO === "siempre" || (ESC25_SALDO === "auto" && base >= 0.25 * sal);
+  const abajo = ESC25_NEG === "abajo", pos = Math.max(1, base, conSaldo ? sal : 0), k = H / (pos + (abajo ? 0 : neg));
+  const ceroA = neg >= 0.5 ? neg * k + 22 : 0, cero = abajo && quien !== "ahorro" ? 0 : ceroA;
+  if (quien === "ahorro") return {k, cero, abajo};
+  if (esSaldo && !conSaldo) return {k: Math.max(H * 0.25, H - (abajo ? 0 : neg * k)) / Math.max(1, sal), cero, aparte: true};
+  return {k, cero, conSaldo};
+}
+{ const p0 = pintar; pintar = function () { ESC25 = null; return p0.apply(this, arguments); }; }
+// para que el eje no salte entre pestañas, se alinea el cero (antes, la base de la gráfica): ceroDe25(cols) = px del cero sobre la base
+const ceroDe25 = (g) => ESC25_ON ? parseFloat(g.style.getPropertyValue("--cero")) || 0 : 0;
 //FIN-R7-JS
 if (ONB) BIENVENIDA.iniciar(); else { if (window.ONB_EVENTO) inicioBancoAj(); pintar(); }
 </script>

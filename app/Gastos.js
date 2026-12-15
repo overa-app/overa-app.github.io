@@ -104,7 +104,8 @@ let eventosAlCargar = null;   // avisos para la app nada más abrirse (Fase 3: l
 // r24 · Hogar: el buzón cifrado con los totales de cada mes de la pareja (red, llavero y azar del iPhone; ver Banco.js › Hogar)
 const HOG = Banco.hogarHost ? Banco.hogarHost() : null;
 let hogarQR = null;   // el código del QR escaneado con la cámara (scriptable:///run/Gastos?hogar=…)
-const hogarEst = () => { try { return Banco.hogarEstado(disco, HOG); } catch (e) { return {vinculado: false}; } };
+const HOG_SES = String(Date.now());   // r26 · una «sesión» por cada vez que se abre la app (para los avisos del hogar: se ven una vez)
+const hogarEst = () => { try { return Banco.hogarEstado(disco, HOG, HOG_SES); } catch (e) { return {vinculado: false}; } };
 async function paginaHtml() {
   await bajarTodo();
   modo = Banco.modoDe(disco);
@@ -121,7 +122,7 @@ async function paginaHtml() {
   // (la copia de prueba, además, sus nombres: el script del widget; la vuelta del banco, su aviso «conexion»)
   // (sin vincular no se añade nada: la página es la de siempre)
   const he = modo === "app" && HOG ? hogarEst() : {vinculado: false};
-  const hg = modo === "app" ? (he.vinculado ? `window.HOGAR_EST=${seguro(he)};` : "") + (hogarQR ? `window.HOGAR_QR=${seguro(hogarQR)};` : "") : "";
+  const hg = modo === "app" ? (he.vinculado || he.aviso || he.desvinculo ? `window.HOGAR_EST=${seguro(he)};` : "") + (hogarQR ? `window.HOGAR_QR=${seguro(hogarQR)};` : "") : "";
   hogarQR = null;
   const extra = hg + (modo === "app" ? "" : `window.MODO=${seguro(modo)};window.IDIOMA_IPHONE=${seguro(idioma)};`) + (eventosAlCargar ? `window.ONB_EVENTO=${seguro(eventosAlCargar)};` : "")
     + (INST.prueba ? `window.INSTANCIA=${seguro({nombre: INST.nombre, widgetScript: INST.widgetScript})};` : `window.INSTANCIA=${seguro({widgetScript: INST.widgetScript})};`);
@@ -220,7 +221,7 @@ if (!fm.fileExists(rutaHtml)) {
   async function atender(url) {
     const id = (/[?&]id=([^&]+)/.exec(url) || [])[1];
     try {
-      const o = await Banco.atender(url, disco, {simular: SIMULAR, real: SIMULAR ? null : real, hogar: HOG, avisar: (ev, d) => responder(ev, d)});
+      const o = await Banco.atender(url, disco, {simular: SIMULAR, real: SIMULAR ? null : real, hogar: HOG, hogarSes: HOG_SES, avisar: (ev, d) => responder(ev, d)});
       registrar(o.errores || []);   // el detalle técnico, solo al registro
       if (o.real) {   // algo que Banco.atender no sabe hacer: la app recibe «no se ha podido», el detalle va al registro
         registrar(["Gastos: «" + o.real + "» no está disponible"]);

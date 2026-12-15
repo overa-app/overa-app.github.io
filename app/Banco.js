@@ -916,6 +916,9 @@ function calcular(datos, aj, ahora) {
   const hayConj = (datos.cuentas || []).some((c) => c.conjunta) || datos.movimientos.some((m) => m.grupo === "conjunta");
   if (!hayConj) p.conjunta = 0;
   p.global = p.personal + p.conjunta / 2;
+  // r26 · F1: con conjunta, uno de los dos puede estar «sin poner» (0): esa barra va sin presupuesto y no hay presupuesto global
+  const parcial = hayConj && !sinPpto && (p.personal > 0) !== (p.conjunta > 0);
+  if (parcial) p.global = 0;
   let per = 0, con = 0;
   // r6 · widget nuevo (solo instalaciones nuevas): gasto variable de cada día (para la gráfica del grande) y por categoría
   // migración · instalaciones de antes (sin reglas_genericas): el widget de siempre hasta que eliges sus opciones (como en r7)
@@ -963,7 +966,7 @@ function calcular(datos, aj, ahora) {
     const ritmo = ppto ? Math.round(100 * (g / dia) / (ppto / dias)) : null;
     const color = g > ppto || ritmo > u.rojo ? "rojo" : ritmo > u.ambar ? "ambar" : "verde";
     return {nombre, destacada, gastado: g, presupuesto: ppto, fraccion: ppto ? g / ppto : 0, quedan: ppto - g,
-      por_dia_restante: (ppto - g) / (dias - dia + 1), ritmo_pct: ritmo, color};
+      por_dia_restante: (ppto - g) / (dias - dia + 1), ritmo_pct: ritmo, color, ...(parcial && !(ppto > 0) ? {sin_presupuesto: true} : {})};
   };
   const barras = hayConj ? [barra("Personal", per, p.personal), barra("Conjunta (total)", con, p.conjunta), barra("Global", per + con / 2, p.global, true)] : [barra("Personal", per, p.personal)];
   let extra = {};
@@ -1101,7 +1104,7 @@ const mundoDe = (mon) => MUNDO_DEMO[mon === "GBP" ? "GBP" : "EUR"];
 // Movimientos (formato de Enable Banking) de una cuenta entre «desde» y «hasta». rol: principal | conjunta | secundaria.
 // otro: banco al que la principal hace el traspaso del mes (la conjunta o la otra cuenta), o null.
 function movimientosDemo(o) {
-  const {rol, moneda, desde, hasta, otro, conPareja, yo, pareja, semilla} = o, W = mundoDe(moneda), r = azar(semilla + rol);
+  const {rol, moneda, desde, hasta, otro, otros, conPareja, yo, pareja, semilla} = o, W = mundoDe(moneda), r = azar(semilla + rol);
   const entre = (a, b) => Math.round((a + r() * (b - a)) * 100) / 100, elige = (l) => l[Math.floor(r() * l.length)];
   const out = []; let n = 0;
   const tx = (fecha, imp, cargo, nombre, rem) => out.push({transaction_id: rol.slice(0, 3) + fecha.replace(/-/g, "") + String(n++).padStart(3, "0"),
@@ -1119,7 +1122,8 @@ function movimientosDemo(o) {
       if (dia === 20 && mesesAtras === 2) tx(f, W.pais === "GB" ? 280 : 312.4, false, W.pais === "GB" ? "HMRC" : "AEAT", [W.pais === "GB" ? "HMRC tax refund" : "AEAT Devolución IRPF"]);
       if (dia === 1 && !conPareja) tx(f, W.alquiler[2], true, W.alquiler[0], [W.alquiler[1]]);
       // con conjunta, cada uno aporta lo que cuesta la mitad de la cuenta (alquiler, recibos y la compra): así no se vacía
-      if (dia === 2 && otro) tx(f, conPareja ? W.aportacion : 300, true, yo, [W.traspaso(otro)]);
+      if (dia === 2 && otros) { for (const [b, imp] of otros) tx(f, imp, true, yo, [W.traspaso(b)]); }   // r26 · F7: banco simulado, cada entrada con su salida
+      else if (dia === 2 && otro) tx(f, conPareja ? W.aportacion : 300, true, yo, [W.traspaso(otro)]);
       if (dia === W.gym[2]) g(f, [W.gym[0], W.gym[1]]);
       if (dia === W.movil[2]) g(f, [W.movil[0], W.movil[1]]);
       for (const s of W.subs) if (dia === s[2] && !(conPareja && s[0] === "Netflix") && !(otro && !conPareja && s[0] === "Spotify")) g(f, [s[0], s[1]]);
@@ -1179,7 +1183,12 @@ function httpSimulado(leer, op) {
     if (fallo === "limite") return {status: 429, texto: "{\"message\":\"ASPSP_RATE_LIMIT_EXCEEDED\"}"};
     if (fallo) return {status: 403, texto: "{\"message\":\"account not linked (restricted)\"}"};
     const rol = rolDe(uid);
-    if (!cache[uid]) cache[uid] = movimientosDemo({rol, moneda: c.moneda, desde: op.desde, hasta: hoy, otro: rol === "principal" ? otroDe() : null,
+    // r26 · F7: lo que entra el día 2 en la conjunta (tu aportación) y en cada cuenta secundaria (300) sale de la principal, sea del banco
+    // que sea: antes, con las dos en el mismo banco (o con conjunta y otra cuenta a la vez) ese dinero aparecía de la nada y el saldo
+    // subía cada mes más que el ahorro
+    const salen = () => { const cs = cuentas(), per = cs.filter(([, x]) => !x.conjunta);
+      return [...cs.filter(([, x]) => x.conjunta).map(([, x]) => [x.banco, mundoDe(x.moneda).aportacion]), ...per.slice(1).map(([, x]) => [x.banco, 300])]; };
+    if (!cache[uid]) cache[uid] = movimientosDemo({rol, moneda: c.moneda, desde: op.desde, hasta: hoy, otro: rol === "principal" ? otroDe() : null, otros: rol === "principal" ? salen() : null,
       conPareja: cuentas().some(([, x]) => x.conjunta), yo: op.yo, pareja: op.pareja, semilla: (op.semilla || "") + uid});
     if (a[2] === "balances") {
       // r9 B-6: el saldo de ejemplo cuadra con los movimientos de cada demo: hacia atrás nunca baja de 300 (antes, el mismo en todas)
@@ -1238,11 +1247,16 @@ async function generarDemo(op) {
   // r20 · la pareja inventada del ejemplo comparte sus totales del mes (modo Hogar en Evolución y Proyección). Mismo formato que el
   // fichero real hogar_pareja.json: {nombre, meses: {"aaaa-mm": {gastos, variables, fijos, ingresos, saldo}}}. El mes en curso, a medias
   if (!conj) return {datos, ajustes: aj};
-  const k = mon === "GBP" ? 0.86 : 1, dHoy = hoy.getDate(), dMes = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0).getDate();
-  const P = [[640, 470, 2380, 9120], [710, 470, 2380, 10230], [585, 485, 2420, 11410], [620, 485, 2420, 12520]], meses = {};
+  // r26 · F7: su saldo sale de sus propias cifras (saldo del mes anterior + ingresos − gastos − lo que aporta a la conjunta el día 2, que es
+  // lo que entra de su parte en tus movimientos): así, en el ejemplo, el saldo del hogar cambia cada mes lo mismo que el ahorro del hogar.
+  // (En libras, sus ingresos van con la nómina de ese ejemplo, para que también le quede algo después de aportar.)
+  const k = mon === "GBP" ? 0.86 : 1, ki = W.nomina[2] / 2150, dHoy = hoy.getDate(), dMes = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0).getDate();
+  const P = [[640, 470, 2380, 9120], [710, 470, 2380], [585, 485, 2420], [620, 485, 2420]], meses = {};
+  let saldo = 0;
   P.forEach(([v, f, i, sal], j) => { const n = 3 - j, mm = mesAtras(hoy, n).slice(0, 7), fr = n ? 1 : dHoy / dMes, r = (x) => Math.round(x * k);
-    const vv = r(v * fr), ff = r(f * (n ? 1 : Math.min(1, fr * 1.6)));
-    meses[mm] = {gastos: vv + ff, variables: vv, fijos: ff, ingresos: n ? r(i) : r(i * (fr > 0.9 ? 1 : 0)), saldo: n ? r(sal) : r(P[2][3] + (i * (fr > 0.9 ? 1 : 0) - (v * fr + f * Math.min(1, fr * 1.6))))}; });
+    const vv = r(v * fr), ff = r(f * (n ? 1 : Math.min(1, fr * 1.6))), ing = n ? Math.round(i * ki) : Math.round(i * ki * (fr > 0.9 ? 1 : 0));
+    saldo = j ? saldo + ing - vv - ff - (n || dHoy >= 2 ? W.aportacion : 0) : r(sal);
+    meses[mm] = {gastos: vv + ff, variables: vv, fijos: ff, ingresos: ing, saldo}; });
   return {datos, ajustes: aj, hogar: {nombre: "Alex", meses}};
 }
 
@@ -1486,7 +1500,7 @@ async function atender(url, fs, ctx) {
     out.recargar = orden === "guardarrecarga"; return out;
   }
   // r24 · Hogar (Ajustes › Hogar y los totales que sube la app): ctx.hogar = {http, llavero, azar} (hogarHost() en el iPhone)
-  if (orden === "hogar") { try { out.resp = await hogarOrden(fs, ctx && ctx.hogar, q); } catch (e) { errores.push("Hogar: " + (e.message || e)); out.resp = {ok: false, motivo: "otro"}; } return out; }
+  if (orden === "hogar") { try { out.resp = await hogarOrden(fs, ctx && ctx.hogar, Object.assign(q, {ses: (ctx && ctx.hogarSes) || q.ses})); } catch (e) { errores.push("Hogar: " + (e.message || e)); out.resp = {ok: false, motivo: "otro"}; } return out; }
   if (orden === "config") {   // bienvenida: pareja, presupuestos… (null borra la clave)
     const c = fusionar(cfg(), json(q.d, {})); if (ctx && ctx.simular) c.simulado = true;
     if (c.reglas_genericas == null) c.reglas_genericas = true;   // solo la bienvenida manda «config»: es una instalación nueva
@@ -1932,37 +1946,71 @@ async function hogarSubir(fs, H, paquete, forzar) {
   if (ok) { const y2 = fs.leer(HOGAR_R.yo, {}) || {}; y2.huella = h; y2.subido = Date.now(); fs.escribir(HOGAR_R.yo, y2); }
   return {subido: ok, motivo: ok ? "ok" : "red"};
 }
+// r26 · D-2: un aviso por cada cambio del hogar (se une, pausa, vuelve a compartir, desvincula), para los dos. Se guarda el último en
+// Gastos/banco/hogar.json › aviso = {id, tipo, propio, nombre, ts, ses0?, visto?, ses?}. La app lo enseña en Evolución la siguiente vez que
+// se abre después del cambio (lo que haces tú, a partir de la sesión siguiente: ses0), y deja de salir cuando ya se ha visto y la app se
+// cierra (otra sesión), o a las 24 h de verlo. Nunca vuelve a salir por el mismo cambio.
+function hogarAviso(yo, tipo, propio, nombre, ses) {
+  yo.aviso = {id: tipo + ":" + Date.now(), tipo, propio: !!propio, nombre: nombre || "", ts: Date.now(), ...(propio && ses ? {ses0: String(ses)} : {})};
+}
+function hogarAvisoVivo(fs, yo, ses) {
+  const a = yo.aviso; if (!a) return null;
+  if (a.visto && (Date.now() - a.visto > 864e5 || (ses && a.ses && a.ses !== String(ses)))) { delete yo.aviso; fs.escribir(HOGAR_R.yo, yo); return null; }
+  if (a.ses0 && ses && a.ses0 === String(ses)) return null;   // lo acabas de hacer tú: sale la próxima vez que abras la app
+  return {id: a.id, tipo: a.tipo, propio: !!a.propio, nombre: a.nombre || ""};
+}
+function hogarAvisoVisto(fs, id, ses) {
+  const yo = fs.leer(HOGAR_R.yo, {}) || {}, a = yo.aviso; if (!a || a.id !== id || a.visto) return {ok: !!a};
+  a.visto = Date.now(); a.ses = String(ses || ""); fs.escribir(HOGAR_R.yo, yo); return {ok: true};
+}
 // lee el buzón de la pareja (con poco tiempo: nunca se espera por esto) y deja hogar_pareja.json al día
-//   → {estado: "ok" | "esperando" | "pausado" | "desvinculado" | "red" | "sin_vinculo", hogar (lo que debe ver la app), cambio}
+//   → {estado: "ok" | "esperando" | "pausado" | "pausa_mia" | "desvinculado" | "red" | "sin_vinculo", hogar (lo que debe ver la app), cambio}
+// r26 · D-1: la pausa es para los dos: si tú no compartes, tampoco se guarda (ni se ve) lo de tu pareja.
+// r26 · D-7: si tu pareja ha desvinculado (su buzón ya no existe), este móvil se desvincula solo: se borra tu buzón, el llavero y lo
+// guardado, y queda apuntado quién y cuándo (hogar.json › desvinculo) para decirlo en Ajustes › Hogar.
 async function hogarLeer(fs, H, seg) {
   const ll = hogarLlave(H); if (!ll) return {estado: "sin_vinculo", hogar: null, cambio: false};
   const antes = fs.leer(HOGAR_R.pareja, null), yo = fs.leer(HOGAR_R.yo, {}) || {};
   const r = await H.http("GET", HOGAR_URL + ll.suyo, null, seg || 3);
   const pon = (x) => { if (x) fs.escribir(HOGAR_R.pareja, x); else fs.borrar(HOGAR_R.pareja); return {cambio: JSON.stringify(antes) !== JSON.stringify(x || null), hogar: x}; };
-  const marca = (est) => { if (yo.pareja_estado !== est) { yo.pareja_estado = est; fs.escribir(HOGAR_R.yo, yo); } };
   if (r.status === 404) {
-    if (ll.visto) { marca("desvinculado"); return Object.assign({estado: "desvinculado"}, pon(null)); }
-    marca("esperando"); return Object.assign({estado: "esperando"}, pon(null));
+    if (ll.visto) {
+      const nombre = yo.pareja_nombre || (antes && antes.nombre) || "";
+      await H.http("DELETE", HOGAR_URL + ll.mio, null, seg || 3);
+      H.llavero.borrar();
+      const y2 = {desvinculo: {nombre, ts: Date.now()}}; hogarAviso(y2, "desvinculo", false, nombre); fs.escribir(HOGAR_R.yo, y2);
+      return Object.assign({estado: "desvinculado"}, pon(null));
+    }
+    if (yo.pareja_estado !== "esperando") { yo.pareja_estado = "esperando"; fs.escribir(HOGAR_R.yo, yo); }
+    return Object.assign({estado: "esperando"}, pon(null));
   }
   let d = null; try { d = JSON.parse(r.texto || "null"); } catch (e) {}
   if (r.status !== 200 || !d || typeof d.data !== "string") return {estado: "red", hogar: antes, cambio: false};
   const p = hogarDescifrar(ll.clave, d.data);
   if (!p) return {estado: "red", hogar: antes, cambio: false};
-  if (!ll.visto) { ll.visto = true; hogarGuardaLlave(H, ll); }
-  if (p.compartir === false) { marca("pausado"); const o = pon(null); yo.pareja_nombre = p.nombre || yo.pareja_nombre; fs.escribir(HOGAR_R.yo, yo); return Object.assign({estado: "pausado"}, o); }
-  marca("ok"); if (p.nombre && yo.pareja_nombre !== p.nombre) { yo.pareja_nombre = p.nombre; fs.escribir(HOGAR_R.yo, yo); }
+  if (p.nombre) yo.pareja_nombre = p.nombre;
+  if (!ll.visto) { ll.visto = true; hogarGuardaLlave(H, ll); if (ll.rol === "A") hogarAviso(yo, "unio", false, yo.pareja_nombre); }
+  if (p.compartir === false) {
+    if (yo.pareja_estado !== "pausado") { if (yo.pareja_estado === "ok") hogarAviso(yo, "pausa", false, yo.pareja_nombre); yo.pareja_estado = "pausado"; }
+    fs.escribir(HOGAR_R.yo, yo); return Object.assign({estado: "pausado"}, pon(null));
+  }
+  if (yo.pareja_estado === "pausado") hogarAviso(yo, "vuelve", false, yo.pareja_nombre);
+  yo.pareja_estado = "ok"; fs.escribir(HOGAR_R.yo, yo);
+  if (ll.compartir === false) return Object.assign({estado: "pausa_mia"}, pon(null));
   const x = {nombre: p.nombre || "", moneda: p.moneda || "EUR", meses: p.meses || {}, ts: d.ts || null, leido: Date.now()};
   fs.escribir(HOGAR_R.pareja, x);
   const sinL = (o) => o ? JSON.stringify(Object.assign({}, o, {leido: 0})) : "";
   return {estado: "ok", hogar: x, cambio: sinL(antes) !== sinL(x)};
 }
-// para la app (sin red): en qué punto está el vínculo. El código solo se enseña mientras la pareja aún no lo ha usado
-function hogarEstado(fs, H) {
+// para la app (sin red): en qué punto está el vínculo. El código solo se enseña mientras la pareja aún no lo ha usado.
+// ses: la sesión de la app (una por cada vez que se abre), para los avisos de D-2
+function hogarEstado(fs, H, ses) {
   const ll = hogarLlave(H), yo = fs.leer(HOGAR_R.yo, {}) || {}, par = fs.leer(HOGAR_R.pareja, null);
-  if (!ll) return {vinculado: false};
+  const aviso = hogarAvisoVivo(fs, yo, ses), mas = Object.assign(aviso ? {aviso} : {}, ses ? {ses: String(ses)} : {});
+  if (!ll) return Object.assign({vinculado: false}, yo.desvinculo ? {desvinculo: yo.desvinculo} : {}, mas);
   const esperando = !ll.visto;
-  return {vinculado: true, rol: ll.rol, compartir: ll.compartir !== false, esperando, codigo: esperando && ll.rol === "A" ? hogarBonito(ll.codigo) : null,
-    pareja: yo.pareja_nombre || (par && par.nombre) || "", estado: esperando ? "esperando" : yo.pareja_estado || "ok", ts: par && par.ts || null, leido: par && par.leido || null, subido: yo.subido || null};
+  return Object.assign({vinculado: true, rol: ll.rol, compartir: ll.compartir !== false, esperando, codigo: esperando && ll.rol === "A" ? hogarBonito(ll.codigo) : null,
+    pareja: yo.pareja_nombre || (par && par.nombre) || "", estado: esperando ? "esperando" : yo.pareja_estado || "ok", ts: par && par.ts || null, leido: par && par.leido || null, subido: yo.subido || null}, mas);
 }
 // dv: el código y sus claves, ya calculados en la app (crypto.subtle del WebView: en Scriptable, sin JIT, las 100.000 vueltas
 // tardarían segundos). Sin dv (pruebas), se calculan aquí
@@ -1972,13 +2020,13 @@ async function hogarCrear(fs, H, paquete, dv) {
   if (hogarLlave(H)) return {ok: false, motivo: "ya"};
   const d0 = hogarDv(dv), codigo = d0 ? d0.codigo : hogarCodigoNuevo(H.azar()), k = d0 || hogarDerivar(codigo);
   hogarGuardaLlave(H, {v: 1, codigo, rol: "A", clave: k.clave, mio: k.A, suyo: k.B, compartir: true, visto: false, desde: Date.now()});
-  const yo = {}; if (paquete) yo.mio = hogarPaquete(paquete); fs.escribir(HOGAR_R.yo, yo);
+  const previo = fs.leer(HOGAR_R.yo, null), yo = {}; if (paquete) yo.mio = hogarPaquete(paquete); fs.escribir(HOGAR_R.yo, yo);
   // el buzón tiene que existir ya: así, quien escriba el código sabe al momento si es bueno. Sin red, no se queda a medias
   const ok = yo.mio ? (await hogarSubir(fs, H, null, true)).subido : await hogarPut(H, hogarLlave(H), {v: 1, compartir: true, nombre: "", moneda: "EUR", meses: {}});
-  if (!ok) { H.llavero.borrar(); fs.borrar(HOGAR_R.yo); return {ok: false, motivo: "red"}; }
+  if (!ok) { H.llavero.borrar(); if (previo) fs.escribir(HOGAR_R.yo, previo); else fs.borrar(HOGAR_R.yo); return {ok: false, motivo: "red"}; }
   return {ok: true, codigo: hogarBonito(codigo)};
 }
-async function hogarUnir(fs, H, codigo, paquete, dv) {
+async function hogarUnir(fs, H, codigo, paquete, dv, ses) {
   if (hogarLlave(H)) return {ok: false, motivo: "ya"};
   if (!hogarValido(codigo)) return {ok: false, motivo: "codigo"};
   const c = hogarNormal(codigo), k = hogarDv(dv, c) || hogarDerivar(c);
@@ -1988,22 +2036,30 @@ async function hogarUnir(fs, H, codigo, paquete, dv) {
   if (r.status !== 200 || !d) return {ok: false, motivo: "red"};
   const p = hogarDescifrar(k.clave, d.data); if (!p) return {ok: false, motivo: "codigo"};
   hogarGuardaLlave(H, {v: 1, codigo: c, rol: "B", clave: k.clave, mio: k.B, suyo: k.A, compartir: true, visto: true, desde: Date.now()});
-  const yo = {pareja_nombre: p.nombre || "", pareja_estado: p.compartir === false ? "pausado" : "ok"}; if (paquete) yo.mio = hogarPaquete(paquete); fs.escribir(HOGAR_R.yo, yo);
+  const yo = {pareja_nombre: p.nombre || "", pareja_estado: p.compartir === false ? "pausado" : "ok"}; if (paquete) yo.mio = hogarPaquete(paquete);
+  hogarAviso(yo, "unio", true, yo.pareja_nombre, ses); fs.escribir(HOGAR_R.yo, yo);
   if (p.compartir !== false) fs.escribir(HOGAR_R.pareja, {nombre: p.nombre || "", moneda: p.moneda || "EUR", meses: p.meses || {}, ts: d.ts || null, leido: Date.now()});
   if (yo.mio) await hogarSubir(fs, H, null, true); else await hogarPut(H, hogarLlave(H), {v: 1, compartir: true, nombre: "", moneda: "EUR", meses: {}});
   return {ok: true, pareja: p.nombre || ""};
 }
-async function hogarCompartir(fs, H, on) {
+// r26 · D-1: al pausar, ninguno de los dos ve el hogar: se sube «no comparto» y se borra lo guardado de la pareja. Al volver, se suben
+// tus totales y se lee lo suyo en el momento
+async function hogarCompartir(fs, H, on, ses) {
   const ll = hogarLlave(H); if (!ll) return {ok: false};
-  ll.compartir = !!on; hogarGuardaLlave(H, ll);
-  const yo = fs.leer(HOGAR_R.yo, {}) || {}; delete yo.huella; fs.escribir(HOGAR_R.yo, yo);
-  if (!on) { const ok = await hogarPut(H, ll, {v: 1, compartir: false, nombre: (yo.mio || {}).nombre || "", moneda: (yo.mio || {}).moneda || "EUR", meses: {}}); return {ok: true, subido: ok}; }
-  const s = await hogarSubir(fs, H, null, true); return {ok: true, subido: s.subido};
+  const era = ll.compartir !== false; ll.compartir = !!on; hogarGuardaLlave(H, ll);
+  const yo = fs.leer(HOGAR_R.yo, {}) || {}; delete yo.huella;
+  if (era !== !!on) hogarAviso(yo, on ? "vuelve" : "pausa", true, yo.pareja_nombre, ses);
+  fs.escribir(HOGAR_R.yo, yo);
+  if (!on) { fs.borrar(HOGAR_R.pareja); const ok = await hogarPut(H, ll, {v: 1, compartir: false, nombre: (yo.mio || {}).nombre || "", moneda: (yo.mio || {}).moneda || "EUR", meses: {}}); return {ok: true, subido: ok, hogar: null}; }
+  const s = await hogarSubir(fs, H, null, true), l = await hogarLeer(fs, H, 3);
+  return {ok: true, subido: s.subido, hogar: l.hogar || null};
 }
-async function hogarDesvincular(fs, H) {
-  const ll = hogarLlave(H);
+async function hogarDesvincular(fs, H, ses) {
+  const ll = hogarLlave(H), yo = fs.leer(HOGAR_R.yo, {}) || {};
   let borrado = true; if (ll) { const r = await H.http("DELETE", HOGAR_URL + ll.mio, null, 8); borrado = r.status === 200; }
-  H.llavero.borrar(); fs.borrar(HOGAR_R.pareja); fs.borrar(HOGAR_R.yo);
+  H.llavero.borrar(); fs.borrar(HOGAR_R.pareja);
+  // (si ya habías vinculado con alguien, queda el aviso de D-2 para la próxima vez que abras la app; cancelar un código sin usar no avisa)
+  if (ll && ll.visto) { const y2 = {}; hogarAviso(y2, "desvinculo", true, yo.pareja_nombre, ses); fs.escribir(HOGAR_R.yo, y2); } else fs.borrar(HOGAR_R.yo);
   return {ok: true, borrado};
 }
 // ---- el widget: tus totales del mes en curso (mismas reglas que calcular y que la app) ----
@@ -2056,18 +2112,18 @@ function discoScriptable() {
 }
 // órdenes de la app: gastos://hogar?o=estado|crear|unir|compartir|desvincular|subir|leer
 async function hogarOrden(fs, H, q) {
-  const json = (x) => { try { return JSON.parse(x); } catch (e) { return null; } };
+  const json = (x) => { try { return JSON.parse(x); } catch (e) { return null; } }, est = () => hogarEstado(fs, H, q.ses);
   if (!H) return {ok: false, motivo: "otro"};
-  if (q.o === "estado") return hogarEstado(fs, H);
-  if (q.o === "crear") { const r = await hogarCrear(fs, H, json(q.d), json(q.k)); return Object.assign(r, {estado: hogarEstado(fs, H)}); }
-  if (q.o === "unir") { const r = await hogarUnir(fs, H, q.codigo, json(q.d), json(q.k)); return Object.assign(r, {estado: hogarEstado(fs, H), hogar: fs.leer(HOGAR_R.pareja, null)}); }
-  if (q.o === "compartir") { const r = await hogarCompartir(fs, H, q.on === "1"); return Object.assign(r, {estado: hogarEstado(fs, H)}); }
-  if (q.o === "desvincular") { const r = await hogarDesvincular(fs, H); return Object.assign(r, {estado: hogarEstado(fs, H)}); }
+  if (q.o === "estado") return est();
+  if (q.o === "crear") { const r = await hogarCrear(fs, H, json(q.d), json(q.k)); return Object.assign(r, {estado: est()}); }
+  if (q.o === "unir") { const r = await hogarUnir(fs, H, q.codigo, json(q.d), json(q.k), q.ses); return Object.assign(r, {estado: est(), hogar: fs.leer(HOGAR_R.pareja, null)}); }
+  if (q.o === "compartir") { const r = await hogarCompartir(fs, H, q.on === "1", q.ses); return Object.assign(r, {estado: est()}); }
+  if (q.o === "desvincular") { const r = await hogarDesvincular(fs, H, q.ses); return Object.assign(r, {estado: est()}); }
   if (q.o === "subir") return hogarSubir(fs, H, json(q.d));
-  if (q.o === "leer") { const r = await hogarLeer(fs, H, 3); return Object.assign(r, {estado2: hogarEstado(fs, H)}); }
+  if (q.o === "leer") { const r = await hogarLeer(fs, H, 3); return Object.assign(r, {estado2: est()}); }
+  if (q.o === "visto") return hogarAvisoVisto(fs, q.av, q.ses);   // r26 · D-2: el aviso ya se ha visto en Evolución
   return {ok: false, motivo: "otro"};
 }
-
 module.exports = {historicoSaldos, reconstruirSaldos, fotosDemo, opcWidget, PALETA_WIDGET, CAT_WIDGET, renovarCuentas, infoCuentas, reglasCat, migrarRevolut, completarHistorico, actualizar, construir, calcular, convertidor, clasificar, categoria, claveRSA, firmar, tokenJWT, sha256, b64url, utf8, hex,
   entornoScriptable, actualizarDesdeIphone,
   modoInicio, generarDemo, movimientosDemo, textoDiagnostico, incompletos, descargaCuenta, httpSimulado, entornoMemoria, simBancos, simClave, simCuentas, simFallo, uidDe, UUID_RE, atender, modoDe, rutasDatos, guardarWidgetFs, descargarSimulado,
