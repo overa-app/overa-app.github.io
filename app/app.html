@@ -559,10 +559,16 @@ var R27 = {
   resInternos: true,
   ocio: true,
   ca1: true,
-  cedeTodos: true,    // regla 62: lo que necesitan los trozos finos lo ceden todos los de más de 15 px de la columna, en proporción (como mucho ¼, sin bajar de 15)          // regla 60 (CA-1): lo que cae en «Otros» pregunta «¿Categoría?» en su línea gris; al elegir, «¿Igual en los 4?»         // reglas 59 y 60: categoría «Ocio» (🎟️, detrás de Deporte; en inglés «Entertainment»); recoge «Eventos y celebraciones»  // Resumen: la fila «Traspasos» y su explicación pasan a «Internos»        // regla 62: el trozo más grande cede como mucho ¼, nunca baja de 15 px ni del segundo; el más grande nunca va a «Otras»
+  cedeTodos: true,
+  // tanda B3
+  fb1: true,          // regla 32 (FB-1): en Bancos, una 2.ª línea gris con «Del 1 sep 2026 al 15 dic»; el permiso, dentro de cada banco (y en la fila solo si caduca en un mes)
+  ng2: true,
+  nombre55: true,
+  gl3: true,
+  min5: true,         // regla 62: un trozo fino de menos de 5 px reales no se sube a 15 px: va a «Otras» de su columna (salvo «Otros», mientras quepa)          // regla 45 (GL-3): un solo ajuste, «Revisar desde»; los meses anteriores cuentan como revisados (las instalaciones nuevas empiezan en su mes)     // regla 55: en la bienvenida, el círculo con tu inicial al lado del nombre, mientras escribes; al vincular Hogar sin nombre, se pide          // regla 49 (NG-2): Bancos › Cuentas: «Compartidas con …» y «Personales», con su pastilla, «Banco · Cuenta» y «Editar» (un interruptor por fila)    // regla 62: lo que necesitan los trozos finos lo ceden todos los de más de 15 px de la columna, en proporción (como mucho ¼, sin bajar de 15)          // regla 60 (CA-1): lo que cae en «Otros» pregunta «¿Categoría?» en su línea gris; al elegir, «¿Igual en los 4?»         // reglas 59 y 60: categoría «Ocio» (🎟️, detrás de Deporte; en inglés «Entertainment»); recoge «Eventos y celebraciones»  // Resumen: la fila «Traspasos» y su explicación pasan a «Internos»        // regla 62: el trozo más grande cede como mucho ¼, nunca baja de 15 px ni del segundo; el más grande nunca va a «Otras»
   circulos30: true,   // regla 30: los círculos de «Aportas tú / Aporta …», del nombre que cada uno ha puesto (si no, el icono)
 };
-const VERSION = "Overa 2026.12.15-5";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
+const VERSION = "Overa 2026.12.15-6";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
 // Orden dentro de un mismo día (el banco solo manda la fecha): 1) la hora, si la hay; 2) en Revolut, su identificador,
 // que crece con el tiempo (comprobado: nunca contradice las fechas); 3) cuándo apareció al actualizar («visto»):
 // si refrescas y salen 2 nuevos, esos van por encima de los que ya estaban.
@@ -2431,7 +2437,7 @@ function inicioBancoAj() {
 function vAjBancos() {
   if (!BANCOS_AJ) { cargarBancosAj(); return [notaAj("Cargando…", ";margin-top:16px")]; }
   const bs = BANCOS_AJ.bancos || [];
-  const filas = bs.map((b) => h("div", {class: "row", onclick: () => abrir({t: "ajbanco", banco: b.banco})},
+  const filas = bs.map((b) => R27.fb1 ? filaBanco27(b) : h("div", {class: "row", onclick: () => abrir({t: "ajbanco", banco: b.banco})},
     h("span", {style: "flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"}, b.banco),
     h("span", {class: "mu", style: "margin-right:8px;white-space:nowrap"}, estadoAj(b)), h("span", {class: "chev"}, "›")));
   filas.push(h("div", {class: "row", onclick: () => { ADD_AJ = null; abrir({t: "ajbancoadd"}); }}, h("span", {style: "flex:1;color:var(--ac)"}, "Añadir banco")));
@@ -2444,7 +2450,7 @@ function vAjBancos() {
   const marcaConj = async (c) => { if (GUARDANDO_AJ) return; GUARDANDO_AJ = c.id; pintar();
     const r = await pedir("tipocuenta", {cid: c.id, tipo: c.conjunta ? "personal" : "conjunta"});
     if (!r.ok) { GUARDANDO_AJ = null; toast("No se ha podido guardar"); pintar(); } };
-  const conjAj = EDITA_CTA && todas.length ? [h("div", {class: "sec"}, h("span", {}, "Cuentas conjuntas")),
+  const conjAj = R27.ng2 ? cuentasAj27(todas, marcaConj) : EDITA_CTA && todas.length ? [h("div", {class: "sec"}, h("span", {}, "Cuentas conjuntas")),
     h("div", {class: "card", style: "padding:0 14px"}, ...todas.map((c) => h("div", {class: "row", style: "height:56px", onclick: () => marcaConj(c)},
       h("div", {class: "tx"}, h("div", {class: "t1", style: "font-weight:400"}, c.nombre_banco || c.nombre || c.moneda),
         h("div", {class: "t2"}, c.banco + (c.fin ? " · ••" + c.fin : "") + (c.saldo != null ? " · " + enDiv(c.saldo, c.moneda) : "") + (c.segun_banco ? " · conjunta según el banco" : ""))),   // r23 · C-2
@@ -2453,11 +2459,11 @@ function vAjBancos() {
     notaAj("Marca todas las que compartes" + (PAREJA.nombre ? " con " + PAREJA.nombre : "") + ". De cada una cuenta tu mitad.")] : [];
   return [h("div", {class: "card", style: "padding:0 14px;margin-top:8px"}, ...filas),
     ...notasErrorAj([...new Set([...bs.map((b) => b.banco), ...Object.keys(CONEX_AJ)])]),
-    notaAj(bs.length ? "El permiso de cada banco caduca solo (como mucho, a los 180 días). Renuévalo desde aquí y tus movimientos se conservan." : "Aún no hay ningún banco conectado."),
+    notaAj(!bs.length ? "Aún no hay ningún banco conectado." : R27.fb1 ? "Debajo de cada banco, de qué fecha a qué fecha tienes sus movimientos. Hasta cuándo vale su permiso está dentro de cada banco; aquí sale solo cuando falte un mes para que caduque." : "El permiso de cada banco caduca solo (como mucho, a los 180 días). Renuévalo desde aquí y tus movimientos se conservan."),
     ...conjAj,
     filaPareja,
     // r23 · A-4: el diagnóstico de la descarga, para mandarlo (sin conceptos, nombres ni importes)
-    EDITA_CTA && bs.length ? h("div", {class: "card", style: "padding:0 14px;margin-top:16px"}, h("div", {class: "row", onclick: () => { DIAG23 = null; abrir({t: "diag23"}); }},
+    EDITA_CTA && bs.length && !R27.fb1 ? h("div", {class: "card", style: "padding:0 14px;margin-top:16px"}, h("div", {class: "row", onclick: () => { DIAG23 = null; abrir({t: "diag23"}); }},
       h("span", {style: "flex:1"}, "Enviar diagnóstico"), h("span", {class: "chev"}, "›"))) : null,
     // plan B: Safari no ha vuelto solo a Gastos
     pend ? h("div", {class: "sec"}, h("span", {}, "Conexión en curso")) : null,
@@ -2573,6 +2579,7 @@ function vAjustes() {
   const filaBancos = DEMO ? null : h("div", {class: "row", onclick: () => { BANCOS_AJ = null; abrir({t: "ajbancos"}); }}, h("span", {style: "flex:1"}, "Bancos"), h("span", {class: "chev"}, "›"));
   return [h("div", {class: "sec"}, h("span", {}, "General")), h("div", {class: "card", style: "padding:0 14px"}, filaNombre, filaIdioma, filaMoneda, filaBancos, filaHogar24()),   /* r24 · Hogar */
     h("div", {class: "sec"}, h("span", {}, "Apariencia")), h("div", {class: "card", style: "padding:0 14px"}, ...filasApariencia(), filaWidget),
+    ...(R27.gl3 ? filasRevisarDesde27() : []),
     h("div", {class: "sec"}, h("span", {}, "Reembolsos")),
     h("div", {class: "card", style: "padding:0 14px"}, h("div", {class: "row", style: "cursor:default"}, h("span", {style: "flex:1"}, "Separar gastos de empresa"), sw)),
     h("div", {class: "xs mu", style: "margin:8px 4px 0;line-height:1.35"}, "Al revisar podrás marcar un gasto o un abono como de empresa (💼). Lo de empresa no cuenta en tu gasto ni en tu presupuesto: se sigue aparte en Reembolsos › Empresa."),
@@ -2921,6 +2928,7 @@ function listasMes0(mm) {
   // hace pendiente Reembolsos cuando su movimiento ya está revisado (marcar ⚑ en un gasto aún sin revisar no sube el globo:
   // ese gasto ya cuenta en su lista)
   const r = estadoReemb(mm); if (r.grupos || r.sueltos) total++; if (r.abiertos + r.sueltosRev) pend++;
+  if (R27.gl3 && AJ.revisar_desde && mm < AJ.revisar_desde) pend = 0;   // r27 · regla 45: antes de «Revisar desde», nada pendiente (tampoco Reembolsos)
   return {pend, total};
 }
 function pendMes(mm) { return listasMes(mm).pend; }
@@ -5583,7 +5591,7 @@ P["1"] = () => `${nav(0, {atrasNo: 1})}<div class="cu" style="padding-top:44px">
 P["2"] = () => `${nav(1)}<div class="cu">${cab(ic(AJ.moneda === "GBP" ? "libra" : "moneda"), t("2.titulo"), t("2.sub"))}
   ${tarjeta([fila(`<span class="ic sym">€</span>`, t("2.eur"), AJ.moneda !== "GBP" ? marca : "", "", "", "moneda", "EUR"), fila(`<span class="ic sym">£</span>`, t("2.gbp"), AJ.moneda === "GBP" ? marca : "", "", "", "moneda", "GBP")])}
   ${/* r9b · D-5: el nombre, opcional (su inicial abre Ajustes; sin nombre, un icono de persona) */ ""}<div class="nota2" style="margin:22px 18px 6px;font-weight:600;color:var(--tx)">${t("2.yo")}</div>
-  ${tarjeta([`<label class="row" style="cursor:text"><input class="nom" id="onbYo" data-i="yo" type="text" autocomplete="given-name" autocapitalize="words" enterkeyhint="done" maxlength="24" placeholder="${esc(t("2.yoej"))}" value="${esc(AJ.nombre || "")}" style="flex:1;text-align:left"></label>`], "margin-top:0")}
+  ${tarjeta([`<label class="row" style="cursor:text">${R27.nombre55 ? `<span id="onbYoAv" style="flex:none;display:flex">${avatar20(AJ.nombre || "", COL20().yo, 30).outerHTML}</span>` : ""}<input class="nom" id="onbYo" data-i="yo" type="text" autocomplete="given-name" autocapitalize="words" enterkeyhint="done" maxlength="24" placeholder="${esc(t("2.yoej"))}" value="${esc(AJ.nombre || "")}" style="flex:1;text-align:left"></label>`], "margin-top:0")}
   <div class="nota2">${t("2.yonota")}</div></div>${pie(t("btn.seguir"))}`;
 P["3"] = () => {
   const c = A().comparte, si = c === "si", nom = nombrePareja();
@@ -5819,7 +5827,7 @@ function eventoOnb(id, d) {
 }
 function terminarOnb() {
   const a = A();
-  AJ.configurado = true; AJ.fijos_manual = 1;
+  AJ.configurado = true; AJ.fijos_manual = 1; if (R27.gl3 && !AJ.revisar_desde) AJ.revisar_desde = MES_HOY;   // r27 · regla 45: lo anterior, revisado
   delete AJ.asistente; void a;
   clearTimeout(tG);
   hostEnviar("gastos://listo?d=" + encodeURIComponent(JSON.stringify(AJ)));
@@ -7725,7 +7733,8 @@ const yoDe20 = (t) => t.replace(/\bvuestra media\b/g, "tu media").replace(/^Ahor
 .av20{display:inline-flex;align-items:center;justify-content:center;color:#1C1C1E;font-weight:600;font-family:-apple-system,system-ui;box-shadow:0 0 0 1.5px #fff,0 1px 4px rgba(0,0,0,.15);flex:none}
 html.oscuro .av20{box-shadow:0 0 0 1.5px #1C1C1E,0 1px 4px rgba(0,0,0,.3)}
 .hg20sub{color:var(--te);margin:-4px 0 2px}
-.rot27{font-size:13px;color:var(--te);margin:12px 16px 6px}.rot27:first-of-type{margin-top:2px}
+.rot27{font-size:13px;color:var(--te);margin:12px 16px 6px}
+.fb27{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rot27:first-of-type{margin-top:2px}
 .sync.hg27 #hace{display:inline-block}.sync.hg27a #hace::first-letter{text-transform:lowercase}.sync.hg27{flex-wrap:wrap}
 .hg20aviso{display:flex;align-items:center;gap:7px;color:var(--te);margin:-2px 0 4px;cursor:pointer}
 .hg20aviso .av20{font-size:var(--f8,8px);box-shadow:0 0 0 1.5px var(--card)}
@@ -8321,6 +8330,7 @@ function vAjHogar24() {
         h("div", {class: "sm mu", style: "margin-top:4px;line-height:1.4"}, N24("En Evolución y Proyección, lo de los dos. " + QUE, "In Trends and Forecast, both of you. " + trad(QUE)))),
       dv ? h("div", {class: "sm mu hg26dv"}, N24(nomDe24(dv.nombre) + " desvinculó su móvil el " + diaTxt24(dv.ts) + ". Podéis volver a vincularos cuando queráis.",
         nomDe24(dv.nombre) + " unlinked their phone on " + diaTxt24(dv.ts) + ". You can link again whenever you like.")) : null,
+      R27.nombre55 && !nomYo20() ? nombreHogar27() : null,
       h("div", {class: "card", style: "padding:0 14px;margin-top:14px"},
         h("div", {class: "row", style: "color:var(--ac)", onclick: () => { if (!HG24.ocupado) crearHogar24(); }}, h("span", {style: "flex:1"}, HG24.ocupado ? "Creando el código…" : "Vincular con mi pareja"), h("span", {class: "chev"}, "›")),
         h("div", {class: "row", style: "color:var(--ac)", onclick: () => { HG24 = {paso: "unir", codigo: "", error: "", ocupado: false}; pintar(); setTimeout(() => { const i = document.querySelector(".hg24in"); if (i) i.focus(); }, 60); }},
@@ -8631,7 +8641,7 @@ function finos27(c, k) {
   if (tot < 2 * FINO27) { pinta(ss, ss.map((s) => alto(s)), true); return; }
   let vis = ss.slice(), otras = ss.find((s) => s.dataset.k === "_otros") || null;
   const L0 = ss.reduce((b, s) => alto(s) > alto(b) ? s : b, ss[0]);   // (el más grande de la columna, antes de sumar nada)
-  const reparte = () => { if (R27.cedeTodos) return reparteTodos27(vis.map(alto));
+  const reparte = () => { if (R27.cedeTodos) return reparteTodos27(vis.map(alto), vis.map((s) => s.dataset.k));
     const hs = vis.map(alto), L = hs.reduce((b, x, j) => x > hs[b] ? j : b, 0); let falta = 0;
     hs.forEach((x, i) => { if (i !== L && x < FINO27) falta += FINO27 - x; });
     const seg = Math.max(0, ...hs.map((x, i) => i === L ? 0 : Math.max(FINO27, x)));
@@ -8652,7 +8662,7 @@ function finos27(c, k) {
   }
   if (R27.cede4) { c.querySelectorAll(".g7s.n27").forEach((x) => x.remove()); const o0 = ss.filter((s) => !s.classList.contains("n27"));
     o0.forEach((s) => { s.dataset.v = s.dataset.v0; delete s.dataset.mas; s.style.display = ""; const sp = s.querySelector("span"); if (sp) sp.textContent = s.dataset.t0; });
-    return pinta(o0, o0.map(alto), true); }
+    pinta(o0, o0.map(alto), true); if (R27.min5) o0.forEach((s) => { if (alto(s) >= FINO27) s.classList.remove("sc27"); }); return; }
   pinta(vis, vis.map(alto), true);
 }
 // r27 · regla 25: tirar hacia abajo actualiza en las pestañas y en sus listas; no en Ajustes ni en sus páginas, ni en la ficha de un
@@ -8686,7 +8696,10 @@ EN["¿Categoría?"] = "Category?"; EN_RE.unshift([/^¿Igual en los (\d+)\?$/, "S
 // r27 B2 · regla 62: los finos suben a 15 px y lo que necesitan lo ceden todos los trozos de más de 15 px, en proporción a su altura (así
 // cada uno conserva su orden de tamaño). Ninguno pierde más de una cuarta parte ni baja de 15 px: el que llega a su límite se queda ahí y
 // el resto lo reparten los demás. Si no hay bastante, null (y entonces se suma a «Otras» de esa columna, con el orden de siempre)
-function reparteTodos27(hs) {
+function reparteTodos27(hs, ks) {
+  // r27 B3 · regla 62: lo que de verdad mide menos de 5 px no se sube (sería dibujar 1 € como si fueran 300): a «Otras» de la columna.
+  // «Otros» (regla 16) y la propia «Otras» sí se suben, mientras quepa
+  if (R27.min5 && ks && hs.some((x, i) => x > 0.01 && x < 5 && !/^(c:Otros|_otros|_otros27)$/.test(ks[i]))) return null;
   let falta = hs.reduce((a, x) => a + (x < FINO27 ? FINO27 - x : 0), 0); const da = hs.map(() => 0);
   if (falta < 0.01) return hs.slice();
   let act = hs.map((x, i) => i).filter((i) => hs[i] > FINO27);
@@ -8699,6 +8712,92 @@ function reparteTodos27(hs) {
   if (falta > 0.01) return null;
   return hs.map((x, i) => x < FINO27 ? FINO27 : x - da[i]);
 }
+// r27 B3 · FB-1 (regla 32, r30 Z1): cada banco, en su fila de 52 px, con una 2.ª línea gris: de qué fecha a qué fecha tienes sus
+// movimientos («Del 1 sep 2026 al 15 dic»); si una cuenta empieza más tarde, al lado («Libras, desde el 2 oct»). La fecha del permiso va
+// dentro del banco («Válido hasta») y solo vuelve a la fila, en gris, cuando falta un mes para que caduque («Caduca el 10 ene»)
+function fechaFB27(f, ano) { const en = AJ.idioma === "en", d = +f.slice(8, 10), m = +f.slice(5, 7) - 1;
+  return (en ? d + " " + MES_EN24[m] : d + " " + MC[m]) + (ano ? " " + f.slice(0, 4) : ""); }
+function rangoBanco27(b) {
+  const ids = (b.cuentas || []).filter((c) => !c.no_usar).map((c) => c.id), ini = {}, fin0 = (D.actualizado || "").slice(0, 10);
+  let fin = "";
+  for (const m of MOVS) if (ids.includes(m.cid)) { if (!ini[m.cid] || m.fecha < ini[m.cid]) ini[m.cid] = m.fecha; if (m.fecha > fin) fin = m.fecha; }
+  const fs = Object.values(ini).sort(); if (!fs.length) return "";
+  const a = fs[0], z = fin0 > fin ? fin0 : fin, en = AJ.idioma === "en", hoyA = (BANCOS_AJ.hoy || MES_HOY).slice(0, 4);
+  const tarde = (b.cuentas || []).filter((c) => ini[c.id] && (new Date(ini[c.id]) - new Date(a)) / 864e5 > 7)
+    .map((c) => (c.nombre || c.moneda) + (en ? " from " : ", desde el ") + fechaFB27(ini[c.id], ini[c.id].slice(0, 4) !== hoyA));
+  return (en ? fechaFB27(a, true) + " – " + fechaFB27(z, z.slice(0, 4) !== hoyA) : "Del " + fechaFB27(a, true) + " al " + fechaFB27(z, z.slice(0, 4) !== hoyA)) + tarde.map((x) => " · " + x).join("");
+}
+function derechaBanco27(b) {
+  const c = CONEX_AJ[b.banco] || {};
+  if (c.estado === "conectando") return "Conectando…";
+  if (c.estado === "bajando") return "Descargando movimientos…";
+  if ((b.cuentas || []).some((x) => (x.huecos || []).length)) return "Faltan meses";
+  if (!b.caduca) return "";
+  const dias = Math.round((new Date(b.caduca + "T12:00:00") - new Date((BANCOS_AJ.hoy || MES_HOY + "-01") + "T12:00:00")) / 864e5);
+  return dias < 0 ? "Caducado" : dias <= 31 ? (AJ.idioma === "en" ? "Expires " : "Caduca el ") + fechaFB27(b.caduca, false) : "";
+}
+function filaBanco27(b) {
+  const r = rangoBanco27(b), d = derechaBanco27(b);
+  return h("div", {class: "row", onclick: () => abrir({t: "ajbanco", banco: b.banco})},
+    h("div", {class: "tx", style: "min-width:0"}, h("div", {class: "t1", style: "font-weight:400"}, b.banco), r ? h("div", {class: "t2 fb27"}, r) : null),
+    d ? h("span", {class: "mu", style: "white-space:nowrap;font-size:13px"}, d) : null, h("span", {class: "chev"}, "›"));
+}
+// r27 B3 · NG-2 (regla 49): las cuentas en dos grupos, «Compartidas con …» y «Personales»; una fila por cuenta con la pastilla de los
+// movimientos y «Banco · Cuenta»; «Editar» enseña un interruptor por fila (conjunta sí / no) y «OK» lo cierra
+let EDIT_CTA27 = false;
+function cuentasAj27(todas, marcaConj) {
+  if (!todas.length) return [];
+  const fila = (c) => { const C = CUENTAS[c.id] || {id: c.id, banco: c.banco, nombre: c.nombre, divisa: c.moneda, conjunta: c.conjunta, corto: (c.conjunta ? "C " : "P ") + (SIMB[c.moneda] || "")};
+    const lin2 = [c.fin ? "••" + c.fin : "", c.saldo != null ? enDiv(c.saldo, c.moneda) : "", c.segun_banco && c.conjunta ? "conjunta según el banco" : ""].filter(Boolean).join(" · ");
+    return h("div", {class: "row", style: "cursor:default", onclick: EDIT_CTA27 ? () => marcaConj(c) : null}, insignia(C),
+      h("div", {class: "tx", style: "min-width:0"}, h("div", {class: "t1", style: "font-weight:400"}, c.banco + " · " + (c.nombre_banco || c.nombre || c.moneda)), lin2 ? h("div", {class: "t2"}, lin2) : null),
+      GUARDANDO_AJ === c.id ? h("span", {class: "mu"}, "Guardando…") : EDIT_CTA27 ? h("button", {class: "sw" + (c.conjunta ? " on" : ""), role: "switch", "aria-checked": c.conjunta ? "true" : "false", "aria-label": "Conjunta",
+        onclick: (e) => { e.stopPropagation(); marcaConj(c); }}) : null); };
+  const con = todas.filter((c) => c.conjunta), per = todas.filter((c) => !c.conjunta), out = [];
+  out.push(h("div", {class: "sec"}, h("span", {}, "Cuentas"), EDITA_CTA ? h("button", {class: "link", style: "padding:0;font-size:15px", onclick: () => { EDIT_CTA27 = !EDIT_CTA27; pintar(); }}, EDIT_CTA27 ? "OK" : "Editar") : null));
+  if (con.length || EDIT_CTA27) { out.push(h("div", {class: "rot27"}, PAREJA.nombre ? "Compartidas con " + PAREJA.nombre : "Compartidas")); if (con.length) out.push(h("div", {class: "card", style: "padding:0 14px"}, con.map(fila))); }
+  if (per.length) { out.push(h("div", {class: "rot27"}, "Personales")); out.push(h("div", {class: "card", style: "padding:0 14px"}, per.map(fila))); }
+  if (EDIT_CTA27) out.push(notaAj("Activa las que compartes" + (PAREJA.nombre ? " con " + PAREJA.nombre : "") + ". De cada una cuenta tu mitad."));
+  return out;
+}
+Object.assign(EN, {"Personales": "Personal", "Compartidas": "Shared", "Debajo de cada banco, de qué fecha a qué fecha tienes sus movimientos. Hasta cuándo vale su permiso está dentro de cada banco; aquí sale solo cuando falte un mes para que caduque.": "Under each bank, the dates its transactions cover. When its permission ends is inside each bank; it shows here only a month before it expires.", "conjunta según el banco": "joint according to the bank"});
+EN_RE.unshift([/^Compartidas con (.+)$/, "Shared with $1"], [/^Activa las que compartes con (.+)\. De cada una cuenta tu mitad\.$/, "Turn on the ones you share with $1. Your half of each one counts."], [/^Activa las que compartes\. De cada una cuenta tu mitad\.$/, "Turn on the ones you share. Your half of each one counts."]);
+// r27 B3 · regla 55: la inicial, a la vez que se escribe el nombre en la bienvenida
+document.addEventListener("input", (e) => { if (!R27.nombre55 || !e.target || e.target.id !== "onbYo") return; const a = document.getElementById("onbYoAv");
+  if (a) a.innerHTML = avatar20(e.target.value || "", COL20().yo, 30).outerHTML; });
+// y si no se puso, se pide en Ajustes › Hogar antes de vincular: tu pareja verá tu inicial (regla 30: solo la del nombre que pones tú)
+function nombreHogar27() {
+  const av = h("span", {style: "flex:none;display:flex"}, avatar20("", COL20().yo, 30));
+  const inp = h("input", {type: "text", value: "", placeholder: "Tu nombre", autocapitalize: "words", autocomplete: "given-name", enterkeyhint: "done", maxlength: "24",
+    style: "flex:1;min-width:0;border:0;outline:none;background:transparent;font-size:17px;color:var(--tx);padding:0",
+    oninput: (e) => { av.replaceChildren(avatar20(e.target.value || "", COL20().yo, 30)); },
+    onkeydown: (e) => { if (e.key === "Enter") e.target.blur(); },
+    onchange: (e) => { const n = String(e.target.value || "").replace(/\s+/g, " ").trim(); if (n) { AJ.nombre = n; guardar(); pintar(); } }});
+  return [h("div", {class: "card", style: "padding:0 14px;margin-top:14px"}, h("label", {class: "row", style: "cursor:text"}, av, inp)),
+    h("div", {class: "xs mu", style: "margin:8px 4px 0;line-height:1.35"}, "Antes de vincular, pon tu nombre: tu pareja verá tu inicial.")];
+}
+Object.assign(EN, {"Antes de vincular, pon tu nombre: tu pareja verá tu inicial.": "Before linking, add your name: your partner will see your initial."});
+// r27 B3 · GL-3 (regla 45): con «Revisar desde» (AJ.revisar_desde, «aaaa-mm»), lo de los meses anteriores se da por revisado: se marca
+// en AJ.revisados como si lo hubieras revisado tú y se apunta en AJ.rev_auto27, para poder deshacerlo si mueves la fecha hacia atrás.
+// Lo que llegue más tarde de esos meses (historia que se descarga después) se marca al abrir. Sin el ajuste (instalaciones de antes), nada cambia
+function aplicaRevisarDesde27() {
+  if (!R27.gl3) return false; const d = AJ.revisar_desde || "", auto = AJ.rev_auto27 || (AJ.rev_auto27 = {}); let cambio = false;
+  for (const id of Object.keys(auto)) { const m = MOVS_ID[id]; if (!m || !d || mesDe(m) >= d) { delete auto[id]; delete AJ.revisados[id]; cambio = true; } }
+  if (d) for (const m of MOVS) if (mesDe(m) < d && !AJ.revisados[m.id]) { AJ.revisados[m.id] = 1; auto[m.id] = 1; cambio = true; }
+  return cambio;
+}
+if (MODO === "app" && aplicaRevisarDesde27()) setTimeout(() => guardar(), 0);
+const UD27 = '<svg width="8" height="13" viewBox="0 0 8 13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1 4.5L4 1.5l3 3M1 8.5l3 3 3-3"/></svg>';
+function filasRevisarDesde27() {
+  const ms = [...MESES_LISTA].filter((mm) => mm <= MES_HOY).sort(), d = AJ.revisar_desde || ms[0] || MES_HOY, en = AJ.idioma === "en";
+  const nom = (mm) => (en ? ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][+mm.slice(5) - 1] : may1(nomMes(mm))) + " " + mm.slice(0, 4);
+  const sel = h("select", {class: "fsel", onchange: (e) => { const v = e.target.value; if (v === ms[0]) delete AJ.revisar_desde; else AJ.revisar_desde = v; aplicaRevisarDesde27(); guardar(); pintar(); }},
+    ms.map((mm) => { const o = h("option", {value: mm}, nom(mm)); if (mm === d) o.selected = true; return o; }));
+  return [h("div", {class: "sec"}, h("span", {}, "Revisión")),
+    h("div", {class: "card", style: "padding:0 14px"}, h("label", {class: "row", style: "position:relative"}, h("span", {style: "flex:1"}, "Revisar desde"), h("span", {class: "fv on", style: "color:var(--ac)"}, nom(d), h("span", {class: "ud", html: UD27})), sel)),
+    h("div", {class: "xs mu", style: "margin:8px 4px 0;line-height:1.35"}, "Los meses anteriores cuentan como revisados. Puedes abrirlos y cambiar lo que quieras.")];
+}
+Object.assign(EN, {"Revisar desde": "Review from", "Los meses anteriores cuentan como revisados. Puedes abrirlos y cambiar lo que quieras.": "Earlier months count as reviewed. You can open them and change anything you like."});
 //FIN-R7-JS
 if (ONB) BIENVENIDA.iniciar(); else { if (window.ONB_EVENTO) inicioBancoAj(); pintar(); }
 </script>
