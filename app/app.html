@@ -116,7 +116,7 @@ h1{font-size:30px;margin:0;font-weight:700;letter-spacing:-.6px}
 .chev{color:#C7C7CC;font-size:18px}
 /* iconos */
 .ic{position:relative;flex:none;width:32px;height:32px;border-radius:8px;background:var(--bg);display:flex;align-items:center;justify-content:center;font-size:17px}
-.bd{position:absolute;right:-6px;bottom:-5px;font-size:9px;font-weight:700;color:#fff;border-radius:6px;padding:0 4px;line-height:14px;border:1.5px solid #fff;white-space:nowrap}
+.bd{position:absolute;right:-6px;bottom:-5px;font-size:var(--f9,9px);font-weight:700;color:#fff;border-radius:6px;padding:0 4px;line-height:14px;border:1.5px solid #fff;white-space:nowrap}
 .ins{flex:none;min-width:32px;height:32px;border-radius:8px;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 4px}
 /* barras de presupuesto (como el widget) */
 .secbtn{background:none;border:0;padding:0;font:inherit;font-size:17px;color:var(--ac);cursor:pointer;letter-spacing:0}.secbtn.b{font-weight:600}
@@ -231,7 +231,7 @@ input.busq::-webkit-search-cancel-button{-webkit-appearance:none}
 .sec.sec2{margin:20px 6px 7px}.sec.sec2>span:first-child{font-size:15px;font-weight:600;color:#3A3A3C;letter-spacing:0}
 .sw{flex:none;width:51px;height:31px;border-radius:16px;border:0;padding:0;background:#E9E9EA;position:relative;transition:background .25s}
 .sw::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.2);transition:left .25s cubic-bezier(.32,.72,0,1)}
-.sw.on{background:var(--verde)}.sw.on::after{left:22px}
+.sw.on{background:var(--verde)}html:not(.r27b0) .sw.on{background:#34C759}.sw.on::after{left:22px}
 .seg.segp{margin:0;flex:none;background:rgba(118,118,128,.12)}.seg.segp button{padding:5px 12px;font-size:13px}
 textarea.nota{flex:1;border:0;outline:none;resize:none;background:none;font:inherit;font-size:15px;padding:12px 0;color:#C4C4C7;min-height:22px}
 textarea.nota::placeholder{color:#C4C4C7}
@@ -389,7 +389,7 @@ tr.tt td:first-child{box-shadow:-14px 0 0 #F1F2F7}tr.tt td:last-child{box-shadow
 #onb .nav2 .u span{margin-left:6px}
 #onb .nav2 .cn{padding:9px 11px 10px}
 #onb .nav2 .h{font-weight:700;font-size:12px;color:#1C1C1E;margin-bottom:7px}
-#onb .fld{margin-top:6px}#onb .fld .l{font-size:9.5px;color:#8E8E93;margin-bottom:2px}
+#onb .fld{margin-top:6px}#onb .fld .l{font-size:var(--f95,9.5px);color:#8E8E93;margin-bottom:2px}
 #onb .fld .v{height:22px;border:1px solid #D7D7DD;border-radius:5px;display:flex;align-items:center;padding:0 7px;color:#1C1C1E;font-size:11px;white-space:nowrap;overflow:hidden}
 #onb .fld.hl .v,#onb .btn2.hl{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--ac)}
 #onb .btn2{display:inline-flex;align-items:center;height:22px;border-radius:5px;padding:0 10px;background:#1C1C1E;color:#fff;font-size:10.5px;font-weight:600;margin-top:9px}
@@ -545,8 +545,19 @@ var R27 = {
   lavanda: true,      // regla 17: la conjunta, lavanda en «Yo» y en «Hogar»
   hogarLinea: true,   // regla 51: la cabecera de Hogar en una sola línea
   colores: true,      // regla 16: cada categoría con su color fijo (los de Ideas) en Evolución, Mes e Ideas
+  // tanda B
+  sinBanner: true,    // regla 23: sin el banner de arriba; lo que no se ve, 3 s en la línea gris
+  tirarDonde: true,   // regla 25: tirar hacia abajo actualiza en las pestañas y sus listas; no en Ajustes, en la ficha ni en Proyección › ajustes
+  selTodo: true,      // regla 13: «Seleccionar todo», como iOS
+  verdeIOS: true,     // regla 31: los interruptores, verde de iOS
+  letra10: true,      // regla 37: nada por debajo de 10 px
+  rojo22: true,       // regla 22: al pasarte, la cifra gastada en rojo (no en rojo oscuro) en el widget y su vista previa
+  conjunta50: true,   // regla 50: la cuenta es «conjunta» en toda la app; «OK» para terminar
+  nombres12: true,    // regla 38: lleva nombre toda serie que en algún mes de los últimos 12 mida ≥ 15 px (no la media de lo visible)
+  cede4: true,        // regla 62: el trozo más grande cede como mucho ¼, nunca baja de 15 px ni del segundo; el más grande nunca va a «Otras»
+  circulos30: true,   // regla 30: los círculos de «Aportas tú / Aporta …», del nombre que cada uno ha puesto (si no, el icono)
 };
-const VERSION = "Overa 2026.12.15-3";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
+const VERSION = "Overa 2026.12.15-4";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
 // Orden dentro de un mismo día (el banco solo manda la fecha): 1) la hora, si la hay; 2) en Revolut, su identificador,
 // que crece con el tiempo (comprobado: nunca contradice las fechas); 3) cuándo apareció al actualizar («visto»):
 // si refrescas y salen 2 nuevos, esos van por encima de los que ya estaban.
@@ -1086,7 +1097,7 @@ function barrasPresupuesto(mm) {
         h("span", {class: "pil " + est}, miles(Math.max(0, g) / dia) + (" " + MS + "/día")),
         // en inglés, cada importe con su símbolo («limit £19», «£191 / £700»); en español, como siempre
         h("span", {class: "lim"}, "límite " + miles(pp / dias) + (" " + MS)),   // r10a · H-9: el límite, siempre con moneda
-        h("span", {class: "gs2"}, h("b", {style: pas ? "color:var(--exceso)" : ""}, miles(g) + (enIngles() ? " " + MS : "")), h("span", {}, " / " + miles(pp) + (" " + MS)))),
+        h("span", {class: "gs2"}, h("b", {style: pas ? (R27.rojo22 ? "color:var(--rojo)" : "color:var(--exceso)") : ""}, miles(g) + (enIngles() ? " " + MS : "")), h("span", {}, " / " + miles(pp) + (" " + MS)))),
       h("div", {class: "pbw" + (tri ? " con" : "")}, tri, barra)));
   }
   return card;
@@ -1308,7 +1319,7 @@ function vEvolucion0() {   // r7b: la de antes; la nueva («Ver por») está en 
     // trozos demasiado bajos para llevar la cifra dentro: la cifra al lado, a la altura de su trozo
     const ladoX = "left:calc(100% + 1px)";
     const alLado = []; { let y = 0; d.capas.forEach(([k, v], i) => { const hp = v / max * H, hh = Math.max(v > 0.5 ? 5 : 2, hp) + (i ? 1 : 0);
-      if (hp < 16 && v > 0.5 && n > 1) alLado.push(h("span", {style: `position:absolute;${ladoX};bottom:${y + hh / 2 - 6}px;font-size:9.5px;line-height:12px;font-weight:600;color:var(--te);white-space:nowrap;pointer-events:none`}, miles(vis[i])));
+      if (hp < 16 && v > 0.5 && n > 1) alLado.push(h("span", {style: `position:absolute;${ladoX};bottom:${y + hh / 2 - 6}px;font-size:var(--f95,9.5px);line-height:12px;font-weight:600;color:var(--te);white-space:nowrap;pointer-events:none`}, miles(vis[i])));
       y += hh; }); }
     // la cifra de la raya del presupuesto no se monta sobre la cifra de arriba de la barra: va encima de la raya; si no cabe, debajo
     // (solo si ahí no hay barra), y si tampoco, ese mes no se pone (la raya sigue)
@@ -1669,7 +1680,7 @@ function listaReemb(sel, ids, dif, nsr, demas = true) {
             ? [h("div", {}, "Repartido: " + dec(sum) + " de " + dec(D) + (" " + MS)),
                h("div", {style: "display:flex;gap:18px;margin-top:6px"},
                  h("button", {class: "link", style: "padding:0;font-size:15px", onclick: (e) => { e.stopPropagation(); delete g.reparto; RV_AJ = null; guardar("Repartido en proporción"); repinta(); }}, "Repartir en proporción"),
-                 h("button", {class: "link", style: "padding:0;font-size:15px;font-weight:600", onclick: (e) => { e.stopPropagation(); RV_AJ = null; guardar("Reparto guardado"); repinta(); }}, "Hecho"))]
+                 h("button", {class: "link", style: "padding:0;font-size:15px;font-weight:600", onclick: (e) => { e.stopPropagation(); RV_AJ = null; guardar("Reparto guardado"); repinta(); }}, R27.conjunta50 ? "OK" : "Hecho"))]
             : null)); }   /* r21: sin la línea «Los … se reparten…»; «Ajustar» va en la fila de botones */
         const acc = (t, col, fn) => h("button", {class: "link", style: `padding:0;font-size:15px;color:${col}`, onclick: (e) => { e.stopPropagation(); fn(); }}, t);
         sg.append(h("div", {style: "height:44px;display:flex;align-items:center;justify-content:space-around;border-top:.5px solid var(--li)"},
@@ -1714,7 +1725,7 @@ function listaReemb(sel, ids, dif, nsr, demas = true) {
           return libres.length ? h("button", {class: "link", style: "padding:0;font-size:15px", onclick: () => {
             if (todosSel) { AGR.sel.clear(); if (!AGR.grupo) AGR.base = null; }
             else { for (const m of libres) AGR.sel.add(m.id); if (!AGR.base) AGR.base = (libres.filter(esAdelanto).sort(masAntiguo)[0] || {}).id || null; }
-            repinta(); }}, todosSel ? "Quitar selección" : "Seleccionar todos") : null; })()
+            repinta(); }}, todosSel ? "Quitar selección" : R27.selTodo ? "Seleccionar todo" : "Seleccionar todos") : null; })()
         : sueltos.length > 1 ? h("button", {class: "link", style: "padding:0;font-size:15px", onclick: () => { AGR = {sel: new Set(), base: null, grupo: null}; SUG_OK = null; repinta(); }}, "Agrupar")
         : h("span", {class: "mu", style: "font-weight:400;font-size:15px"}, String(sueltos.length))));
     out.push(sueltos.length ? h("div", {class: "card", style: "padding:0 14px"}, sueltos.map((m) => AGR ? filaSel(m) : punto(filaMov(m, {fecha: true, colores: true}), m)))
@@ -1991,7 +2002,7 @@ const EN = {
   "Diferencias de aportación": "Contribution differences", "Diferencias ›": "Differences ›", "Aportas tú": "You put in", "Aportaciones": "Contributions", "En tu cuenta": "In your account",
   "Equivale a": "Your share", "GASTOS": "EXPENSES", "INGRESOS": "INCOME", "AHORRO": "SAVINGS", "Al mes, de media": "Monthly average", "Meses en negativo": "Months in the red",
   "Igual que tu media de 3 meses": "Same as your 3-month average", "media": "average", "ya no resta aquí": "no longer counted here", "ya no suma aquí": "no longer counted here", "½ Conjunta": "½ Joint", "No cuentan en el presupuesto.": "Don't count in the budget.", "Te quedó a ti": "You kept",
-  "Seleccionar todos": "Select all", "Quitar selección": "Deselect all", "Incluye": "Includes", "sin movimientos": "no transactions", "Sin movimientos ese mes": "No transactions that month", "Diferencia": "Difference", "Gastado": "Spent",
+  "Seleccionar todos": "Select all", "Seleccionar todo": "Select all", "Quitar selección": "Deselect all", "Incluye": "Includes", "sin movimientos": "no transactions", "Sin movimientos ese mes": "No transactions that month", "Diferencia": "Difference", "Gastado": "Spent",
   "Entre tus cuentas": "Between your accounts", "Aportaciones a la conjunta": "Joint account contributions", "Cambios de divisa": "Currency exchanges", "Inversiones": "Investments",
   "Total del mes": "Month total", "Total": "Total", "Grupos": "Groups", "Cerrado": "Closed", "Pendiente": "Pending",
   "Tus gastos por importe": "Your spending by amount", "Dónde está tu ahorro": "Where your savings are", "Dónde está el margen": "Where the margin is", "en azul": "in blue",
@@ -2447,7 +2458,7 @@ function vAjBancos() {
 }
 // r6 · Personal / Compartida / No usar de cada cuenta y el nombre de quien comparte contigo: solo en las instalaciones nuevas
 const EDITA_CTA = !DEMO;   // migración: también en las instalaciones de antes (la primera)
-const tipoCtaAj = (c) => c.no_usar ? "No usar" : c.conjunta ? "Compartida" : "Personal";
+const tipoCtaAj = (c) => c.no_usar ? "No usar" : c.conjunta ? (R27.conjunta50 ? "Conjunta" : "Compartida") : "Personal";
 let GUARDANDO_AJ = null;   // la cuenta que se está guardando (la app se vuelve a abrir al terminar)
 function vAjCuenta(v) {
   const b = ((BANCOS_AJ || {}).bancos || []).find((x) => x.banco === v.banco), c = b && b.cuentas.find((x) => x.id === v.cid);
@@ -2458,8 +2469,8 @@ function vAjCuenta(v) {
     if (!r.ok) { GUARDANDO_AJ = null; toast("No se ha podido guardar"); pintar(); } };
   const fila = (k, n) => h("div", {class: "row", onclick: () => elegir(k)}, h("span", {style: "flex:1"}, n),
     GUARDANDO_AJ === k ? h("span", {class: "mu"}, "Guardando…") : k === ac && !GUARDANDO_AJ ? h("span", {style: "color:var(--ac);font-weight:600"}, "✓") : null);
-  return [h("div", {class: "card", style: "padding:0 14px;margin-top:8px"}, fila("personal", "Personal"), fila("conjunta", nom ? "Compartida con " + nom : "Compartida"), fila("nousar", "No usar")),
-    notaAj("Compartida: cuenta tu mitad de lo que se gasta en ella. No usar: sus movimientos no cuentan en nada. Al cambiarlo, sus movimientos se vuelven a clasificar.")];
+  return [h("div", {class: "card", style: "padding:0 14px;margin-top:8px"}, fila("personal", "Personal"), fila("conjunta", R27.conjunta50 ? (nom ? "Conjunta con " + nom : "Conjunta") : nom ? "Compartida con " + nom : "Compartida"), fila("nousar", "No usar")),
+    notaAj(R27.conjunta50 ? "Conjunta: cuenta tu mitad de lo que se gasta en ella. No usar: sus movimientos no cuentan en nada. Al cambiarlo, sus movimientos se vuelven a clasificar." : "Compartida: cuenta tu mitad de lo que se gasta en ella. No usar: sus movimientos no cuentan en nada. Al cambiarlo, sus movimientos se vuelven a clasificar.")];
 }
 // r10b · D-4: Ajustes › Tu nombre (como «Compartes con»). Solo cambia la inicial del círculo de arriba
 function vAjNombre() {
@@ -2483,7 +2494,7 @@ function vAjPareja() {
     onkeydown: (e) => { if (e.key === "Enter") e.target.blur(); }, onchange: (e) => guardaNom(e.target.value)});
   return [h("div", {class: "card", style: "padding:0 14px;margin-top:8px"}, h("label", {class: "row", style: "cursor:text"}, h("span", {style: "flex:none;margin-right:12px"}, "Nombre"), inp),
       nom ? h("div", {class: "row", onclick: () => guardaNom("")}, h("span", {style: "flex:1;color:var(--rojo, #FF3B30)"}, "Quitar nombre")) : null),
-    notaAj("Sale en la cuenta compartida («Aporta " + (nom || "…") + "»). Sin nombre, la cuenta compartida sigue igual.")];
+    notaAj(R27.conjunta50 ? "Sale en la cuenta conjunta («Aporta " + (nom || "…") + "»). Sin nombre, la cuenta conjunta sigue igual." : "Sale en la cuenta compartida («Aporta " + (nom || "…") + "»). Sin nombre, la cuenta compartida sigue igual.")];
 }
 function vAjBanco(v) {
   const b = ((BANCOS_AJ || {}).bancos || []).find((x) => x.banco === v.banco);
@@ -3067,14 +3078,15 @@ function vRevisionInternos() {
   const personas = (us) => [["yo", "Tú", CJ_COL.yo], ["pareja", NOM_PAREJA, CJ_COL.pareja]].map(([q, n, col]) => { const mios = us.filter((ms) => deQuien(ms) === q); if (!mios.length) return null;
     const k = "intp|" + q, ab = abiertos.has(k), tot = mios.reduce((a, ms) => a + entra(ms), 0);
     return [h("div", {class: "row", onclick: () => repinta(k)},
-      h("span", {style: `flex:none;width:34px;height:34px;border-radius:17px;background:${col};color:#fff;font-weight:600;display:flex;align-items:center;justify-content:center`}, n.charAt(0)),
+      R27.circulos30 ? (() => { const a = avatar20(q === "yo" ? nomYo20() : iniPar20(), q === "yo" ? COL20().yo : COL20().par, 34); a.style.flex = "none"; return a; })()
+        : h("span", {style: `flex:none;width:34px;height:34px;border-radius:17px;background:${col};color:#fff;font-weight:600;display:flex;align-items:center;justify-content:center`}, n.charAt(0)),
       h("div", {class: "tx"}, h("div", {class: "t1"}, q === "yo" ? "Aportas tú" : "Aporta " + n), h("div", {class: "t2"}, mios.length + (mios.length === 1 ? " aportación" : " aportaciones"))),   // r11a · H-5: como en Conjunta
       h("span", {class: "v"}, dec(tot) + (" " + MS)), chevAb(ab)),
       ab ? h("div", {class: "subgrupo"}, mios.map(fila)) : null]; });
   const out = [];
   if (R27.internos) { const pend = lista.filter((x) => !AJ.revisados[x.id]), tod = pend.length && pend.every((x) => selInt.has(x.id));   // regla 13
     if (pend.length) out.push(h("div", {class: "sec"}, h("span", {}, "Sin revisar"), h("button", {class: "link", style: "padding:0;font-size:15px", onclick: () => { const y = scrollY;
-      if (tod) pend.forEach((x) => selInt.delete(x.id)); else pend.forEach((x) => selInt.add(x.id)); pintar(); scrollTo(0, y); }}, tod ? "Quitar selección" : "Seleccionar todos"))); }
+      if (tod) pend.forEach((x) => selInt.delete(x.id)); else pend.forEach((x) => selInt.add(x.id)); pintar(); scrollTo(0, y); }}, tod ? "Quitar selección" : R27.selTodo ? "Seleccionar todo" : "Seleccionar todos"))); }
   for (const [g, nom] of GRUPOS_VER27()) { const us = unidades[g]; if (!us) continue;
     const todos = us.flat(), tot = g === "conj" ? todos.filter((m) => cuentaDe(m).conjunta && m.signo === "C").reduce((a, m) => a + m.eur, 0) : todos.reduce((a, m) => a + sg(m), 0);
     const col = g === "conj" ? "var(--tx)" : Math.abs(tot) < 0.005 ? "var(--te)" : tot > 0 ? "var(--verde)" : "var(--tx)";   // r13: lo que sale, en el color del texto
@@ -3153,7 +3165,7 @@ function vRevision(interno = false) {
   const todos = pend.length && sel.length === pend.length;
   if (pend.length) out.push(h("div", {class: "sec"}, h("span", {}, "Sin revisar"),
     h("button", {class: "link", style: "padding:0;font-size:15px", onclick: () => { const y = scrollY; if (todos) pend.forEach((m) => selGas.delete(m.id)); else pend.forEach((m) => selGas.add(m.id)); pintar(); scrollTo(0, y); }},
-      todos ? "Quitar selección" : "Seleccionar todos")),   // r9b · D-1: sin número (el globo cuenta listas)
+      todos ? "Quitar selección" : R27.selTodo ? "Seleccionar todo" : "Seleccionar todos")),   // r9b · D-1: sin número (el globo cuenta listas)
     interno ? null : h("div", {class: "card", style: "padding:0 14px"}, pend.map(fila)));
   if (interno && gastos.length) {
     // por tipo; lo que va en pareja (sale de una cuenta y entra en otra), junto, en un bloque gris; de lo más reciente a lo más antiguo
@@ -4375,7 +4387,7 @@ function grafProy(V, filas, ini, ya, hg) {
       sv += x.real || !temaOscuro() ? barraSvg(i * st + (st - bw) / 2, y, bw, hh, c, 5, y0 < 0, `opacity="${x.real ? 1 : .4}"`) : barraSvg(i * st + (st - bw) / 2, y, bw, hh, estOsc(c), 5, y0 < 0, "");
       if (Math.abs(y0) >= 0.5 && !abajo) sv += `<text x="${i * st + st / 2}" y="${y0 >= 0 ? y - 3 : y + hh + fsB}" font-size="${fsB}" font-weight="600" text-anchor="middle" fill="${on ? "#1C1C1E" : grisB}">${cifraB(y0)}</text>`;
       if (abajo) sv += `<text x="${i * st + st / 2}" y="${yMes + (i % 2 ? 2.6 : 1.4) * fsB}" font-size="${fsB}" font-weight="${on ? 700 : 600}" text-anchor="middle" fill="${on ? "#1C1C1E" : temaOscuro() ? "rgba(235,235,245,.8)" : "#3A3A3C"}">${cifraB(y0)}</text>`;
-      sv += `<text x="${i * st + st / 2}" y="${H + (mn < 0 ? 25 : 15)}" font-size="10" text-anchor="middle" fill="${on ? "#000" : grisB}" font-weight="${on ? 700 : 400}">${corto(x.mm)}</text>`; });
+      sv += `<text x="${i * st + st / 2}" y="${H + (mn < 0 ? 25 : 15)}" font-size="${R27.letra10 ? fsB : 10}" text-anchor="middle" fill="${on ? "#000" : grisB}" font-weight="${on ? 700 : 400}">${corto(x.mm)}</text>`; });
     sv += `<line x1="0" x2="${W}" y1="${z + .5}" y2="${z + .5}" stroke="#D1D1D6"/>`;
     if (md != null) { const y = z - md / span * H;
       // r8 · etiquetas sin solape (regla de grafR7): «media» encima de la raya; si pisa una barra o su cifra, debajo; si tampoco, encima del total
@@ -4865,6 +4877,7 @@ function pintaTirar(d) {
 }
 document.addEventListener("touchstart", (e) => {
   if (scrollY > 2 || e.target.closest("input,select,textarea,.rv")) { tirar = null; return; }
+  if (R27.tirarDonde && !tirarAqui27()) { tirar = null; return; }
   tirar = {y: e.touches[0].clientY, d: 0};
 }, {passive: true});
 document.addEventListener("touchmove", (e) => {
@@ -5035,7 +5048,7 @@ var GZ = null;               // estado de la guía en curso
 var GZ_MODO = "globo";       // "globo" (A, recomendado: junto al elemento) | "barra" (B: tarjeta fija abajo)
 var GZ_TX = {
   ver: ["Cómo se revisa un mes", "How to review a month"], ayuda: ["Ayuda", "Help"],
-  saltar: ["Saltar", "Skip"], sig: ["Siguiente", "Next"], fin: ["Terminar", "Done"], ensayo: ["Ensayo · no se guarda nada", "Practice · nothing is saved"],
+  saltar: ["Saltar", "Skip"], sig: ["Siguiente", "Next"], fin: R27.conjunta50 ? ["OK", "Done"] : ["Terminar", "Done"], ensayo: ["Ensayo · no se guarda nada", "Practice · nothing is saved"],
   s0: ["Gastos", "Expenses"], s1: ["Ingresos", "Income"], s2: ["Reembolsos", "Reimbursements"], s3: R27.internos ? ["Internos", "Internal"] : ["Traspasos", "Transfers"], s4: ["Listo", "Done"],
   "pend.t": ["Aquí ves lo pendiente", "This is what's left to review"],
   "pend.p": ["El punto rojo: en esa lista queda algo por revisar. Debajo, los movimientos que faltan.", "A red dot: something's left in that list. Below, the transactions still to check."],
@@ -6084,7 +6097,7 @@ html.oscuro .det .sec>span:first-child,html.oscuro .det .sec .st{color:#D1D1D6}
 html.oscuro .chev,html.oscuro .mesnav button:disabled{color:#5A5A5E}
 html.oscuro .seg{background:rgba(118,118,128,.24)}html.oscuro .seg button.on,html.oscuro .seg.anim>.thumb{background:#636366;box-shadow:none}
 html.oscuro .seg.segp{background:rgba(118,118,128,.24)}
-html.oscuro .sw{background:#39393D}html.oscuro .sw.on{background:var(--verde)}
+html.oscuro .sw{background:#39393D}html.oscuro .sw.on{background:var(--verde)}html.oscuro:not(.r27b0) .sw.on{background:#30D158}
 html.oscuro .rv{background:#2C2C2E}html.oscuro .rv.p{background:transparent;border-color:#48484A}
 html.oscuro .circ.g{background:#2C2C2E;color:#AEAEB2}html.oscuro .circ.rc{background:rgba(255,159,10,.18);color:#FFB340}
 html.oscuro .circ.i{background:color-mix(in srgb,var(--per) 22%,transparent);color:var(--per)}html.oscuro .circ.d{background:rgba(48,209,88,.16);color:var(--verde)}
@@ -6100,7 +6113,7 @@ html.oscuro .col .vlp{background:rgba(44,44,46,.92);color:#fff}
 html.oscuro .revok{background:rgba(48,209,88,.16)}html.oscuro .revok .t{color:#30D158}
 html.oscuro .btnp.ok{background:rgba(48,209,88,.16)}
 html.oscuro .fpres .pin{background:#2C2C2E}
-html.oscuro .imp,html.oscuro input,html.oscuro select,html.oscuro textarea{background:#1C1C1E;color:#fff;border-color:#3A3A3C}
+html.oscuro .imp,html.oscuro input,html.oscuro select,html.oscuro textarea{background:#1C1C1E;color:#fff;border-color:#3A3A3C}html.oscuro:not(.r27b0) input.fin{background:none}
 html.oscuro .ver{color:#5A5A5E}
 html.oscuro .mtb svg{box-shadow:none}
 html.oscuro .rd{border-color:#5A5A5E}
@@ -6490,7 +6503,7 @@ function vEvolucionR6() {
   if (EVO_MODO === 4) {   // tabla sin filtros: gasto por cuenta y, al final, lo que entró
     const m4 = mesesEvo(), cs = cuentasEvo();
     const gastoCta = (cid, mm) => { const todos = MOVS.slice(); MOVS.length = 0; MOVS.push(...todos.filter((m) => m.cid === cid)); try { return varFijDisp(mm).tot; } finally { MOVS.length = 0; MOVS.push(...todos); } };
-    const chip = (cid) => { const c = CUENTAS[cid]; return h("span", {class: "ins", style: `background:${colorCuenta(c)};min-width:26px;height:20px;font-size:9.5px;border-radius:6px;margin-right:6px`}, c.corto); };
+    const chip = (cid) => { const c = CUENTAS[cid]; return h("span", {class: "ins", style: `background:${colorCuenta(c)};min-width:26px;height:20px;font-size:var(--f95,9.5px);border-radius:6px;margin-right:6px`}, c.corto); };
     out.splice(2, 0, h("div", {class: "sec"}, h("span", {}, "Por cuenta"), h("span", {}, "gasto en " + MS)),
       h("div", {class: "card", style: "padding:0 14px"}, h("table", {class: "evoT"},
         h("tr", {}, h("th", {}), ...m4.map((mm) => h("th", {}, corto(mm)))),
@@ -6561,12 +6574,16 @@ function grafR7(cfg) {
     const saldo6 = /^saldo/.test(id) && series.length <= 6, maxN = R27.orden12 ? Infinity : saldo6 ? 6 : 4;
     // r27 · regla 38: sin máximo fijo: con nombre, todos los trozos cuya cifra cabe (de media, G7_MIN px); a «Otras», solo los que se verían demasiado pequeños
     const quedan = []; for (const o of orden) if (quedan.length < maxN && (R27.orden12 ? o.alto >= G7_MIN : saldo6 || (o.tot / tot >= G7_PCT && o.alto >= G7_MIN))) quedan.push(o.s.k);
+    if (R27.nombres12) {   // r27 B · regla 38: con nombre, toda serie que en ALGÚN mes de los últimos 12 mide ≥ 15 px a la escala de esos 12 meses (no cambia al deslizar)
+      const m12 = meses.slice(-12), E12 = cfg.escala25 ? escala25(m12, cfg.escala25, cfg.escalaSaldo25) : null;
+      const mx12 = Math.max(1, ...m12.map((mm) => Math.max(series.reduce((a, s) => a + Math.max(0, s.vals[mm] || 0), 0), (cfg.lim || {})[mm] || 0, cfg.ingEscala ? (cfg.ing || {})[mm] || 0 : 0))) * 1.16, k12 = E12 ? E12.k : G7_H / mx12;
+      quedan.length = 0; for (const o of orden) if (m12.some((mm) => Math.max(0, o.s.vals[mm] || 0) * k12 >= FINO27)) quedan.push(o.s.k); }
     if (R27.otrosFuera) for (const o of orden) if (o.s.k === "c:Otros" && !quedan.includes(o.s.k)) quedan.push(o.s.k);   // regla 16: la categoría «Otros» nunca dentro de «Otras»
     const peq = new Set(series.length > 2 && !cfg.sinOtros ? orden.filter((o) => !quedan.includes(o.s.k)).map((o) => o.s.k) : []);
     if (peq.size === 1) peq.clear();   // un solo pequeño: se queda con su nombre (su cifra va al lado)
     return {peq, mx};
   };
-  const {peq} = agrupa(visibles());
+  const {peq} = agrupa(R27.nombres12 ? meses.slice(-12) : visibles());
   const capas = series.filter((s) => !peq.has(s.k));
   if (peq.size) { const grupo = series.filter((s) => peq.has(s.k)), vals = {}, det = {};
     for (const mm of meses) { vals[mm] = grupo.reduce((a, s) => a + Math.max(0, s.vals[mm] || 0), 0); det[mm] = grupo.map((s) => [s.nombre, s.vals[mm] || 0]).filter(([, v]) => v > 0.5).sort((a, b) => b[1] - a[1]); }
@@ -7703,7 +7720,7 @@ html.oscuro .av20{box-shadow:0 0 0 1.5px #1C1C1E,0 1px 4px rgba(0,0,0,.3)}
 .rot27{font-size:13px;color:var(--te);margin:12px 16px 6px}.rot27:first-of-type{margin-top:2px}
 .sync.hg27 #hace{display:inline-block}.sync.hg27a #hace::first-letter{text-transform:lowercase}.sync.hg27{flex-wrap:wrap}
 .hg20aviso{display:flex;align-items:center;gap:7px;color:var(--te);margin:-2px 0 4px;cursor:pointer}
-.hg20aviso .av20{font-size:8px;box-shadow:0 0 0 1.5px var(--card)}
+.hg20aviso .av20{font-size:var(--f8,8px);box-shadow:0 0 0 1.5px var(--card)}
 .hg20x{font-size:11px;opacity:.7;padding:0 2px}
 html.hogar{--g1:#F3E3C7!important;--g2:#F7ECD9!important;--g3:#F6F1E8!important}
 html.oscuro.hogar::before,html.oscuro.hogar #pagina > .hoja{background:linear-gradient(180deg,color-mix(in srgb,#B8873F 38%,#000) 0%,color-mix(in srgb,#B8873F 14%,#000) 14%,#000 34%)!important}
@@ -7779,12 +7796,12 @@ function vistaWidgetR6(W, tam) {
     return caja("peq", cab((HAY_CONJ && n ? n : MES).toUpperCase(), W.quedan !== false ? D.resta + " d" : "", 11) + `<div style="flex:1"></div>`
       + `<div class="wf">${T(a, b(30) + ";letter-spacing:-.6px;line-height:1.1;color:" + rojo)}</div><div class="wf" style="color:${P.tenue}">${T(bb, r(12))}</div>`
       + (t ? `<div style="height:2px"></div>${marca(g, t, 6, 126)}${barra(g, t, c, 7, 126)}<div style="height:6px"></div>` : `<div style="height:8px"></div>`)
-      + `<div class="wf" style="color:${P.tenue}">${T(linea, r(10.5))}</div>` + pieW(9), dm.peq, dm.peq);
+      + `<div class="wf" style="color:${P.tenue}">${T(linea, r(10.5))}</div>` + pieW(R27.letra10 ? 10 : 9), dm.peq, dm.peq);
   }
   const ks = (HAY_CONJ ? ["personal", "conjunta", "global"].filter((k) => W[k]) : ["personal"]);
   const filas = (ks.length ? ks : ["personal"]).map((k, i) => { const [n, g, t0] = D.todas[k], t = sinP ? 0 : t0, c = color(g, t), tam = grande ? 17 : 16;
     const cif = !t ? T(eur(g), b(tam)) : W.cifra === "queda" ? T(eur(Math.abs(t - g)), b(tam) + ";color:" + (t - g < 0 ? P.rojo : P.texto)) + T(t - g >= 0 ? " te quedan" : " de más", r(tam - 5) + ";color:" + P.tenue)
-      : T(en ? eur(g) : miles(g), b(tam) + ";color:" + (g > t ? P.exceso : P.texto)) + T(" / " + eur(t), r(tam - 4) + ";color:" + P.tenue);
+      : T(en ? eur(g) : miles(g), b(tam) + ";color:" + (g > t ? (R27.rojo22 ? P.rojo : P.exceso) : P.texto)) + T(" / " + eur(t), r(tam - 4) + ";color:" + P.tenue);
     return (i ? `<div style="height:${grande ? 14 : 12}px"></div>` : "") + `<div class="wf" style="display:flex;align-items:center">${n ? T(n, sb(grande ? 15 : 14)) : ""}`
       + (W.dia !== false ? (n ? `<span style="width:6px;flex:none"></span>` : "") + pild(g, c, grande ? 12 : 11) : "")
       + (W.limite !== false && t ? `<span style="width:5px;flex:none"></span>` + T("límite " + eur(t / dias), r(grande ? 12 : 11) + ";color:" + P.tenue) : "")
@@ -7846,13 +7863,14 @@ escenaWidget = function (W, tam) {
 // AV-1 · confirmaciones de una acción («Agrupado», «Grupo cerrado», «Banco conectado»…): banner de cristal arriba, como las
 // notificaciones de iOS. Baja, dura unos 3 s y sube. (El aviso negro de abajo ya no se usa en ninguna parte)
 function banner21(titulo, linea) {
+  if (R27.sinBanner) { if (document.getElementById("hace")) _toast21(T(titulo)); return; }   // r27 · regla 23: 3 s en la línea gris (si no hay línea, nada: lo hecho ya se ve)
   document.querySelectorAll(".ban21").forEach((x) => x.remove());
   const b = h("div", {class: "ban21", role: "status"}, h("span", {class: "ban21i", html: '<svg width="13" height="13" viewBox="0 0 12 12"><path d="M2.5 6.2 5 8.6l4.6-5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'}),
     h("div", {class: "ban21t"}, h("div", {class: "ban21a"}, T(titulo)), linea ? h("div", {class: "ban21b"}, T(linea)) : null));
   document.body.append(b); requestAnimationFrame(() => requestAnimationFrame(() => b.classList.add("on")));
   setTimeout(() => { b.classList.remove("on"); setTimeout(() => b.remove(), 400); }, 3000);
 }
-const _toast21 = toast;
+var _toast21 = toast;
 toast = function (t) { if (/^Actualizado/.test(String(t || ""))) return _toast21(t); banner21(t); };   // «Actualizado…» sigue en su línea de arriba
 // AV-2 · explicaciones de una sola vez: burbuja con flecha (TipKit) anclada a un elemento, con ✕. No vuelve a salir (AJ.tips_vistos)
 function quitaTips21() { document.querySelectorAll(".tip21").forEach((x) => { const k = x.dataset.k; if (k) { AJ.tips_vistos = Object.assign({}, AJ.tips_vistos, {[k]: 1}); guardar(); } x.remove(); }); }
@@ -8461,13 +8479,21 @@ function mideG7_27() {
   // (se monta cada vista en el sitio de verdad, dentro de #vista, y se devuelve lo que había antes de que el navegador pinte nada: no se ve)
   const caja = vista, antes = [...vista.childNodes], y0 = scrollY;
   let E = 0, B = 0;   // E: del borde de arriba de la tarjeta al eje (el más bajo de todas las vistas), menos G7_H; B: de la base a la última línea
+  const top = c0.getBoundingClientRect().top + scrollY, libre = tb.getBoundingClientRect().top - 8 - top, G0 = G7_H; let mejor = null, ultimo = null;
   try { G7.desg = null; G7.aislar = {};
+   for (let vuelta = 0; vuelta < (R27.nombres12 && innerHeight >= 600 ? 4 : 1); vuelta++) {
+    if (vuelta) { document.documentElement.style.setProperty("--g7h", G7_H + "px"); document.documentElement.style.setProperty("--g8h", (G7_H + 30) + "px"); }
+    E = 0; B = 0;
     for (const [prep, montar] of vistasG7_27()) { try { prep(); caja.replaceChildren(...[montar()].flat(Infinity).filter(Boolean)); traduce(caja);
         const c = caja.querySelector(".card.g7"), g = c && c.querySelector(".g7cols, .g8cols"); if (!g) continue;
         const r = c.getBoundingClientRect(), q = g.getBoundingClientRect(); E = Math.max(E, q.bottom - r.top - G7_H); B = Math.max(B, r.bottom - q.bottom); } catch (e) {} }
-  } finally { vista.replaceChildren(...antes); scrollTo(0, y0); R8.tipo = sv.tipo; vistaEvo = sv.vistaEvo; R7.ver = sv.ver; AJ.evo_ver_v = sv.evv; R8.verI = sv.verI; R8.verS = sv.verS; G7.sc = sv.sc; G7.desg = sv.desg; G7.aislar = sv.ais; }
+    if (!R27.nombres12) break;
+    const cabe = G7_H + E + B <= libre + 0.5, sig = Math.max(150, Math.min(560, Math.floor(libre - E - B)));
+    if (cabe && (!mejor || G7_H > mejor.G)) mejor = {G: G7_H, E, B};
+    ultimo = {G: sig, E, B}; if (sig === G7_H || (mejor && sig <= mejor.G)) break; G7_H = sig; }
+  } finally { if (R27.nombres12) { const f = mejor || ultimo; if (f) { E = f.E; B = f.B; G7_H = f.G; } else G7_H = G0; } vista.replaceChildren(...antes); scrollTo(0, y0); R8.tipo = sv.tipo; vistaEvo = sv.vistaEvo; R7.ver = sv.ver; AJ.evo_ver_v = sv.evv; R8.verI = sv.verI; R8.verS = sv.verS; G7.sc = sv.sc; G7.desg = sv.desg; G7.aislar = sv.ais; }
   AJ_G7_27["e" + k] = E;
-  const top = c0.getBoundingClientRect().top + scrollY, h0 = tb.getBoundingClientRect().top - 8 - top - E - B;
+  const h0 = R27.nombres12 ? G7_H : libre - E - B; if (R27.nombres12) G7_H = G0;
   if (innerHeight < 600) { AJ_G7_27[k] = G7_H; return; }   // (horizontal: no cabe; la tarjeta se ve al deslizar, con la altura de siempre)
   const nuevo = Math.max(150, Math.min(560, Math.floor(h0)));
   AJ_G7_27[k] = nuevo;
@@ -8582,7 +8608,7 @@ EN_RE.unshift([/^gasto (variable|total) · (.+)$/, (m, k, r) => (k === "total" ?
 // necesitan se lo cede el trozo más grande, que nunca pierde más de la mitad ni baja de 15 px. Si aun así no caben, en esa columna (solo en
 // esa) los trozos más pequeños se suman a su «Otras», del menor al mayor y «Otros» el último. Si la columna no llega a 30 px, a escala y sin
 // cifras dentro (el total de encima sigue). El orden, los colores y la leyenda no cambian
-const FINO27 = 15;
+const FINO27 = 15; var ORDEN_OTRAS27 = "finos";
 function finos27(c, k) {
   c.querySelectorAll(".g7s.n27").forEach((x) => x.remove());
   const ss = [...c.querySelectorAll(".g7s")];
@@ -8590,19 +8616,21 @@ function finos27(c, k) {
     s.dataset.v = s.dataset.v0; s.style.display = ""; s.classList.remove("sc27"); delete s.dataset.mas; const sp = s.querySelector("span"); if (sp) sp.textContent = s.dataset.t0; });
   const alto = (s) => Math.max(0, +s.dataset.v) * k, tot = ss.reduce((a, s) => a + alto(s), 0);
   const pinta = (vis, hs, sinCifras) => { ss.forEach((s) => { if (!vis.includes(s)) s.style.display = "none"; });
-    vis.forEach((s, i) => { s.style.height = hs[i] + "px"; s.classList.toggle("chico", !sinCifras && hs[i] < 11); s.classList.toggle("mini", hs[i] >= 11 && hs[i] < G7_MIN);
+    vis.forEach((s, i) => { s.style.height = hs[i] + "px"; if (R27.cede4) s.style.borderTopWidth = hs[i] < 2 ? "0" : ""; s.classList.toggle("chico", !sinCifras && hs[i] < 11); s.classList.toggle("mini", hs[i] >= 11 && hs[i] < G7_MIN);
       s.classList.toggle("sc27", !!sinCifras); }); };
   if (ss.length < 2) { ss.forEach((s) => { s.style.height = Math.max(3, alto(s)) + "px"; s.classList.remove("chico", "mini"); }); return; }   // (una sola pieza: su cifra, como siempre)
   if (tot < 2 * FINO27) { pinta(ss, ss.map((s) => alto(s)), true); return; }
   let vis = ss.slice(), otras = ss.find((s) => s.dataset.k === "_otros") || null;
+  const L0 = ss.reduce((b, s) => alto(s) > alto(b) ? s : b, ss[0]);   // (el más grande de la columna, antes de sumar nada)
   const reparte = () => { const hs = vis.map(alto), L = hs.reduce((b, x, j) => x > hs[b] ? j : b, 0); let falta = 0;
     hs.forEach((x, i) => { if (i !== L && x < FINO27) falta += FINO27 - x; });
-    if (falta > Math.min(hs[L] / 2, hs[L] - FINO27) + 0.01) return null;
+    const seg = Math.max(0, ...hs.map((x, i) => i === L ? 0 : Math.max(FINO27, x)));
+    if (falta > (R27.cede4 ? Math.min(hs[L] / 4, hs[L] - FINO27, hs[L] - seg) : Math.min(hs[L] / 2, hs[L] - FINO27)) + 0.01) return null;
     return hs.map((x, i) => i === L ? x - falta : Math.max(FINO27, x)); };
   for (let paso = 0; paso < 40; paso++) {
     const hs = reparte(); if (hs) return pinta(vis, hs, false);
     const L = vis.reduce((b, s) => alto(s) > alto(b) ? s : b, vis[0]);
-    const cand = vis.filter((s) => s !== L && s !== otras).sort((a, b) => (a.dataset.k === "c:Otros") - (b.dataset.k === "c:Otros") || alto(a) - alto(b));
+    const cand = vis.filter((s) => s !== L && s !== otras && !(R27.cede4 && s === L0)).sort((a, b) => (ORDEN_OTRAS27 === "finos" && R27.cede4 ? (alto(a) >= FINO27) - (alto(b) >= FINO27) : 0) || (a.dataset.k === "c:Otros") - (b.dataset.k === "c:Otros") || alto(a) - alto(b));
     if (!cand.length) break;
     const x = cand[0];
     if (!otras) { otras = document.createElement("button"); otras.className = "g7s n27"; otras.dataset.k = "_otros27"; otras.dataset.mm = x.dataset.mm; otras.dataset.v = "0"; otras.dataset.v0 = "0";
@@ -8612,8 +8640,19 @@ function finos27(c, k) {
     otras.dataset.v = String(+otras.dataset.v + Math.max(0, +x.dataset.v)); otras.dataset.mas = [otras.dataset.mas, x.dataset.k].filter(Boolean).join("|");
     otras.querySelector("span").textContent = miles(+otras.dataset.v); vis = vis.filter((s) => s !== x);
   }
+  if (R27.cede4) { c.querySelectorAll(".g7s.n27").forEach((x) => x.remove()); const o0 = ss.filter((s) => !s.classList.contains("n27"));
+    o0.forEach((s) => { s.dataset.v = s.dataset.v0; delete s.dataset.mas; s.style.display = ""; const sp = s.querySelector("span"); if (sp) sp.textContent = s.dataset.t0; });
+    return pinta(o0, o0.map(alto), true); }
   pinta(vis, vis.map(alto), true);
 }
+// r27 · regla 25: tirar hacia abajo actualiza en las pestañas y en sus listas; no en Ajustes ni en sus páginas, ni en la ficha de un
+// movimiento, ni en Proyección › ajustes, ni en la bienvenida
+function tirarAqui27() { if (ONB) return false; const v = pila[pila.length - 1]; if (!v) return true;
+  return !(/^aj/.test(v.t) || ["ajustes", "mov", "proyaj", "proyfar", "diag23"].includes(v.t)); }
+if (!R27.verdeIOS) document.documentElement.classList.add("r27b0");
+if (R27.letra10) { const st = document.documentElement.style; st.setProperty("--f9", "10px"); st.setProperty("--f95", "10px"); st.setProperty("--f8", "10px"); }   // r27 · regla 37: 10 px como mínimo
+Object.assign(EN, {"Conjunta": EN["Conjunta"] || "Joint", "Conjunta: cuenta tu mitad de lo que se gasta en ella. No usar: sus movimientos no cuentan en nada. Al cambiarlo, sus movimientos se vuelven a clasificar.": "Joint: your half of what's spent in it counts. Don't use: its transactions don't count at all. Changing it reclassifies its transactions."});
+EN_RE.push([/^Conjunta con (.+)$/, "Joint with $1"], [/^Sale en la cuenta conjunta \(«Aporta (.+)»\)\. Sin nombre, la cuenta conjunta sigue igual\.$/, "It shows in the joint account (“$1 puts in”). Without a name, the joint account stays the same."]);
 //FIN-R7-JS
 if (ONB) BIENVENIDA.iniciar(); else { if (window.ONB_EVENTO) inicioBancoAj(); pintar(); }
 </script>

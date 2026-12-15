@@ -14,6 +14,7 @@
 // >>> INSTANCIA
 const INST = {nombre: "Overa", carpeta: "Overa", modulo: "OveraApp/actual/Banco", widgetScript: "Overa", llavero: "overa_clave", widget: "Overa/presupuesto.json", slug: "overa", prueba: false};
 // <<< INSTANCIA
+const ROJO22 = true;   // r27 · regla 22: al pasarte del presupuesto, la cifra gastada en rojo (false = como antes)
 const fm = FileManager.iCloud();
 // con los datos de ejemplo puestos (Gastos/demo/activo.json), el widget enseña los del ejemplo, que van aparte
 const DEMO = fm.fileExists(fm.joinPath(fm.joinPath(fm.joinPath(fm.documentsDirectory(), INST.carpeta), "demo"), "activo.json"));
@@ -111,7 +112,7 @@ function pildora(stack, b, tam) {
 function cifras(stack, b, tam) {
   // en inglés, cada importe con su £/€ delante («£269 / £600»); en español, como siempre («269 / 600 €»)
   if (SIN_PPTO || b.sin_presupuesto) { texto(stack, eur(b.gastado), Font.boldSystemFont(tam), C.texto); return; }   // r6 · sin presupuesto: solo lo gastado
-  texto(stack, EN ? eur(b.gastado) : miles(b.gastado), Font.boldSystemFont(tam), b.gastado > b.presupuesto ? C.exceso : C.texto);
+  texto(stack, EN ? eur(b.gastado) : miles(b.gastado), Font.boldSystemFont(tam), b.gastado > b.presupuesto ? (ROJO22 ? C.rojo : C.exceso) : C.texto);
   texto(stack, " / " + eur(b.presupuesto), Font.systemFont(tam - 4), C.tenue);
 }
 
@@ -309,7 +310,7 @@ function pintarV2(w, d) {
     if (cifra === "dia") return [eur(c.alDia), (EN ? "a day · limit " : "al día · límite ") + eur(c.limite)];
     return [eur(c.g), (EN ? "of " : "de ") + eur(c.t)];
   };
-  const rojoSi = (c, cifra) => c.t && c.g > c.t && (cifra === "queda" || mide !== "variable") ? P.rojo : P.texto;
+  const rojoSi = (c, cifra) => c.t && c.g > c.t && (ROJO22 ? true : (cifra === "queda" || mide !== "variable")) ? P.rojo : P.texto;
   const MIDE = {variable: EN ? "VARIABLE SPENDING" : "GASTO VARIABLE", total: EN ? "TOTAL SPENDING" : "GASTO TOTAL", fijos: EN ? "FIXED" : "FIJOS"}[mide];
   const MES = (EN ? MONTHS : MESES)[+d.mes.split("-")[1] - 1].toUpperCase();
   const quedanTx = EN ? (resta === 0 ? "last day" : resta === 1 ? "1 day left" : resta + " days left") : resta === 0 ? "último día" : resta === 1 ? "queda 1 día" : "quedan " + resta + " días";
