@@ -1090,7 +1090,8 @@ function calcular(datos, aj, ahora) {
     }
     const en = aj.idioma === "en";
     const cats = Object.entries(porCat).filter(([, x]) => x > 0.5).sort((a, b) => b[1] - a[1]).slice(0, 3)
-      .map(([k, x]) => ({categoria: k, nombre: (CAT_WIDGET[k] || CAT_WIDGET.Otros)[en ? 2 : 1], icono: (CAT_WIDGET[k] || CAT_WIDGET.Otros)[0], importe: Math.round(x * 100) / 100}));
+      .map(([k, x]) => { const cp = CATS29 && !CAT_WIDGET[k] ? (aj.cats28 || []).find((c) => c.k === k) : null;   // r29 · una categoría propia, con su nombre y su icono
+        return {categoria: k, nombre: cp ? cp.k : (CAT_WIDGET[k] || CAT_WIDGET.Otros)[en ? 2 : 1], icono: cp ? cp.ico : (CAT_WIDGET[k] || CAT_WIDGET.Otros)[0], importe: Math.round(x * 100) / 100}; });
     const kf = PALETA_WIDGET[aj.fondo] ? aj.fondo : "azul", pal = PALETA_WIDGET[kf];
     extra = {v: 2, cats, acento: {claro: pal.ac[0], oscuro: pal.ac[1]}, fondo: {clave: kf, claro: pal.c, oscuro: pal.o}, widget: opcWidget(aj.widget)};
   }
@@ -1136,7 +1137,7 @@ function catWidget(aj, m) {
   // la app puede dejar en AJ.widget.catmov la categoría que ella da a cada gasto del mes (con todo lo que ha aprendido): manda
   const cm = ((aj.widget || {}).catmov || {})[m.id];
   const c0 = cm || ((aj.categoria || {})[m.id]) || m.categoria || "Otros", c = FUSION_WIDGET[c0] || c0;
-  return CAT_WIDGET[c] ? c : "Otros";
+  return CAT_WIDGET[c] || (CATS29 && (aj.cats28 || []).some((x) => x.k === c)) ? c : "Otros";   // r29 · y las categorías propias, con la suya
 }
 
 // ================= modo demo y banco simulado =================
@@ -1154,6 +1155,19 @@ function catWidget(aj, m) {
 const SIN_BANCOS28 = true;
 // r28 · punto 7: guardar «importe_antes» cuando el banco cambia el importe de un movimiento. false = como antes
 const IMPORTE28 = true;
+// r29 · 72B: al acabar la bienvenida sin bancos (o al cancelar la clave sin ninguno), se entra con datos de ejemplo y la tarjeta «Conectar»
+const DEMO72 = true;
+// r29 · un «Añadir banco» dejado a medias (AJ.asistente.soloClave) no se retoma al abrir la app pasados 30 min (ni si no dice cuándo empezó)
+const ALTA29 = true;
+// r29 · el widget grande enseña las categorías propias con su nombre y su icono (antes, como «Otros»)
+const CATS29 = true;
+// r29 · al abrir (no en la vuelta del banco): un alta de la clave a medias de hace más de 30 min se olvida; la app abre normal
+function limpiaAlta29(fs, ahora) {
+  if (!ALTA29) return false;
+  const aj = fs.leer(RUTA.aj, null), a = aj && aj.asistente; if (!a || !a.soloClave) return false;
+  if (a.desde29 && (ahora || Date.now()) - a.desde29 < 30 * 60e3) return false;
+  delete aj.asistente; fs.escribir(RUTA.aj, aj); return true;
+}
 function modoInicio(o) {
   const aj = (o && o.aj) || {};
   if (o && o.demo) return "demo";
@@ -1819,6 +1833,16 @@ async function atender(url, fs, ctx) {
     }
     out.resp = {ok: true}; return out;
   }
+  if (DEMO72 && (orden === "recargar" || orden === "listo") && q.demo72 === "1" && !fs.existe(RUTA.movs)) {
+    const aj = json(q.d, null); if (aj) fs.escribir(RUTA.aj, aj);
+    const d = await generarDemo({conjunta: q.conjunta === "1", moneda: q.moneda, idioma: q.idioma, hoy});
+    d.ajustes.sin_datos_propios = true; d.ajustes.conectar72 = true;
+    fs.escribir(RUTA.demo + "movimientos.json", d.datos); fs.escribir(RUTA.demo + "ajustes.json", d.ajustes);
+    if (d.hogar) fs.escribir(RUTA.demo + "hogar_pareja.json", d.hogar); else fs.borrar(RUTA.demo + "hogar_pareja.json");
+    fs.escribir(RUTA.demo + "activo.json", {desde: iso(hoy), conjunta: q.conjunta === "1", conectar72: true});
+    guardarWidgetFs(fs, d.datos, d.ajustes, hoy);
+    out.recargar = true; return out;
+  }
   if (orden === "recargar" || orden === "listo") {
     const aj = json(q.d, null); if (aj) fs.escribir(RUTA.aj, aj);
     guardarWidgetFs(fs, fs.leer(RUTA.movs, null), aj || fs.leer(RUTA.aj, {}), hoy);
@@ -1835,6 +1859,8 @@ async function atender(url, fs, ctx) {
   }
   if (orden === "salirdemo") {
     for (const n of ["activo.json", "movimientos.json", "movimientos.hora.json", "ajustes.json", "presupuesto.json", "hogar_pareja.json"]) fs.borrar(RUTA.demo + n);   // (r26b: y la hora aparte)
+    if (DEMO72 && q.conectar === "1") { const aj = fs.leer(RUTA.aj, {}) || {};   // r29 · 72B: «Conectar» → la clave (como «Añadir banco»)
+      aj.asistente = {paso: "4", hist: [], soloClave: 1, pais: aj.moneda === "GBP" ? "GB" : "ES", desde29: hoy.getTime ? hoy.getTime() : Date.now()}; fs.escribir(RUTA.aj, aj); }
     out.recargar = true; return out;
   }
   if (orden === "actualizar") {
@@ -2249,6 +2275,6 @@ async function hogarOrden(fs, H, q) {
 }
 module.exports = {historicoSaldos, reconstruirSaldos, fotosDemo, opcWidget, PALETA_WIDGET, CAT_WIDGET, renovarCuentas, infoCuentas, reglasCat, migrarRevolut, completarHistorico, actualizar, construir, calcular, convertidor, clasificar, categoria, claveRSA, firmar, tokenJWT, sha256, b64url, utf8, hex,
   entornoScriptable, actualizarDesdeIphone, escribirSiCambia, bajarLoQueFalta, guardarMovs, conHora, textoTiempos, OTRO_EQUIPO, discoScriptable,
-  modoInicio, generarDemo, movimientosDemo, textoDiagnostico, incompletos, descargaCuenta, httpSimulado, entornoMemoria, simBancos, simClave, simCuentas, simFallo, uidDe, UUID_RE, atender, modoDe, rutasDatos, guardarWidgetFs, descargarSimulado,
+  modoInicio, limpiaAlta29, generarDemo, movimientosDemo, textoDiagnostico, incompletos, descargaCuenta, httpSimulado, entornoMemoria, simBancos, simClave, simCuentas, simFallo, uidDe, UUID_RE, atender, modoDe, rutasDatos, guardarWidgetFs, descargarSimulado,
   INST, RUTA, URL_PUENTE, leerVuelta, motivoEB, llamarEB, cuentasDeSesion, misBancos,
   hogarCifrar, hogarDescifrar, hogarDerivar, hogarCodigoNuevo, hogarValido, hogarNormal, hogarHost, hogarEstado, hogarCrear, hogarUnir, hogarSubir, hogarLeer, hogarCompartir, hogarDesvincular, hogarMesBanco, hogarWidget, hogarOrden, hogarPaquete, pbkdf2, hmac, gcm, HOGAR_URL, HOGAR_R};

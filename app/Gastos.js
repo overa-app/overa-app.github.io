@@ -39,14 +39,31 @@ const CRONO = (() => {
     visto() { if (abriendo) r.tot = Date.now() - t0; abriendo = false; },
     guardar() { try { if (fl) fl.writeString(ruta, JSON.stringify(lista())); } catch (e) {} }};
 })();
+// r29 · punto 2: nunca en blanco al abrir. Antes de nada (iCloud, leer los datos, montar la página de ~1 MB), la hoja ya se ve con el
+// degradado del arranque (el primer fotograma de la animación 52b); la app se carga después en esa misma hoja y la animación sigue desde ahí.
+// (En la app nativa no hace falta: tiene su pantalla de arranque. En las pruebas del lanzador tampoco.)
+const TAPA29 = true;
+// (la hoja de la app es una sola desde el principio: la misma que enseña la tapa)
+const wv = new WebView();
+let PRES29 = null;
+try { if (TAPA29 && typeof __nativoPeticion !== "function" && !globalThis.__overa_prueba && !(typeof config !== "undefined" && config.runsInWidget)) {
+  await wv.loadHTML('<!DOCTYPE html><html style="height:100%;background:linear-gradient(160deg,#3E8BFF,#6A4CE6)"><head><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"></head><body style="margin:0"></body></html>');
+  PRES29 = wv.present(true); CRONO.paso("tapa"); } } catch (e) { PRES29 = null; }
+// r29 · punto 2: lo que ya está en el iPhone no espera a iCloud más de 1,5 s (lo nuevo, si llega después, se ve la próxima vez que se abra);
+// lo que no está bajado se espera siempre, como antes
+const ICLOUD29 = 1500;
 // iCloud: lo que se va a leer se pide todo a la vez (antes, un fichero detrás de otro). Si la carpeta solo la escribe este iPhone
 // (la app se instaló sola aquí), solo se pide lo que no esté ya bajado; si el código llega desde otro equipo, se pide siempre lo último
 const OTRO_EQUIPO = INST.modulo.indexOf("/") < 0;
 async function bajar(rutas) {
   await Promise.all(rutas.map(async (r) => {
     CRONO.r.icn = (CRONO.r.icn || 0) + 1;
-    try { if (!OTRO_EQUIPO && fm.isFileDownloaded(r)) return; } catch (e) {}
-    CRONO.r.icf = (CRONO.r.icf || 0) + 1; try { await fm.downloadFileFromiCloud(r); } catch (e) {} }));
+    let ya = false; try { ya = !!fm.isFileDownloaded(r); } catch (e) {}
+    if (!OTRO_EQUIPO && ya) return;
+    CRONO.r.icf = (CRONO.r.icf || 0) + 1; let p = null; try { p = Promise.resolve(fm.downloadFileFromiCloud(r)).catch(() => {}); } catch (e) {}
+    if (!p) return;
+    if (ICLOUD29 && ya) { let tm = null; await Promise.race([p, new Promise((ok) => { try { tm = Timer.schedule(ICLOUD29, false, () => { CRONO.r.ict = (CRONO.r.ict || 0) + 1; ok(); }); } catch (e) { ok(); } })]); try { if (tm) tm.invalidate(); } catch (e) {} }
+    else await p; }));
 }
 const rutasDatos = () => { const o = [];
   for (const c of [INST.carpeta, INST.carpeta + "/banco", INST.carpeta + "/demo"]) { const d = fm.joinPath(raiz, c); if (!fm.fileExists(d)) continue;
@@ -162,10 +179,11 @@ const HOG_SES = String(Date.now());   // r26 · una «sesión» por cada vez que
 const hogarEst = () => { try { return Banco.hogarEstado(disco, HOG, HOG_SES); } catch (e) { return {vinculado: false}; } };
 let pintadas28 = 0;   // r28 · 13b: la animación de arranque solo sale la primera vez que se pinta (al abrir), no en las recargas
 // y solo al abrir «en frío»: si la app se abrió hace menos de 5 min (volvía de segundo plano, o vuelve del banco), tampoco
-const ARRANQUE28 = (() => { try { const fl = FileManager.local(), r = fl.joinPath(fl.libraryDirectory(), INST.slug + "_arranque.txt");
-  const t = fl.fileExists(r) ? +fl.readString(r) || 0 : 0; fl.writeString(r, String(Date.now())); return !(Date.now() - t < 5 * 60e3); } catch (e) { return true; } })();
+const ARRANQUE28 = true;   // r28b · 13b: en Scriptable cerrar la app termina el script: cada apertura es «en frío» (al volver de segundo plano no se recarga y no sale)
+let LIMPIA29 = true, VUELTA29 = false;
 async function paginaHtml() {
   await bajarTodo();
+  if (LIMPIA29) { LIMPIA29 = false; try { if (!VUELTA29 && Banco.limpiaAlta29) Banco.limpiaAlta29(disco); } catch (e) {} }   // r29 · un alta de la clave a medias no se retoma al abrir
   modo = Banco.modoDe(disco);
   const r = Banco.rutasDatos(disco);
   const sinCarpeta = (x) => x.startsWith(INST.carpeta + "/") ? x.slice(INST.carpeta.length + 1) : x;
@@ -182,7 +200,7 @@ async function paginaHtml() {
   const he = modo === "app" && HOG ? hogarEst() : {vinculado: false};
   const hg = modo === "app" ? (he.vinculado || he.aviso || he.desvinculo ? `window.HOGAR_EST=${seguro(he)};` : "") + (hogarQR ? `window.HOGAR_QR=${seguro(hogarQR)};` : "") : "";
   hogarQR = null;
-  const extra = `window.ARRANQUE=${++pintadas28 === 1 && ARRANQUE28};` + hg + (modo === "app" ? "" : `window.MODO=${seguro(modo)};window.IDIOMA_IPHONE=${seguro(idioma)};`) + (eventosAlCargar ? `window.ONB_EVENTO=${seguro(eventosAlCargar)};` : "")
+  const extra = `window.ARRANQUE=${++pintadas28 === 1 && ARRANQUE28 && !eventosAlCargar};` + hg + (modo === "app" ? "" : `window.MODO=${seguro(modo)};window.IDIOMA_IPHONE=${seguro(idioma)};`) + (eventosAlCargar ? `window.ONB_EVENTO=${seguro(eventosAlCargar)};` : "")
     + (INST.prueba ? `window.INSTANCIA=${seguro({nombre: INST.nombre, widgetScript: INST.widgetScript})};` : `window.INSTANCIA=${seguro({widgetScript: INST.widgetScript})};`);
   eventosAlCargar = null;
   // (el app.html: si el lanzador ya lo ha leído al comprobar la versión, se usa ese texto la primera vez y no se lee dos veces)
@@ -220,6 +238,7 @@ if (!fm.fileExists(rutaHtml)) {
   // Si el state es el de la conexión pendiente, la app se abre ya con el banco «conectando» y, detrás, Banco.atender("vuelta")
   // hace POST /sessions y la primera descarga. Un state ajeno (otra conexión, otra instancia, una dirección vieja) se ignora.
   const qp = (typeof args !== "undefined" && args && args.queryParameters) || {};
+  VUELTA29 = !!(qp.state || qp.code || qp.error);
   let vuelta = null, vueltaBanco = null;
   if (qp.state || qp.code || qp.error) {
     await bajarTodo();
@@ -229,7 +248,7 @@ if (!fm.fileExists(rutaHtml)) {
   }
   if (qp.hogar && !qp.state) hogarQR = String(qp.hogar).slice(0, 12);
   let {datos, html} = await paginaHtml();
-  const wv = new WebView();
+  // (r29: la hoja, «wv», se crea al principio del todo, para poder enseñar la tapa antes de nada)
   // r24 · lo de la pareja: se pide su buzón mientras la app se abre (3 s como mucho) y entra después, sin esperar a nada
   let cargada = null; const pagina = new Promise((ok) => { cargada = ok; });
   function leerHogar() {
@@ -370,7 +389,10 @@ if (!fm.fileExists(rutaHtml)) {
   seguir(ponerLanzador());
   cargada();
   if (vuelta) seguir(terminarVuelta(vuelta));   // sin esperar: la app ya enseña «Conectando…» y recibe los avisos
-  await wv.present(true);
+  // r28b · 13b: la animación espera parada hasta que la hoja ya se ve (si no, se reproducía mientras la página se cargaba, sin verse)
+  const presentada = PRES29 || wv.present(true);   // (r29: si la hoja ya se veía, la animación sale en cuanto la página está cargada)
+  try { TIMERS.push(Timer.schedule(PRES29 ? 60 : 450, false, () => { if (!CERRADO) wv.evaluateJavaScript("window.empieza52&&empieza52()").catch(() => {}); })); } catch (e) {}
+  await presentada;
 }
 } catch (e) {
   try { registrar([String((e && e.message) || e)]); } catch (e2) {}   // nunca un error técnico en pantalla

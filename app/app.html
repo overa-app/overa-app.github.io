@@ -29,8 +29,13 @@ html.cargando28 #pagina,html.cargando28 #tabs,html.cargando28 #barra,html.cargan
 // al recargar, false; en la web y en las pruebas no se pone y no sale). Sin JavaScript para moverse: son @keyframes; dura 1,7 s y no bloquea nada
 var ANIM52 = true;
 if (!(ANIM52 && window.ARRANQUE === true)) document.documentElement.classList.add("sin52");
+// r28b · parada en el primer fotograma (el degradado: tapa también la carga) hasta que Gastos.js avisa de que ya se ve; por si no avisa, arranca a los 2,5 s
+else { document.documentElement.classList.add("p52");
+  window.empieza52 = function () { document.documentElement.classList.remove("p52"); window.empieza52 = null; };
+  setTimeout(function () { if (window.empieza52) window.empieza52(); }, 2500); }
 </script>
 <style>html.sin52 #ar52{display:none}
+html.p52 #ar52,html.p52 #ar52 *{animation-play-state:paused!important}
 /* r28 · la letra del logotipo «Overa»: DM Sans Bold, solo las letras O, v, e, r, a (subconjunto de 2 KB, dentro de la app; sin servicios externos).
    Copyright 2014 The DM Sans Project Authors (https://github.com/googlefonts/dm-fonts). Licencia SIL Open Font License 1.1 (https://openfontlicense.org):
    se puede usar, incrustar y redistribuir libremente; el texto completo de la licencia va en el paquete (OFL_DMSans.txt). */
@@ -524,6 +529,23 @@ body.onb #pagina,body.onb #tabs,body.onb #barra,body.onb #ptr,body.onb #debajo{d
 .accaj .accg button{display:block;width:100%;height:57px;border:0;background:none;color:var(--ac);font-size:20px;padding:0}
 .accaj .accg button+button{border-top:.5px solid rgba(60,60,67,.29)}
 .accaj .accg .accc{font-weight:600}
+/* ===== r29 ===== */
+/* 1 / 7.1: la pantalla de debajo (al volver deslizando) con el fondo de Hogar si es de Hogar */
+#debajo.hg29{background:linear-gradient(180deg,#F3E3C7 0%,#F7ECD9 22%,#F6F1E8 48%,#F2F2F7 100%)}
+html.oscuro #debajo.hg29{background:linear-gradient(180deg,color-mix(in srgb,#B8873F 38%,#000) 0%,color-mix(in srgb,#B8873F 14%,#000) 14%,#000 34%)}
+/* 69a: todas las pestañas con icono y nombre (10 pt); la píldora en la activa */
+html.tabs69 .tabs button,html.tabs69 .tabs button.on{flex:1 1 0;flex-direction:column;gap:2px;height:48px;padding:0}
+html.tabs69 .tabs .lab69{font-size:10px;font-weight:600;letter-spacing:-.1px;line-height:12px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+html.tabs69 .tabs button .nb,html.tabs69 .tabs button.on .nb{right:calc(50% - 19px)}
+/* 15.1b: la frase de seguridad en dos líneas si hace falta */
+#onb .lista2 div.l29{height:auto;min-height:30px;white-space:normal!important;line-height:19px;align-items:flex-start;padding:5px 0}
+#onb .lista2 div.l29 > span:first-child{margin-top:-1px}
+/* 72B: la tarjeta del ejemplo */
+.dm72{display:flex;align-items:center;gap:12px;padding:12px 10px 12px 14px!important;margin:2px 0 14px}
+.dm72 .ic{flex:none;width:34px;height:34px;border-radius:9px;background:color-mix(in srgb,var(--ac) 13%,transparent);color:var(--ac);display:flex;align-items:center;justify-content:center}
+.dm72 .tx{flex:1;min-width:0}.dm72 .tx b{display:block;font-size:15px;font-weight:600}.dm72 .tx span{display:block;font-size:12px;color:var(--te);margin-top:1px}
+.dm72 .co{flex:none;border:0;background:none;padding:6px 2px;font-size:15px;font-weight:600;color:var(--ac)}
+.dm72 .x{flex:none;border:0;background:none;padding:6px;color:#C7C7CC;font-size:19px;line-height:1}
 </style>
 </head>
 <body>
@@ -659,7 +681,25 @@ var R28 = {
   fuenteLogo: true,   // 54 (c): el logotipo «Overa» en DM Sans Bold (arranque y bienvenida); el resto, con la de iOS
   arranque: true,     // punto 13a: el fondo y el tema correctos desde el primer fotograma; nada se ve hasta el primer pintado completo
 };
-const VERSION = "Overa 2026.12.16-1";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
+var R29 = {
+  atras1: true,       // puntos 1 y 7.1: al volver atrás deslizando, la pantalla de debajo ya es igual que la de verdad (títulos de sección, fondo de Hogar, eje de Evolución): nada cambia de tamaño al soltar
+  ejeQuieto: true,    // punto 7.2: al cambiar entre Yo y Hogar el eje X de Evolución queda exactamente en el mismo sitio y las barras no se animan
+  proy12: true,       // punto 10: Proyección enseña 12 meses a la vista (como antes) y se desliza para ver el resto (regla 63)
+  mediaOscuro8: true, // punto 8: la raya discontinua de la media (Gastos e Ingresos de Proyección) se ve en oscuro, también encima de las barras
+  verdes11: true,     // punto 11: las categorías de ingresos, en verdes claramente distintos entre sí (colores fijos)
+  sinGuardar12: true, // punto 12: «Añadir categoría…» y «Cancelar» no hacen aparecer «Guardar cambios»; crear una categoría desde la ficha sí es un cambio
+  concepto13: true,   // punto 13 (71b desplegado): el concepto entero, a la derecha, con aire arriba y abajo
+  int14: true,        // punto 14: en Revisión › Internos, cada movimiento en su línea (la salida y la entrada por separado); el emparejamiento sigue igual
+  marca9: true,       // punto 9: el triangulito de «lo que tocaba llevar hoy» (cabecera de Mes), solo si gastas al día más que el límite
+  antes68: true,      // punto 4 (68b + 68c): la línea gris de la lista dice «Antes −X»; en la ficha, «Importe actualizado por el banco» y debajo «Antes −X»
+  leyenda70: true,    // punto 6 (70a): la leyenda de Ahorro en Evolución, «Ahorro / Déficit» (en inglés «Saved / Deficit»), igual en Yo y en Hogar
+  tabs69: true,       // punto 5 (69a): en la barra de pestañas, todas con icono y nombre (10 pt); la píldora azul en la activa
+  demo72: true,       // puntos 3 y 15 (72B): al acabar la bienvenida sin bancos se entra con datos de ejemplo y la tarjeta «Estás viendo datos de ejemplo · Conectar»
+  texto151: true,     // punto 15.1 (b): «Directo de tu banco a tu dispositivo: Overa nunca ve tus movimientos.»
+  altaMedias: true,   // arreglo: un «Añadir banco» dejado a medias no vuelve a abrir la pantalla de la clave al arrancar (pasados 30 min)
+  catsRapido: true,   // r28 pendiente: el menú rápido «¿Categoría?» también ofrece «Añadir categoría…»
+};
+const VERSION = "Overa 2026.12.16-2";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
 // Orden dentro de un mismo día (el banco solo manda la fecha): 1) la hora, si la hay; 2) en Revolut, su identificador,
 // que crece con el tiempo (comprobado: nunca contradice las fechas); 3) cuándo apareció al actualizar («visto»):
 // si refrescas y salen 2 nuevos, esos van por encima de los que ya estaban.
@@ -1123,6 +1163,10 @@ const ICO_ING = {"Nómina": "💼", "Trabajo por cuenta propia": "🧑‍💻", 
 // gama de verdes (claro y oscuro), cada una con su tono; «Otros ingresos», la más apagada
 const COL_ING = {"Nómina": ["#1F9D50", "#30C463"], "Trabajo por cuenta propia": ["#56B97A", "#6FD392"], "Prestaciones y ayudas": ["#8FCFA5", "#3E8E5D"], "Inversiones": ["#0E6B3B", "#9BE3B4"],
   "Alquileres": ["#B4DFC1", "#2F6E48"], "Devoluciones de Hacienda": ["#3E8E5D", "#56B97A"], "Regalos y familia": ["#CDEBD6", "#24573A"], "Ventas": ["#2B7A4B", "#B4DFC1"], "Otros ingresos": ["#D3E3D8", "#4A5A50"]};
+// r29 · punto 11: verdes claramente distintos entre sí (tono y luz): ninguna pareja por debajo de ΔE 12 (antes, 6,5)
+const COL_ING29 = {"Nómina": ["#1E9E4E", "#32C766"], "Trabajo por cuenta propia": ["#7CB518", "#9BD13A"], "Prestaciones y ayudas": ["#0F8C7A", "#2CC2A9"], "Inversiones": ["#0B5D33", "#7EE0A6"],
+  "Alquileres": ["#B5DC7A", "#4F7A1F"], "Devoluciones de Hacienda": ["#6F8F1F", "#C9D85E"], "Regalos y familia": ["#9EDFB8", "#2E6B4A"], "Ventas": ["#7FC4AE", "#3E8A7C"], "Otros ingresos": ["#C9D6CD", "#59675E"]};
+if (R29.verdes11) Object.assign(COL_ING, COL_ING29);
 const colIng = (k) => (COL_ING[k] || COL_ING["Otros ingresos"])[temaOscuro() ? 1 : 0];
 const catIngAuto = (m) => { const t = (m.concepto || "") + " " + (m.motivo === "devolución de Hacienda" ? "aeat" : "");
   return /n[oó]mina|salario|salary|payroll|wages/i.test(t) ? "Nómina" : /inter[eé]s|interest|dividend|cashback/i.test(t) ? "Inversiones"
@@ -3149,7 +3193,8 @@ function vRevisionInicio() {
       !nP ? h("div", {class: "card", style: "padding:13px 16px;color:var(--verde);font-weight:600"}, "✓ Todo revisado")
         : (() => { const par = parejasInt(eI.pend), vistos = new Set(), us = [];
             for (const m of eI.pend) { if (vistos.has(m.id)) continue; const o = par.get(m.id); const ms = o ? [m, o].sort((a, b) => (a.signo === "C") - (b.signo === "C")) : [m]; ms.forEach((x) => vistos.add(x.id)); us.push(ms); }
-            const filaT = ([a, b]) => h("div", {class: "row", style: "margin:0 16px", onclick: () => abrir({t: "mov", id: a.id})}, iconoMov(a),
+            const filaT = (ms) => R29.int14 && ms[1] ? [filaT0([ms[0]]), filaT0([ms[1]])] : filaT0(ms);   // r29 · punto 14: la salida y la entrada, cada una en su línea
+            const filaT0 = ([a, b]) => h("div", {class: "row", style: "margin:0 16px", onclick: () => abrir({t: "mov", id: a.id})}, iconoMov(a),
               h("div", {class: "tx"}, h("div", {class: "t1"}, nombreMov(a)), h("div", {class: "t2", style: "display:flex;align-items:center;gap:5px;white-space:nowrap;overflow:hidden"},
                 ...(b ? [txtYa(T(fechaC(a.fecha)) + " · "), chipCuenta(a), h("span", {}, "→"), chipCuenta(b)] : [h("span", {style: "overflow:hidden;text-overflow:ellipsis;min-width:0"}, txtYa(T(fechaC(a.fecha)) + " · " + (grupoInt(a) === "conj" ? T(quienAporta(a) === "pareja" ? "Aporta " + NOM_PAREJA : "Aportas tú") : T({trasp: "Entre tus cuentas", divisa: "Cambio de divisa", inv: "Inversión"}[grupoInt(a)] || "Interno"))))]))),
               h("div", {class: "v", style: "color:var(--te);font-weight:400"}, h("div", {}, (b ? "" : a.signo === "C" ? "+" : "−") + enDiv(Math.abs(a.importe), a.divisa)),
@@ -3186,7 +3231,8 @@ function vRevisionInternos() {
   const repinta = (k) => { const y = scrollY; alternar(k); scrollTo(0, y); };
   const selInt = selGas;   // ticks provisionales, como en Gastos; se guardan con «Dar por revisados»
   const pendU = (ms) => ms.some((x) => !AJ.revisados[x.id]);
-  const fila = (ms) => { const [a, b] = ms, m = a, k = "int|" + a.id, ab = b && abiertos.has(k), p = pendU(ms), sl = ms.every((x) => selInt.has(x.id));
+  const fila = (ms) => R29.int14 && ms[1] ? [...fila0([ms[0]]), ...fila0([ms[1]])] : fila0(ms);   // r29 · punto 14: cada movimiento en su línea (el emparejamiento sigue igual)
+  const fila0 = (ms) => { const [a, b] = ms, m = a, k = "int|" + a.id, ab = b && abiertos.has(k), p = pendU(ms), sl = ms.every((x) => selInt.has(x.id));
     const rv = h("button", {class: "rv" + (p ? (sl ? " s" : " p") : ""), "aria-label": p ? (sl ? "Marcado: tocar para quitar" : "Sin revisar: tocar para marcar") : "Revisado: tocar para marcar sin revisar",
       onclick: (e) => { e.stopPropagation(); const y = scrollY;
         if (p) ms.forEach((x) => sl ? selInt.delete(x.id) : selInt.add(x.id)); else { ms.forEach((x) => delete AJ.revisados[x.id]); guardar("Vuelve a sin revisar"); }
@@ -3456,7 +3502,7 @@ function dMovimiento(id) {
   const ud = '<svg width="8" height="13" viewBox="0 0 8 13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1 4.5L4 1.5l3 3M1 8.5l3 3 3-3"/></svg>';
   const menu = (lab, valor, opts, actual, fn) => h("label", {class: "frow"}, h("span", {class: "fl", style: "flex:1"}, lab),
     h("span", {class: "fv on"}, valor, h("span", {class: "ud", html: ud})),
-    h("select", {class: "fsel", onchange: (e) => { fn(e.target.value); guardar(); pintar(); }},
+    h("select", {class: "fsel", onchange: (e) => { const v29 = e.target.value; fn(v29); if (R29.sinGuardar12 && (v29 === "+cat28" || v29 === "-")) { e.target.value = actual; return; } guardar(); pintar(); }},
       opts.map(([v, t]) => { const o = h("option", {value: v}, t); if (v === actual) o.selected = true; return o; })));
   const dato = (lab, ...der) => h("div", {class: "frow"}, h("span", {class: "fl"}, lab), h("span", {class: "fv", style: "white-space:normal;text-align:right"}, ...der));
   const interruptor = (on, fn) => h("button", {class: "sw" + (on ? " on" : ""), role: "switch", "aria-checked": on ? "true" : "false", onclick: () => { fn(); guardar(); pintar(); }});
@@ -3473,13 +3519,15 @@ function dMovimiento(id) {
     // conjunta: el importe grande es el entero; debajo, en gris pequeño, tu mitad (lo que sale en la lista)
     m.grupo === "conjunta" && ["gasto", "fijo", "neteo"].includes(c) ? h("div", {class: "xs", style: "color:var(--te);margin-top:1px"}, "tu ½ " + (credito ? "+" : "−") + enDiv(Math.abs(m.importe) / 2, m.divisa)) : null,
     h("div", {style: "font-size:14px;color:#3A3A3C;margin-top:6px"}, fechaLarga, m.pendiente ? " · pendiente en el banco" : ""),
-    lineaImp28(m) ? h("div", {style: "font-size:14px;color:var(--te);margin-top:4px;padding:0 20px"}, "Importe actualizado por el banco · " + lineaImp28(m).replace(/^Importe actualizado · /, "")) : null)];
+    lineaImp28(m) ? (R29.antes68 ? h("div", {style: "font-size:14px;color:var(--te);margin-top:4px;padding:0 20px;line-height:19px"}, "Importe actualizado por el banco", h("br"), h("span", {style: "white-space:nowrap"}, lineaImp28(m)))
+      : h("div", {style: "font-size:14px;color:var(--te);margin-top:4px;padding:0 20px"}, "Importe actualizado por el banco · " + lineaImp28(m).replace(/^Importe actualizado · /, ""))) : null)];
 
   // --- información (no se toca)
   out.push(sec("Información"), h("div", {class: "card", style: "padding:0"},
     dato(m.hora ? "Fecha y hora" : "Fecha", fechaC(m.fecha) + " " + m.fecha.slice(0, 4) + (m.hora ? " · " + m.hora : "")),
     dato("Cuenta", h("span", {style: "display:inline-flex;align-items:center;gap:6px"}, (() => { const e = insignia(cu); e.textContent = cu.corto.replace(" ", ""); e.style.cssText += ";width:auto;height:22px;min-width:24px;padding:0 6px;font-size:11px;border-radius:6px;white-space:nowrap;line-height:22px"; return e; })(), cu.banco + " · " + cu.nombre + (m.grupo === "conjunta" ? " · tu ½" : ""))),
-    dato("Concepto", m.concepto || "—")));
+    R29.concepto13 ? h("div", {class: "frow", style: "align-items:flex-start;padding:14px 16px 13px"}, h("span", {class: "fl", style: "line-height:20px"}, "Concepto"),
+      h("span", {class: "fv", style: "display:block;white-space:normal;text-align:right;line-height:20px;overflow-wrap:anywhere"}, m.concepto || "—")) : dato("Concepto", m.concepto || "—")));
 
   // --- clasificación (lo que decides tú)
   const cl = [];
@@ -4504,7 +4552,7 @@ function grafProy(V, filas, ini, ya, hg) {
     if (metProy === "ahorro") sub = v >= 0 ? "Ahorras " + miles(v) + (" " + MS + (d.mm === MES_HOY ? " este mes" : " ese mes")) : "Gastas " + miles(-v) + (" " + MS + " más de lo que entra");
     // gráfico
     const M28 = metProy === "saldo" ? metaObj28(D, iHoy) : null;
-    const W = R28.proyScroll && D.length > 6 ? 320 * D.length / 6 : 320, H = 150, vals = D.map(val), comun = metProy === "ingresos" || metProy === "gastos" ? D.flatMap((x) => [x.e, x.s]) : vals,   // ingresos y gastos, misma escala
+    const PV29 = R29.proy12 ? 12 : 6, W = R28.proyScroll && D.length > PV29 ? 320 * D.length / PV29 : 320, H = 150, vals = D.map(val), comun = metProy === "ingresos" || metProy === "gastos" ? D.flatMap((x) => [x.e, x.s]) : vals,   // ingresos y gastos, misma escala
       mx = Math.max(0, ...comun, md || 0, M28 ? M28.meta : 0) * 1.24, mn = Math.min(0, ...vals),   // r8: margen ×1,24
       span = (mx - mn) || 1, z = H * mx / span, st = W / D.length, bw = Math.floor(st * .58);
     let sv = "";
@@ -4534,8 +4582,9 @@ function grafProy(V, filas, ini, ya, hg) {
         return y0 >= 0 ? [z - hh - 13, z] : [z, z + hh + 11]; });
       const libre = (a, b) => ocup.every(([t, u]) => b <= t || a >= u);
       const yt = libre(y - 14, y - 1) ? y - 4 : libre(y + 1, y + 13) ? y + 10 : Math.min(y, ...ocup.map(([t]) => t)) - 3;
-      sv += `<line x1="0" x2="${W}" y1="${y}" y2="${y}" stroke="#1C1C1E" stroke-dasharray="4 3" opacity=".55"/><text x="${W - 2}" y="${yt}" font-size="${fsB}" text-anchor="end" fill="#1C1C1E" opacity=".65">media</text>`; }
-    const VIS = R28.proyScroll ? Math.min(D.length, 6) : D.length, desl = R28.proyScroll && D.length > 6;   // r28 · regla 63: se desliza como Evolución
+      const o29 = R29.mediaOscuro8 && temaOscuro();   // r29 · punto 8: en oscuro, blanca (se ve sobre el fondo y sobre las barras)
+      sv += `<line x1="0" x2="${W}" y1="${y}" y2="${y}" stroke="${o29 ? "#FFFFFF" : "#1C1C1E"}" stroke-width="${o29 ? 1.3 : 1}" stroke-dasharray="4 3" opacity="${o29 ? .9 : .55}"/><text x="${W - 2}" y="${yt}" font-size="${fsB}" text-anchor="end" fill="${o29 ? "#FFFFFF" : "#1C1C1E"}" opacity="${o29 ? .85 : .65}">media</text>`; }
+    const VIS = R28.proyScroll ? Math.min(D.length, PV29) : D.length, desl = R28.proyScroll && D.length > PV29;   // r28 · regla 63: se desliza como Evolución
     // hueco arriba para los números (no se cortan) y, en pantallas anchas, tamaño de iPhone centrado
     const lienzo = h("div", {style: "cursor:pointer;" + (desl ? `width:${W / 320 * 100}%` : "max-width:440px;margin:0 auto"), html: `<svg viewBox="0 -20 ${W} ${H + (mn < 0 ? 50 : 40) + (abajo ? 2.4 * fsB : 0)}" width="100%" style="display:block;overflow:visible">${sv}</svg>`});
     const zona = h("div", {class: desl ? "rtw" : null, "data-noswipe": "1", style: "overscroll-behavior-x:contain;padding-top:12px;margin-top:-12px"}, lienzo);
@@ -4833,11 +4882,13 @@ function empiezaAtras() {
   const gb = {F, busqueda, buscaMov, panelFiltros, eligeF, verBusq, f: Object.assign({}, F, {cuentas: new Set(F.cuentas), cats: new Set(F.cats), tipos: new Set(F.tipos)})};
   if (pila.length) { const v = pila.pop(); y = v.y || 0; if (v.t === "mes") mes = v.prev; } else if (enBusq23()) cierraBusq23(); else if (ejer) ejer = null;
   else if (origenRev) { tab = "mes"; mes = origenRev.mes; y = origenRev.y || 0; origenRev = null; }
-  soloVer = true; let c; try { c = construye(); } finally { soloVer = false; pila = gp; ejer = ge; mes = gm; revisando = gr; tab = gt; origenRev = go; usaBQ(ctx);
+  let st29 = null;
+  soloVer = true; let c; try { st29 = R29.atras1 ? antesDebajo29() : null; c = construye(); if (st29) st29.despues(); } finally { soloVer = false; pila = gp; ejer = ge; mes = gm; revisando = gr; tab = gt; origenRev = go; usaBQ(ctx);
     if (!pila.length) { busqueda = gb.busqueda; buscaMov = gb.buscaMov; panelFiltros = gb.panelFiltros; eligeF = gb.eligeF; verBusq = gb.verBusq; Object.assign(F, gb.f); } }
   const hd = h("header", {}, ...c.cabN), wr = h("div", {class: "wrap"}, ...c.cuerpo), cont = h("div", {class: "cont", "data-y": -y, style: `transform:translate(${-innerWidth * .3}px, ${-y}px)`}, hd, wr);
   convierteH2(wr);
   deb.replaceChildren(cont, h("div", {class: "velo"})); deb.style.display = "block"; deb.style.clipPath = "none";
+  if (st29) try { ponDebajo29(deb, cont, wr, st29); } catch (e) {}
   const pg = document.getElementById("pagina");
   pg.prepend(h("div", {class: "hoja", style: `top:${scrollY}px;height:${innerHeight}px`}));   // fondo propio de la página que se va
 }
@@ -4857,7 +4908,8 @@ function sueltaAtras(vuelve) {
   setTimeout(() => {
     if (vuelve) { sinAnim = true; if (pila.length) atras(); else if (enBusq23()) { cierraBusq23(); pintar(); if (!eligeF) ocultaBusq(); } else if (ejer) salirEjercicio(); else volverAMes(); }
     for (const el of [pg, deb, br]) { el.style.transition = "none"; }
-    pg.style.transform = ""; br.style.opacity = ""; deb.style.display = "none"; deb.replaceChildren(); pg.querySelectorAll(":scope > .hoja").forEach((x) => x.remove());
+    pg.style.transform = ""; br.style.opacity = ""; deb.style.display = "none"; deb.replaceChildren(); deb.classList.remove("hg29"); pg.querySelectorAll(":scope > .hoja").forEach((x) => x.remove());
+    if (!vuelve && R29.atras1) quitaDebajo29();
     void pg.offsetWidth; for (const el of [pg, deb, br]) el.style.transition = "";
   }, 300);
 }
@@ -5170,7 +5222,7 @@ function pintar() {
     else if (tab === k && pila.length) { descartaBorrador(); pila = []; anim = "vuelve"; } else { descartaBorrador(); const desdeOtra = tab !== k; if (tab !== k) anim = R28.sinMov ? null : "funde"; if (tab !== k && R28.sinMov) BARRA28 = true; tab = k; if (k === "revision" && desdeOtra) { const cr = cuentaRevision(); if (!cr.por[MES_HOY] && cr.tot) mes = Object.keys(cr.por).sort().pop(); } pila = []; busqueda = ""; panelFiltros = false; eligeF = null; buscaMov = false; if (k !== "revision") { ejer = null; revisando = null; } }
     pintar(); if (!pila.length && (tab === "movimientos" || (tab === "revision" && (ejer === "gastos" || ejer === "ingresos" || ejer === "internos")))) ocultaBusq(); else scrollTo(0, 0); }},
     h("span", {"aria-label": t, html: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${svg}</svg>`}),
-    tab === k ? t : null, k === "revision" && nr ? h("span", {class: "nb"}, nr) : null)));
+    R29.tabs69 ? h("span", {class: "lab69"}, t) : tab === k ? t : null, k === "revision" && nr ? h("span", {class: "nb"}, nr) : null)));
   if (AJ.idioma === "en") { traduce(document.getElementById("cab")); traduce(bA.parentNode); traduce(vista); traduce(nv); document.querySelectorAll("body > .flota").forEach(traduce); }
   const on = nv.querySelector("button.on");
   if (on) { if (primera) pill.style.transition = "none"; pill.style.left = on.offsetLeft + "px"; pill.style.width = on.offsetWidth + "px"; pill.style.top = on.offsetTop + "px"; pill.style.height = on.offsetHeight + "px"; if (primera) { void pill.offsetWidth; pill.style.transition = ""; } }
@@ -5622,6 +5674,7 @@ const S = {
 // r9 H-1 (en parte): donde se habla de la app, su nombre (Overa / Overa Demo). El nombre en Enable Banking y la página de vuelta, aún no (D-6)
 for (const k of ["4.sub", "A.por4", "A.5n", "A.5t", "6.pegarnota", "A.3n", "A.2desc"])   // r9b · D-6: también en la guía de Enable Banking
   S[k] = S[k].map((x) => x.replace(/\bGastos\b/g, NOMBRE_APP));
+if (R29.texto151) S["4.p2"] = ["Directo de tu banco a tu dispositivo: " + NOMBRE_APP + " nunca ve tus movimientos.", "Straight from your bank to your device: " + NOMBRE_APP + " never sees your transactions."];   // r29 · 15.1b
 const PAISES_ONB = [["ES", "🇪🇸", "España", "Spain"], ["GB", "🇬🇧", "Reino Unido", "United Kingdom"], ["PT", "🇵🇹", "Portugal", "Portugal"], ["FR", "🇫🇷", "Francia", "France"],
   ["DE", "🇩🇪", "Alemania", "Germany"], ["IT", "🇮🇹", "Italia", "Italy"], ["IE", "🇮🇪", "Irlanda", "Ireland"], ["NL", "🇳🇱", "Países Bajos", "Netherlands"]];
 // Direcciones de vuelta de los bancos: ÚNICO sitio donde están (ayuda, botón «Copiar» e ilustración del paso 3 salen de aquí).
@@ -5732,7 +5785,7 @@ P["4"] = () => `${nav(3)}<div class="cu">
   <div class="hero" style="margin-top:4px">${typeof marcaIcono === "function" ? `<div style="flex:none;width:58px">${marcaIcono(58)}</div>` : iconoP()}<span class="lnk"></span><div class="big" style="background:#fff;color:var(--verde)">${ic("candado", 30, 2.2)}</div><span class="lnk"></span>
   <div class="big" style="background:#fff;color:#3A3A3C">${ic("banco", 32, 1.9)}</div></div>
   ${cab("", t("4.titulo"), t("4.sub"))}
-  <div class="lista2 ajusta" style="margin:-8px 22px 22px"><div><span style="color:var(--verde)">${ic("ojo", 20, 2)}</span>${t("4.p1")}</div><div><span style="color:var(--verde)">${ic("movil", 20, 2)}</span>${t("4.p2")}</div></div>
+  <div class="lista2 ajusta" style="margin:-8px 22px 22px"><div><span style="color:var(--verde)">${ic("ojo", 20, 2)}</span>${t("4.p1")}</div><div class="${R29.texto151 ? "l29" : ""}"><span style="color:var(--verde)">${ic("movil", 20, 2)}</span>${t("4.p2")}</div></div>
   <p class="nota2 eb">${t("4.eb")}</p>
   ${tarjeta([fila(`<span class="ic bl">${ic("llave", 19, 2.1)}</span>`, t("4.si"), chev, "", "", "ir", "5"), fila(`<span class="ic bl">${ic("ayuda", 19, 2.1)}</span>`, t("4.no") + ` <span class="mu" style="font-weight:400">· ${t("4.no2")}</span>`, chev, "", "", "ayuda", "")])}
   </div>`;
@@ -5957,7 +6010,7 @@ function terminarOnb() {
   AJ.configurado = true; AJ.fijos_manual = 1; if (R27.gl3 && !AJ.revisar_desde) AJ.revisar_desde = MES_HOY;   // r27 · regla 45: lo anterior, revisado
   delete AJ.asistente; void a;
   clearTimeout(tG);
-  hostEnviar("gastos://listo?d=" + encodeURIComponent(JSON.stringify(AJ)));
+  hostEnviar("gastos://listo?d=" + encodeURIComponent(JSON.stringify(AJ)) + (R29.demo72 && !bancosOk().length ? demo72Param(a.comparte === "si") : ""));
 }
 // de los bancos al presupuesto: Gastos.js guarda qué cuenta es la conjunta y vuelve a abrir la app con tus movimientos (paso 8)
 async function aPresupuesto() {
@@ -7183,7 +7236,7 @@ function grafSigno8(meses, vals, sub, esc25) {   // r25 · esc25: "yo" | "hogar"
     return `<div class="g8c${cur ? " cur" : ""}" data-v="${v}"><b class="g8n">${(v >= 0 ? "+" : "−") + miles(Math.abs(v))}</b><i class="g8b ${v >= 0 ? "p" : "n"}"></i></div>`; }).join("");
   const etq = meses.map((mm, i) => `<div class="g7m">${corto(mm)}${mm === MES_HOY ? "<small>en curso</small>" : ""}${sub ? `<small class="g8s">${sub(mm, i)}</small>` : ""}</div>`).join("");
   const card = h("div", {class: "card g7", style: "padding:14px 16px 10px;margin-top:12px", html: `<div class="g7sc" style="--vis:4"><div class="g7in" style="--n:${n}"><div class="g8cols">${cols}</div><div class="g7ms">${etq}</div></div></div>
-    <div class="leyenda g7ley"><span><i style="background:var(--verde)"></i>Ahorras</span>${vals.some((v) => v < -0.5) ? '<span><i style="background:var(--rojo)"></i>Gastas más de lo que entra</span>' : ""}<span class="g7en">en ${MS}</span></div>`});
+    <div class="leyenda g7ley"><span><i style="background:var(--verde)"></i>${R29.leyenda70 ? (enIngles() ? "Saved" : "Ahorro") : "Ahorras"}</span>${vals.some((v) => v < -0.5) ? `<span><i style="background:var(--rojo)"></i>${R29.leyenda70 ? (enIngles() ? "Deficit" : "Déficit") : "Gastas más de lo que entra"}</span>` : ""}<span class="g7en">en ${MS}</span></div>`});
   const sc = card.querySelector(".g7sc"), colW = () => sc.querySelector(".g8c").getBoundingClientRect().width + 14;
   let ini = G7.sc[id] != null ? G7.sc[id] : Math.max(0, n - vis);
   const reescala = (anim) => { if (R27.escala && !sc.isConnected) return; ini = Math.max(0, Math.min(n - vis, Math.round(sc.scrollLeft / colW()))); G7.sc[id] = ini;
@@ -8772,7 +8825,7 @@ const est27 = (a) => !a.t ? "gris" : colorPct(a.g, a.t, a.cerrado ? null : ritmo
 const pill27 = (a) => h("span", {class: "pil " + est27(a)}, miles(Math.max(0, a.g) / Math.max(1, a.dia)) + (" " + MS + "/día") + (a.cerrado ? " de media" : ""));
 const lim27 = (a) => h("span", {class: "lim", style: "font-size:12px;color:var(--te);white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis;flex-shrink:1"}, a.t ? "límite " + miles(a.t / a.dias) + (" " + MS) : "sin límite");
 const verCta27 = (a) => verMes(a.n === "Personal" ? "Personal" : "Conjunta", (m2) => (m) => mesDe(m) === m2 && (a.total ? (esVariable(m) || clas(m) === "fijo") : esVariable(m)) && a.grp(m));
-const marca27 = (a) => !a.t || a.cerrado || pasado27(a) ? null : h("div", {class: "tri", style: `left:calc(${(a.dia / a.dias * 100).toFixed(1)}% - 5px)`});
+const marca27 = (a) => !a.t || a.cerrado || pasado27(a) || (R29.marca9 && !(a.g / Math.max(1, a.dia) > a.t / a.dias)) ? null : h("div", {class: "tri", style: `left:calc(${(a.dia / a.dias * 100).toFixed(1)}% - 5px)`});
 function barra27(a) {
   const b = h("div", {class: "pb2"}), col = `var(--${est27(a)})`;
   if (!a.t) return null;
@@ -8786,7 +8839,7 @@ function anillo27(a, d) {
   const r = d / 2 - 6, L = 2 * Math.PI * r, osc = temaOscuro(), pista = osc ? "#3A3A3C" : "#EDEDF2", col = {verde: "var(--verde)", ambar: "var(--ambar)", rojo: "var(--rojo)", gris: "var(--te)"}[est27(a)];
   if (!a.t) return `<svg width="${d}" height="${d}"><circle cx="${d / 2}" cy="${d / 2}" r="${r}" fill="none" stroke="${pista}" stroke-width="9" stroke-dasharray="3 5"/><text x="${d / 2}" y="${d / 2 + 5}" font-size="15" font-weight="700" text-anchor="middle" fill="currentColor">${miles(a.g)}</text></svg>`;
   const p = Math.min(1, a.g / a.t), ex = pasado27(a) ? Math.min(1, (a.g - a.t) / a.t) : 0, ang = a.dia / a.dias * 2 * Math.PI - Math.PI / 2, c = d / 2;
-  const tick = !a.cerrado && !pasado27(a) ? `<path d="M${c + (r - 9) * Math.cos(ang)},${c + (r - 9) * Math.sin(ang)} L${c + (r + 9) * Math.cos(ang)},${c + (r + 9) * Math.sin(ang)}" stroke="${osc ? "#E5E5EA" : "#1C1C1E"}" stroke-width="2.4" stroke-linecap="round"/>` : "";
+  const tick = !a.cerrado && !pasado27(a) && !(R29.marca9 && !(a.g / Math.max(1, a.dia) > a.t / a.dias)) ? `<path d="M${c + (r - 9) * Math.cos(ang)},${c + (r - 9) * Math.sin(ang)} L${c + (r + 9) * Math.cos(ang)},${c + (r + 9) * Math.sin(ang)}" stroke="${osc ? "#E5E5EA" : "#1C1C1E"}" stroke-width="2.4" stroke-linecap="round"/>` : "";
   return `<svg width="${d}" height="${d}"><circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="${pista}" stroke-width="9"/><circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="${col}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(L * p).toFixed(1)} ${L}" transform="rotate(-90 ${c} ${c})"/>`
     + (ex ? `<circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="var(--exceso)" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(L * ex).toFixed(1)} ${L}" transform="rotate(-90 ${c} ${c})"/>` : "")
     + `${tick}<text x="${c}" y="${c + 5}" font-size="15" font-weight="700" text-anchor="middle" fill="currentColor">${Math.round(a.g / a.t * 100)} %</text></svg>`;
@@ -8896,9 +8949,11 @@ function ca27(m, p) {
       AJ.cat_comercio[o.k] = o.v; for (const x of MOVS) if (comercio(x) === o.k) delete AJ.categoria[x.id]; CA27.delete(m.id); guardar(); repinta(y); }}, "¿Igual en los " + o.n + "?");
   if (!p || clas(m) !== "gasto" || catDe(m) !== "Otros" || AJ.categoria[m.id] || AJ.cat_comercio[k] || esPersona(m)) return null;
   const sel = h("select", {"aria-label": "Categoría", onclick: (e) => e.stopPropagation(), onchange: (e) => { const v = e.target.value; if (!v || v === "Otros") return; const y = y0();
+      if (v === "+cat28") { e.target.value = ""; hojaCat28(m, null); return; }   // r29 · también aquí se puede crear una
       AJ.categoria[m.id] = v; for (const g of Object.values(AJ.grupos_reemb || {})) if (g.ids.includes(m.id)) for (const id of g.ids) AJ.categoria[id] = v;
       const n = MOVS.filter((x) => comercio(x) === k).length; if (n > 1) CA27.set(m.id, {k, v, n}); guardar(); repinta(y); }},
-    h("option", {value: "", selected: true, disabled: true}, "Categoría"), CATS.map((x) => h("option", {value: x}, catCorta(x))));
+    h("option", {value: "", selected: true, disabled: true}, "Categoría"), CATS.map((x) => h("option", {value: x}, catCorta(x))),
+    R29.catsRapido && R28.cats8 ? [h("option", {value: "-", disabled: true}, "──────"), h("option", {value: "+cat28"}, "Añadir categoría…")] : null);
   return h("span", {style: "overflow:hidden;text-overflow:ellipsis"}, fechaC(m.fecha) + " · ", h("span", {class: "ca27 sug23", onclick: (e) => e.stopPropagation()}, "¿Categoría?", sel));
 }
 EN["¿Categoría?"] = "Category?"; EN_RE.unshift([/^¿Igual en los (\d+)\?$/, "Same for all $1?"]);
@@ -9165,12 +9220,13 @@ async function anadirBanco28() {
   BANCOS_AJ = r && r.ok ? r : null; ADD_AJ = null; pila = [{t: "ajustes", y: 0}, {t: "ajbancos", y: 0}, {t: "ajbancoadd", y: 0}]; anim = "entra"; pintar(); scrollTo(0, 0);
 }
 function iniciaClave28() {
-  AJ.asistente = {paso: "4", hist: [], soloClave: 1, pais: AJ.moneda === "GBP" ? "GB" : "ES"};
+  AJ.asistente = {paso: "4", hist: [], soloClave: 1, pais: AJ.moneda === "GBP" ? "GB" : "ES", desde29: Date.now()};
   hostEnviar("gastos://recargar?d=" + encodeURIComponent(JSON.stringify(AJ)));
 }
 function salirClave28(hecho) {
   delete AJ.asistente; if (hecho) AJ.abrir28 = 1;
-  hostEnviar("gastos://recargar?d=" + encodeURIComponent(JSON.stringify(AJ)));
+  // r29 · 72B: si se cancela sin ningún banco, se vuelve al ejemplo (con su tarjeta «Conectar»)
+  hostEnviar("gastos://recargar?d=" + encodeURIComponent(JSON.stringify(AJ)) + (R29.demo72 && !hecho && !MOVS.length ? demo72Param(conjunta72()) : ""));
 }
 if (R28.sinBancos && MODO === "app" && AJ.abrir28 === 1) { delete AJ.abrir28; setTimeout(() => guardar(), 0); pila = [{t: "ajustes", y: 0}, {t: "ajbancos", y: 0}, {t: "ajbancoadd", y: 0}]; }
 // ================= r28 · punto 7 (variante a): un importe que el banco cambia =================
@@ -9190,7 +9246,7 @@ function revisaImportes28() {
 function lineaImp28(m) {
   if (!R28.importe7 || !cambioImp28(m) || AJ.revisados[m.id] || AJ.cierre[mesDe(m)]) return null;
   const v = (AJ.imp28 || {})[m.id]; if (!v) return null;
-  return "Importe actualizado · antes " + (m.signo === "C" ? "+" : "−") + enDiv(Math.abs(v.a), m.divisa);
+  return (R29.antes68 ? "Antes " : "Importe actualizado · antes ") + (m.signo === "C" ? "+" : "−") + enDiv(Math.abs(v.a), m.divisa);
 }
 revisaImportes28();
 EN_RE.unshift([/^Importe actualizado · antes (.+)$/, "Amount updated · was $1"], [/^Importe actualizado por el banco · antes (.+)$/, "Amount updated by the bank · was $1"]);
@@ -9248,7 +9304,9 @@ function hojaCat28(m, ed) {
     else AJ.cats28.push({k, ico: st.ico, col: st.col});
     regCats28();
     if (m) AJ.categoria[m.id] = k;
-    cerrar(); guardar(); pintar();
+    cerrar();
+    if (R29.sinGuardar12 && m && borrador && borrador.id === m.id) { borrador.sucio = true; pintar(); return; }   // r29 · en la ficha: se guarda con «Guardar cambios»
+    guardar(); pintar();
   }
   function borrarCat() {
     const v2 = h("div", {class: "velaj", style: "z-index:70"}), acc = h("div", {class: "accaj", style: "z-index:71"});
@@ -9335,6 +9393,94 @@ if (MODO === "app" && (AJ.tab28 || AJ.abrir28 === "hogar")) {
   delete AJ.tab28; if (AJ.abrir28 === "hogar") delete AJ.abrir28; setTimeout(() => guardar(), 0);
 }
 EN_RE.unshift([/^Objetivo · (.+) en (\S+)$/, (m, a, b) => "Goal · " + a + " by " + trad(b)]);
+// ================= r29 =================
+if (R29.tabs69) document.documentElement.classList.add("tabs69");
+Object.assign(EN, {"Importe actualizado por el banco": "Amount updated by the bank", "Estás viendo datos de ejemplo": "You're viewing sample data",
+  "Conecta tu banco y verás los tuyos.": "Connect your bank to see yours.", "Conectar": "Connect"});
+EN_RE.unshift([/^Antes ([−+].+)$/, "Was $1"]);
+
+// ---- 1 / 7.1 · la pantalla de debajo al volver deslizando (empiezaAtras) ----
+// Se monta con el estado de la pantalla anterior; aquí se le pone lo que la de verdad recibe al pintarse: la altura de Evolución de ese modo,
+// la clase «det» (títulos de sección pequeños de los detalles), el fondo de Hogar, la traducción y el hueco que deja el eje en su sitio.
+let DEB29 = null;   // lo que hay que devolver si se suelta sin volver
+function antesDebajo29() {
+  const st = {hg: !!(typeof enHogar20 === "function" && enHogar20()), det: pila.length > 0, k: null, GH: null, despues() {}};
+  if (R27.escala && tab === "evolucion" && !pila.length) {
+    st.k = claveG7_27(); st.GH = altoG7_27();
+    if (!DEB29) DEB29 = {G: G7_H, v7: document.documentElement.style.getPropertyValue("--g7h"), v8: document.documentElement.style.getPropertyValue("--g8h")};
+    G7_H = st.GH; document.documentElement.style.setProperty("--g7h", G7_H + "px"); document.documentElement.style.setProperty("--g8h", (G7_H + 30) + "px");
+  }
+  return st;
+}
+function quitaDebajo29() {
+  if (!DEB29) return; G7_H = DEB29.G; const r = document.documentElement.style;
+  if (DEB29.v7) r.setProperty("--g7h", DEB29.v7); if (DEB29.v8) r.setProperty("--g8h", DEB29.v8); DEB29 = null;
+}
+function ponDebajo29(deb, cont, wr, st) {
+  cont.classList.toggle("det", st.det);
+  deb.classList.toggle("hg29", st.hg && !document.documentElement.classList.contains("hogar"));
+  if (AJ.idioma === "en") traduce(cont);
+  try { formatosH11(wr); } catch (e) {}
+  const c = wr.querySelector(".card.g7"), g = c && c.querySelector(".g7cols, .g8cols");
+  if (!g || st.k == null) return;
+  const e = AJ_G7_27["e" + st.k];
+  if (e != null && !c.querySelector(".t8hueco")) { const d = Math.round(e + st.GH - (g.getBoundingClientRect().bottom - c.getBoundingClientRect().top)), cb = st.hg ? null : c.querySelector(".evoCab");
+    const hu = h("div", {class: "t8hueco t8hueco27", style: `height:${Math.max(0, d)}px`}); if (cb) cb.after(hu); else c.prepend(hu); }
+  const E = eje29Est(), dd = E && E[(st.hg ? "h" : "y") + "d"];
+  if (R29.ejeQuieto && dd > 0) ponHueco29(c, st.hg, dd);
+}
+
+// ---- 7.2 · el eje X en el mismo sitio en Yo y en Hogar, sin animar las barras al cambiar ----
+// Cada modo deja apuntado dónde cae su eje (desde arriba de la página, para este tamaño de pantalla e idioma); el que queda más arriba lleva
+// encima de las barras el hueco que falta para caer donde el otro. Se hace en el mismo fotograma (antes de que se vea) y se recuerda en
+// AJ.eje29 (así, al abrir, ya se sabe dónde va el de los dos modos).
+function eje29Est() {
+  const k = innerHeight + "x" + innerWidth + (AJ.idioma === "en" ? "e" : "");
+  if (!AJ.eje29 || AJ.eje29.v !== VERSION || AJ.eje29.k !== k) AJ.eje29 = {v: VERSION, k};
+  return AJ.eje29;
+}
+function ponHueco29(c, hg, d) {
+  const hu = h("div", {class: "t8hueco hueco29", style: `height:${d}px`}), ant = c.querySelector(".t8hueco27") || (!hg && c.querySelector(".evoCab"));
+  if (ant) ant.after(hu); else c.prepend(hu);
+}
+let MODO29 = null;
+function ajustaEje29() {
+  const c = document.querySelector("#vista .card.g7"), g = c && c.querySelector(".g7cols, .g8cols"), pg = document.getElementById("pagina");
+  if (!g || !pg) return;
+  const hg = !!enHogar20();
+  if (!c.querySelector(".t8hueco") && !eje27(c, g, hg ? null : c.querySelector(".evoCab"))) return;   // (sin la escala de r27, como siempre)
+  c.querySelectorAll(".hueco29").forEach((x) => x.remove());
+  const raw = Math.round((g.getBoundingClientRect().bottom - pg.getBoundingClientRect().top) * 100) / 100, E = eje29Est(), mo = hg ? "h" : "y";
+  let cambia = false;
+  if (E[mo] !== raw) { E[mo] = raw; cambia = true; }
+  const otro = E[hg ? "y" : "h"], d = otro != null && otro - raw > 0.05 ? Math.round((otro - raw) * 100) / 100 : 0;
+  if (E[mo + "d"] !== d) { E[mo + "d"] = d; cambia = true; }
+  if (d) ponHueco29(c, hg, d);
+  if (cambia && !soloVer) setTimeout(() => { try { guardar(); } catch (e) {} }, 0);
+}
+{ const p0 = pintar; pintar = function () {
+    if (R29.ejeQuieto && tab === "evolucion" && !pila.length) { const m = HOGAR20 && enHogar20() ? "h" : "y"; if (MODO29 && m !== MODO29) BARRA28 = true; MODO29 = m; }
+    const r = p0.apply(this, arguments);
+    if (R29.ejeQuieto && R27.escala && tab === "evolucion" && !pila.length) try { ajustaEje29(); } catch (e) {}
+    if (R29.demo72) try { tarjeta72(); } catch (e) {}
+    return r; }; }
+
+// ---- 72B · con datos de ejemplo hasta el primer banco ----
+const conjunta72 = () => !!(((AJ.perfil || {}).pareja || {}).nombre) || (AJ.motivo28 || []).includes("conjunta");
+const demo72Param = (conj) => "&demo72=1&conjunta=" + (conj ? 1 : 0) + "&idioma=" + (AJ.idioma === "en" ? "en" : "es") + "&moneda=" + (AJ.moneda || MON || "EUR");
+let CERRADA72 = false;   // «×»: se quita hasta la próxima vez que se abra la app
+function tarjeta72() {
+  if (!DEMO || !AJ.conectar72 || CERRADA72 || pila.length) return;
+  if (!(tab === "evolucion" || tab === "mes" || tab === "proyeccion" || (tab === "revision" && !ejer))) return;
+  const v = document.getElementById("vista"); if (!v || v.querySelector(".dm72")) return;
+  const ico = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10h18M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 21h18M12 3l9 5H3z"/></svg>';
+  const c = h("div", {class: "card dm72"}, h("span", {class: "ic", html: ico}),
+    h("span", {class: "tx"}, h("b", {}, "Estás viendo datos de ejemplo"), h("span", {}, "Conecta tu banco y verás los tuyos.")),
+    h("button", {class: "co", onclick: () => hostEnviar("gastos://salirdemo?conectar=1")}, "Conectar"),
+    h("button", {class: "x", "aria-label": "Cerrar", onclick: () => { CERRADA72 = true; c.remove(); }}, "×"));
+  if (AJ.idioma === "en") traduce(c);
+  v.prepend(c);
+}
 //FIN-R7-JS
 if (ONB) BIENVENIDA.iniciar(); else { if (window.ONB_EVENTO) inicioBancoAj(); pintar(); }
 </script>
