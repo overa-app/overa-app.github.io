@@ -160,6 +160,10 @@ const HOG = Banco.hogarHost ? Banco.hogarHost() : null;
 let hogarQR = null;   // el código del QR escaneado con la cámara (scriptable:///run/Gastos?hogar=…)
 const HOG_SES = String(Date.now());   // r26 · una «sesión» por cada vez que se abre la app (para los avisos del hogar: se ven una vez)
 const hogarEst = () => { try { return Banco.hogarEstado(disco, HOG, HOG_SES); } catch (e) { return {vinculado: false}; } };
+let pintadas28 = 0;   // r28 · 13b: la animación de arranque solo sale la primera vez que se pinta (al abrir), no en las recargas
+// y solo al abrir «en frío»: si la app se abrió hace menos de 5 min (volvía de segundo plano, o vuelve del banco), tampoco
+const ARRANQUE28 = (() => { try { const fl = FileManager.local(), r = fl.joinPath(fl.libraryDirectory(), INST.slug + "_arranque.txt");
+  const t = fl.fileExists(r) ? +fl.readString(r) || 0 : 0; fl.writeString(r, String(Date.now())); return !(Date.now() - t < 5 * 60e3); } catch (e) { return true; } })();
 async function paginaHtml() {
   await bajarTodo();
   modo = Banco.modoDe(disco);
@@ -178,7 +182,7 @@ async function paginaHtml() {
   const he = modo === "app" && HOG ? hogarEst() : {vinculado: false};
   const hg = modo === "app" ? (he.vinculado || he.aviso || he.desvinculo ? `window.HOGAR_EST=${seguro(he)};` : "") + (hogarQR ? `window.HOGAR_QR=${seguro(hogarQR)};` : "") : "";
   hogarQR = null;
-  const extra = hg + (modo === "app" ? "" : `window.MODO=${seguro(modo)};window.IDIOMA_IPHONE=${seguro(idioma)};`) + (eventosAlCargar ? `window.ONB_EVENTO=${seguro(eventosAlCargar)};` : "")
+  const extra = `window.ARRANQUE=${++pintadas28 === 1 && ARRANQUE28};` + hg + (modo === "app" ? "" : `window.MODO=${seguro(modo)};window.IDIOMA_IPHONE=${seguro(idioma)};`) + (eventosAlCargar ? `window.ONB_EVENTO=${seguro(eventosAlCargar)};` : "")
     + (INST.prueba ? `window.INSTANCIA=${seguro({nombre: INST.nombre, widgetScript: INST.widgetScript})};` : `window.INSTANCIA=${seguro({widgetScript: INST.widgetScript})};`);
   eventosAlCargar = null;
   // (el app.html: si el lanzador ya lo ha leído al comprobar la versión, se usa ese texto la primera vez y no se lee dos veces)

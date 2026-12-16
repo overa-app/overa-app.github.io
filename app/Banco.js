@@ -798,14 +798,19 @@ async function actualizar(env) {
       if (muestra.length < 12 && t.credit_debit_indicator === "DBIT") muestra.push(t);
       const [auto, motivo] = clasificar(cfg, c.conjunta, t, c.banco, bancos), cargo = t.credit_debit_indicator === "DBIT";
       if (!previa[id]) nuevos++;
+      // r28 · punto 7: el banco ha cambiado el importe de un movimiento que ya teníamos: se guarda el de antes (el primero) para que la app
+      // lo vuelva a poner en «Sin revisar» con «Importe actualizado»; y el equivalente en euros se rehace con el importe nuevo
+      const impN = Math.round(imp * 100) / 100, cambiaImp = IMPORTE28 && ant.importe != null && Math.abs(ant.importe - impN) >= 0.005;
+      const antesImp = IMPORTE28 ? (ant.importe_antes != null ? ant.importe_antes : cambiaImp ? ant.importe : null) : null;
       cache[id] = {
         id, cid, fecha, mes: fecha.slice(0, 7),
         cuenta: `${c.conjunta ? "Conjunta" : "Personal"} ${moneda} · ${c.banco}`, grupo: c.conjunta ? "conjunta" : "personal",
         concepto: textoMov(t), divisa: moneda, importe: Math.round(imp * 100) / 100, signo: cargo ? "D" : "C",
-        eur: ant.eur || Math.round(imp * (cambio[moneda] || 1) * 100) / 100, parte: c.conjunta ? 0.5 : 1.0,
+        eur: (cambiaImp ? 0 : ant.eur) || Math.round(imp * (cambio[moneda] || 1) * 100) / 100, parte: c.conjunta ? 0.5 : 1.0,
         categoria: cargo || auto === "neteo" ? categoria(textoReglas(t), cfg) : null,
         auto, motivo, pendiente: t.status === "PDNG",
         hora: ex.hora || ant.hora, dir: ex.dir || ant.dir, mcc: ex.mcc || ant.mcc, visto: ant.visto || vistoAhora + "." + String(desc ? lista.length - 1 - i : i).padStart(4, "0"),
+        ...(antesImp != null && Math.abs(antesImp - impN) >= 0.005 ? {importe_antes: antesImp} : {}),
       };
     }
   }
@@ -1144,10 +1149,16 @@ function catWidget(aj, m) {
 //   demo: hay Gastos/demo/activo.json · bienvenida: no hay movimientos.json, o la bienvenida se dejó a medias
 //   (ajustes.asistente sin ajustes.configurado). Con movimientos.json y sin «asistente» (instalaciones de antes de la
 //   bienvenida) se abre la app aunque falte «configurado»: así nadie configurado la ve nunca.
+// r28 · punto 6: con la bienvenida terminada (configurado) se entra en la app aunque aún no haya bancos ni movimientos; y «Añadir banco» sin
+// clave abre solo los pasos de la clave de la bienvenida (asistente.soloClave). false = como antes
+const SIN_BANCOS28 = true;
+// r28 · punto 7: guardar «importe_antes» cuando el banco cambia el importe de un movimiento. false = como antes
+const IMPORTE28 = true;
 function modoInicio(o) {
   const aj = (o && o.aj) || {};
   if (o && o.demo) return "demo";
-  if (!(o && o.hayMovs)) return "bienvenida";
+  if (SIN_BANCOS28 && aj.asistente && aj.asistente.soloClave) return "bienvenida";
+  if (!(o && o.hayMovs)) return SIN_BANCOS28 && aj.configurado === true ? "app" : "bienvenida";
   if (aj.configurado === true) return "app";
   if (aj.asistente) return "bienvenida";
   return "app";
@@ -1717,7 +1728,7 @@ async function atender(url, fs, ctx) {
   if (orden === "compartir") { out.compartir = String(q.t || ""); out.resp = {ok: true}; return out; }
   if (orden === "misbancos") {   // Ajustes › Bancos
     const pend = fs.leer(pendR, null), vivo = pend && hoy.getTime() - Date.parse(pend.creado) <= PENDIENTE_MAX_MS;
-    out.resp = {ok: true, bancos: misBancos(fs, cfg()), pendiente: vivo ? {banco: pend.banco} : null, hoy: iso(hoy)}; return out;
+    out.resp = {ok: true, bancos: misBancos(fs, cfg()), pendiente: vivo ? {banco: pend.banco} : null, hoy: iso(hoy), ...(SIN_BANCOS28 && R ? {clave: !!(pemDe() && cfg().app_id)} : {})}; return out;
   }
   // r6 · Ajustes › Bancos › una cuenta: Personal / Compartida / No usar. Lo ya descargado de esa cuenta se reclasifica aquí mismo,
   // con su concepto (sin volver a pedirlo al banco, que el historial solo lo da al autorizar). «No usar»: se sigue descargando,
