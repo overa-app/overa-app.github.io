@@ -55,12 +55,18 @@ const ICLOUD29 = 1500;
 // iCloud: lo que se va a leer se pide todo a la vez (antes, un fichero detrás de otro). Si la carpeta solo la escribe este iPhone
 // (la app se instaló sola aquí), solo se pide lo que no esté ya bajado; si el código llega desde otro equipo, se pide siempre lo último
 const OTRO_EQUIPO = INST.modulo.indexOf("/") < 0;
+// r30 · en el cronómetro, «sin bajar» = los que de verdad no estaban en el iPhone (antes, «por bajar» contaba los que se piden a iCloud,
+// que con el código de otro equipo son siempre todos). Y solo cuenta lo de antes de verse la app (no las recargas de después)
+const CRONO30 = true;
 async function bajar(rutas) {
+  const cuenta30 = !CRONO30 || CRONO.r.tot == null;
+  if (CRONO30 && cuenta30 && CRONO.r.icb == null) CRONO.r.icb = 0;
   await Promise.all(rutas.map(async (r) => {
-    CRONO.r.icn = (CRONO.r.icn || 0) + 1;
+    if (cuenta30) CRONO.r.icn = (CRONO.r.icn || 0) + 1;
     let ya = false; try { ya = !!fm.isFileDownloaded(r); } catch (e) {}
+    if (CRONO30 && cuenta30 && !ya) CRONO.r.icb++;
     if (!OTRO_EQUIPO && ya) return;
-    CRONO.r.icf = (CRONO.r.icf || 0) + 1; let p = null; try { p = Promise.resolve(fm.downloadFileFromiCloud(r)).catch(() => {}); } catch (e) {}
+    if (cuenta30) CRONO.r.icf = (CRONO.r.icf || 0) + 1; let p = null; try { p = Promise.resolve(fm.downloadFileFromiCloud(r)).catch(() => {}); } catch (e) {}
     if (!p) return;
     if (ICLOUD29 && ya) { let tm = null; await Promise.race([p, new Promise((ok) => { try { tm = Timer.schedule(ICLOUD29, false, () => { CRONO.r.ict = (CRONO.r.ict || 0) + 1; ok(); }); } catch (e) { ok(); } })]); try { if (tm) tm.invalidate(); } catch (e) {} }
     else await p; }));

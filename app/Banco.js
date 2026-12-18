@@ -248,6 +248,14 @@ function nombrePropioEn(texto, nombres) {
   return (nombres || []).some((n) => { const ws = sinTildesB(n).split(/[^a-z0-9]+/).filter((w) => w.length > 1);
     return ws.length >= 2 && ws.every((w) => t.includes(" " + w + " ")); });
 }
+// r30 · NETO30: un cargo de la cuenta conjunta que va a uno de los dos (su nombre como en las aportaciones) es un traspaso que le devuelve
+// dinero: no es gasto de la conjunta y la app lo resta de lo que aportó esa persona. false = como antes (cuenta como gasto)
+const NETO30 = true;
+function devueltoConj30(cfg, texto) {
+  if (internoTexto(texto)) return false;
+  const pj = pareja(cfg), gen = cfg.reglas_genericas === true;
+  return gen ? nombrePropioEn(texto, cfg.nombres_propios) || nombrePropioEn(texto, pj.en_banco) : contiene(texto, cfg.nombres_propios) || contiene(texto, pj.en_banco);
+}
 // ¿es un traspaso según las reglas genéricas? texto: la otra parte y el concepto; cargo: sale dinero; conjunta: la cuenta lo es
 function internoGenerico(cfg, texto, cargo, conjunta) {
   if (!cfg || cfg.reglas_genericas !== true) return null;
@@ -503,7 +511,7 @@ function textoTiempos(lista, datos, aj) {
   L.push("Tiempos al abrir (milisegundos) · últimas " + Math.min((lista || []).length, 20) + " veces");
   if (!(lista || []).length) L.push("  todavía no hay ninguno");
   for (const t of (lista || []).slice(-20).reverse()) {
-    L.push(`  ${t.d || "?"}${t.v ? " · " + t.v : ""} · hasta verse ${n(t.tot)} · lanzador ${n(t.l)} · iCloud ${n(t.ic)}${t.icn != null ? " (" + t.icn + " ficheros, " + (t.icf || 0) + " por bajar)" : ""} · leer ${n(t.le)} · montar ${n(t.pg)} · cargar ${n(t.wv)}`
+    L.push(`  ${t.d || "?"}${t.v ? " · " + t.v : ""} · hasta verse ${n(t.tot)} · lanzador ${n(t.l)} · iCloud ${n(t.ic)}${t.icn != null ? " (" + t.icn + " ficheros, " + (t.icb != null ? t.icb + " sin bajar" + (t.ict ? ", " + t.ict + " sin esperar" : "") : (t.icf || 0) + " por bajar") + ")" : ""} · leer ${n(t.le)} · montar ${n(t.pg)} · cargar ${n(t.wv)}`
       + `${t.kb ? " (" + t.kb + " KB)" : ""}${t.act != null ? " · bancos " + n(t.act) + (t.actn != null ? " (" + t.actn + " nuevos)" : "") : ""}${t.red != null ? " · versión " + n(t.red) : ""}${t.modo && t.modo !== "app" ? " · " + t.modo : ""}`);
   }
   return L.join("\n");
@@ -528,7 +536,7 @@ function incompletos(diag) {
   }
   return out;
 }
-function textoDiagnostico(diag, estado) {
+function textoDiagnostico(diag, estado, conexiones30) {
   const L = ["Diagnóstico de la descarga · " + new Date().toISOString().slice(0, 10), "(sin conceptos, nombres ni importes)", ""];
   const tipos = {}; for (const [u, c] of Object.entries((estado || {}).cuentas || {})) tipos[cidDe(u, c)] = c;
   for (const [cid, d] of Object.entries(diag || {})) {
@@ -538,16 +546,27 @@ function textoDiagnostico(diag, estado) {
     if (d.pedido) L.push(`  pedido: ${d.pedido[0]} – ${d.pedido[1]}`);
     L.push("  recibido: " + (d.recibido ? d.recibido.join(" – ") : "nada"));
     if (d.sin_historial) L.push("  el banco no da historial antes de " + d.sin_historial);
-    for (const v of d.ventanas || []) L.push(`  ventana ${v.desde} – ${v.hasta}: ${v.paginas} páginas, ${v.movimientos} movimientos${v.intentos > 1 ? ", " + v.intentos + " intentos" : ""}${v.error ? ", error " + v.error : ""}`);
+    if (DIAG30 && d.reconectar) L.push(`  necesita reconectar: el banco no acepta el permiso desde ${d.reconectar.desde} (${d.reconectar.error || "HTTP 401"}${d.reconectar.codigo ? " " + d.reconectar.codigo : ""}); último intento ${d.reconectar.ultimo}`);
+    if (!DIAG30) for (const v of d.ventanas || []) L.push(`  ventana ${v.desde} – ${v.hasta}: ${v.paginas} páginas, ${v.movimientos} movimientos${v.intentos > 1 ? ", " + v.intentos + " intentos" : ""}${v.error ? ", error " + v.error : ""}`);
+    else { const g = [];   // r30 · las ventanas iguales seguidas (mismo tramo y páginas, sin error), en una línea «×N»
+      for (const v of d.ventanas || []) { const k = [v.desde, v.hasta, v.paginas, v.error || "", v.intentos > 1 ? v.intentos : 1].join("|"), u = g[g.length - 1];
+        if (u && u.k === k) { u.n++; u.min = Math.min(u.min, v.movimientos); u.max = Math.max(u.max, v.movimientos); } else g.push({k, v, n: 1, min: v.movimientos, max: v.movimientos}); }
+      for (const {v, n, min, max} of g) L.push(`  ventana ${v.desde} – ${v.hasta}: ${v.paginas} páginas, ${min === max ? min : min + "–" + max} movimientos${v.intentos > 1 ? ", " + v.intentos + " intentos" : ""}${v.error ? ", error " + v.error : ""}${n > 1 ? " (×" + n + ")" : ""}`);
+      if (d.desde_inc) L.push("  la última vez, solo desde " + d.desde_inc + " (lo anterior ya estaba)");
+      if (d.ms) L.push(`  tiempo: movimientos ${d.ms.movimientos} ms${d.ms.saldo != null ? " · saldo " + d.ms.saldo + " ms" : ""}`); }
     for (const h of d.huecos || []) L.push(`  HUECO ${h.desde} – ${h.hasta} (${h.error})`);
     if (d.duplicados) L.push("  repetidos descartados: " + d.duplicados);
     if (d.colisiones) L.push("  ids repetidos con distinto contenido (se conservan los dos): " + d.colisiones);
     if ((d.sospechosos || []).length) L.push("  meses con pocos movimientos: " + d.sospechosos.join(", "));
     if (d.reintentos) L.push("  reintentos de meses: " + d.reintentos);
-    L.push("  saldo cuadra: " + (d.saldo_cuadra == null ? "sin saldo" : d.saldo_cuadra ? "sí" : "no"));
+    const sd30 = DIAG30 && d.saldo_detalle;
+    L.push("  saldo cuadra: " + (d.saldo_cuadra == null ? "sin saldo" : d.saldo_cuadra ? "sí" : "no") + (sd30 ? ` (saldo ${sd30.tipo || "?"}; pendientes ${sd30.pendientes}${sd30.pendientes ? (sd30.pendientes_cuentan ? ", cuentan" : ", no cuentan") : ""}; en otra divisa ${sd30.otra_divisa}; posteriores al saldo ${sd30.posteriores}; desde ${sd30.primero || "–"}${sd30.antes_r30 === false && d.saldo_cuadra ? "; antes de r30 decía «no»" : ""})` : ""));
     L.push("  movimientos por mes: " + Object.entries(d.por_mes || {}).sort().map(([m, n]) => m + ": " + n).join(" · "));
     L.push("");
   }
+  if (DIAG30 && conexiones30 && conexiones30.length) { L.push("Intentos de conectar o renovar (los últimos " + conexiones30.length + ")");
+    for (const x of conexiones30) L.push(`  ${x.cuando || "?"} · ${x.banco || "?"} (${x.pais || "?"}) · ${x.paso === "auth" ? "POST /auth" : "POST /sessions"} → HTTP ${x.status}${x.codigo ? " " + x.codigo : ""}${x.mensaje ? " «" + x.mensaje + "»" : ""}${x.aspsp_en_lista === false ? " · el banco no estaba en la lista de bancos" : ""}${x.motivo ? " · la app dice: " + x.motivo : " · bien"}`);
+    L.push(""); }
   return L.join("\n");
 }
 // ---- r23 · descarga fiable de una cuenta ----
@@ -566,7 +585,7 @@ function textoDiagnostico(diag, estado) {
 //  · comprobación: meses con muchos menos movimientos de lo normal o días seguidos sin nada en una cuenta con uso → se vuelve a pedir esa
 //    ventana; si sigue igual, queda en «sospechosos» (aviso discreto en la cuenta).
 const VENTANA_DIAS = 90;
-const motivoCorto = (m) => { const x = / (\d{3}) /.exec(String(m || "")); return x ? "HTTP " + x[1] : /offline|internet|timed? ?out|network/i.test(String(m)) ? "sin conexión" : "error"; };
+const motivoCorto = (m) => { const x = / (\d{3}) /.exec(String(m || "")); return x ? "HTTP " + x[1] : (SESION30 ? /offline|internet|timed? ?out|network|hostname|could not connect|connection (?:was lost|refused|reset)|not connected/i : /offline|internet|timed? ?out|network/i).test(String(m)) ? "sin conexión" : "error"; };
 const firmaTx = (t) => [(t.booking_date || t.transaction_date || t.value_date || "").slice(0, 10), t.credit_debit_indicator, (t.transaction_amount || {}).amount, (t.transaction_amount || {}).currency,
   (t.remittance_information || []).join("|"), ((t.creditor || t.debtor) || {}).name || "", t.status].join("#");
 async function descargaCuenta(llamar, uid, desdeC, desde, hoy, nueva, pendientes, progreso) {
@@ -718,6 +737,8 @@ async function actualizar(env) {
   // env.bancos: solo estos bancos (p. ej. ["Revolut"]); env.saltar: cuentas que hoy ya dieron «límite»
   // (desconectada: quitada en Ajustes › Bancos; sus movimientos se quedan, pero ya no se descarga)
   const toca = (uid, c) => !c.desconectada && (!env.bancos || env.bancos.includes(c.banco)) && !(env.saltar || []).includes(cidDe(uid, c));
+  const permiso30 = (uid, c) => uid + "|" + (c.sesion || "") + "|" + (c.valida_hasta || "");
+  const salta30 = (uid, c) => { const r = SESION30 && (diag[cidDe(uid, c)] || {}).reconectar; return !!r && r.permiso === permiso30(uid, c) && r.ultimo === hoy; };
   const muestra = [];
   // qué se le pide a cada cuenta (lo mismo para pedirlo antes, a la vez, que en su turno)
   const pedido = (uid, c) => {
@@ -730,16 +751,27 @@ async function actualizar(env) {
     // r23 · descarga fiable: el historial completo y continuo de cada cuenta (ver «descargaCuenta»). Lo que no se ha podido traer
     // queda apuntado (diagnostico.json › huecos) y la app lo dice; nunca se enseña un mes a medias como si estuviera bien
     const pendientes = ((diag[cid] || {}).huecos || []);
+    // r30 · después de la primera descarga completa del día, solo lo último (con margen) y desde el pendiente más antiguo
+    let inc30 = false;
+    if (INCREMENTAL30 > 0 && !nueva && !pendientes.length && env.completo !== true) { const d0 = diag[cid] || {};
+      if (d0.completo === hoy && !d0.error) { let ult = null, pend = null;
+        for (const m of Object.values(cache)) if (m.cid === cid) { if (m.pendiente) { if (!pend || m.fecha < pend) pend = m.fecha; } else if (!ult || m.fecha > ult) ult = m.fecha; }
+        let d = masDias([ult || d0.fecha, d0.fecha].sort()[0], -INCREMENTAL30); if (pend && pend < d) d = pend;
+        if (d > desdeC) { desdeC = d < hoy ? d : hoy; inc30 = true; } } }
     const prog = env.progreso ? (v) => env.progreso({cid, banco: c.banco, cuenta: c.nombre || c.nombre_banco || c.moneda, moneda: c.moneda, ...v}) : null;
-    return {desdeC, cid, nueva, pide: () => descargaCuenta(llamar, uid, desdeC, desde, hoy, nueva, pendientes, prog)};
+    return {desdeC, cid, nueva, inc30, pide: async () => { const t0 = Date.now(); const r = await descargaCuenta(llamar, uid, desdeC, desde, hoy, nueva, pendientes, prog); r.ms30 = Date.now() - t0; return r; }};
   };
   // r26b · los bancos se piden a la vez; dentro de un mismo banco, una cuenta detrás de otra, como siempre (nunca dos peticiones a la
   // vez al mismo banco: así no se llega antes a su límite). Lo que llega se trata después en el orden de siempre, así que el resultado
   // y las peticiones son los mismos. No en la primera descarga larga, que va contando su avance cuenta a cuenta
-  const colas = new Map(), enCola = (banco, f) => { const p = (colas.get(banco) || Promise.resolve()).then(f, f); colas.set(banco, p.then(() => {}, () => {})); return p; };
+  const colas = new Map(), enCola0 = (banco, f) => { const p = (colas.get(banco) || Promise.resolve()).then(f, f); colas.set(banco, p.then(() => {}, () => {})); return p; };
+  // r30 · hasta PARALELO30 a la vez por banco, en el orden de siempre (primero los movimientos de todas sus cuentas, luego los saldos)
+  const sem30 = new Map(), enCola = PARALELO30 <= 1 ? enCola0 : (banco, f) => { const sm = sem30.get(banco) || {n: 0, q: []}; sem30.set(banco, sm);
+    return new Promise((ok, ko) => { const corre = () => { sm.n++; Promise.resolve().then(f).then(ok, ko).then(() => { sm.n--; const sig = sm.q.shift(); if (sig) sig(); }); };
+      if (sm.n < PARALELO30) corre(); else sm.q.push(corre); }); };
   const enCurso = new Map();
   if (aLaVez) { const vistos = new Set();
-    for (const [uid, c] of Object.entries(estado.cuentas)) { if (!toca(uid, c)) continue; const P = pedido(uid, c); if (vistos.has(P.cid)) continue; vistos.add(P.cid);
+    for (const [uid, c] of Object.entries(estado.cuentas)) { if (!toca(uid, c) || salta30(uid, c)) continue; const P = pedido(uid, c); if (vistos.has(P.cid)) continue; vistos.add(P.cid);
       const p = enCola(c.banco, () => P.pide()); p.catch(() => {}); enCurso.set(uid, p); } }
   // r26b · y el saldo de cada cuenta, en la cola de su banco detrás de sus movimientos (solo si sus movimientos han llegado bien: con un
   // fallo no se pide, igual que antes). Las mismas consultas que antes, ni una más
@@ -750,6 +782,7 @@ async function actualizar(env) {
       const p = enCola(c.banco, () => mov.then(() => llamar(`/accounts/${uid}/balances`))); p.catch(() => {}); saldoEnCurso.set(uid, p); } }
   for (const [uid, c] of Object.entries(estado.cuentas)) {
     if (!toca(uid, c)) continue;
+    if (salta30(uid, c)) { bloqueadas.add(cidDe(uid, c)); continue; }   // r30 · ya dio 401/403 hoy con este mismo permiso: no se repite
     const caduca = (c.valida_hasta || "").slice(0, 10);
     if (caduca && caduca <= masDias(hoy, 10)) avisos.push(`Renueva ${c.banco} antes del ${caduca.slice(8, 10)}/${caduca.slice(5, 7)}`);
     const P = pedido(uid, c), cid = P.cid;
@@ -761,6 +794,9 @@ async function actualizar(env) {
       bloqueadas.add(cid);
       if (/ 429 /.test(e.message)) limite.push(cid);
       diag[cid] = Object.assign({}, diag[cid], {banco: c.banco, moneda: c.moneda, fecha: hoy, error: motivoCorto(e.message), pedido: [desdeC, hoy]});
+      if (SESION30 && / 40[13] /.test(e.message)) { const r0 = diag[cid].reconectar || {};   // r30 · el banco ya no acepta el permiso
+        diag[cid].reconectar = {desde: r0.permiso === permiso30(uid, c) && r0.desde ? r0.desde : hoy, ultimo: hoy, permiso: permiso30(uid, c), error: motivoCorto(e.message),
+          codigo: (/"error"\s*:\s*"([A-Z_]+)"/.exec(e.message) || [])[1] || null}; }
       continue;
     }
     const lista = res.lista; desdeC = res.desde;
@@ -782,6 +818,8 @@ async function actualizar(env) {
       huecos: [...huecosPrev.filter((h) => !huecosNuevos.some((x) => x.desde === h.desde)), ...huecosNuevos].sort((a, b) => a.desde < b.desde ? -1 : 1),
       duplicados: (larga ? 0 : d0.duplicados || 0) + res.duplicados, colisiones: (larga ? 0 : d0.colisiones || 0) + res.colisiones, por_mes: Object.assign({}, larga ? {} : d0.por_mes, res.porMes),
       sospechosos: larga ? res.sospechosos : [...new Set([...(d0.sospechosos || []).filter((m) => !res.porMes[m]), ...res.sospechosos])].sort(), reintentos: res.reintentos, sin_historial: res.sinHistorial || d0.sin_historial || null};
+    if (INCREMENTAL30 > 0) diag[cid].completo = P.inc30 ? d0.completo : hoy;   // r30 · la descarga completa del día ya está hecha
+    if (DIAG30) { diag[cid].ms = {movimientos: res.ms30 || 0}; if (P.inc30) diag[cid].desde_inc = desdeC; }
 
     // orden en que los manda el banco (Revolut: del más nuevo al más viejo; CaixaBank: al revés): se guarda con «visto»
     // para que, dentro de un día y de una misma actualización, los movimientos no cambien de sitio
@@ -815,6 +853,8 @@ async function actualizar(env) {
     }
   }
   env.escribir("cache_bancos.json", cache);
+  if (DIAG30) for (const [cid, d] of Object.entries(diag)) { if (d.fecha !== hoy || d.error) continue; const pm = {};   // r30 · por mes, en lo guardado
+    for (const m of Object.values(cache)) if (m.cid === cid) pm[m.mes] = (pm[m.mes] || 0) + 1; d.por_mes = pm; }
   // muestra de lo que manda el banco (para ver qué campos trae: hora, dirección…); solo si lo lanzas tú
   if (env.presente && muestra.length) env.escribir("muestra_api.json", muestra);
   env.escribir("relleno.json", relleno);
@@ -825,8 +865,9 @@ async function actualizar(env) {
   for (const [uid, c] of Object.entries(estado.cuentas)) {
     const cid = cidDe(uid, c);
     if (!toca(uid, c) || bloqueadas.has(cid) || (!env.presente && (saldos[cid] || {}).consultado === hoy)) continue;
-    try {
+    try { const tS = Date.now();
       const r = await (saldoEnCurso.get(uid) || (aLaVez ? enCola(c.banco, () => llamar(`/accounts/${uid}/balances`)) : llamar(`/accounts/${uid}/balances`)));
+      if (DIAG30 && diag[cid] && diag[cid].ms) diag[cid].ms.saldo = Date.now() - tS;
       const bs = (r.balances || []).slice().sort((a, b) => (ORDEN_SALDO.indexOf(a.balance_type) + 1 || 99) - (ORDEN_SALDO.indexOf(b.balance_type) + 1 || 99));
       if (bs.length) { const b = bs[0];
         saldos[cid] = {importe: parseFloat(b.balance_amount.amount), divisa: b.balance_amount.currency, tipo: b.balance_type,
@@ -842,7 +883,16 @@ async function actualizar(env) {
   for (const [uid, c] of Object.entries(estado.cuentas)) { const cid = cidDe(uid, c), d = diag[cid]; if (!d || d.fecha !== hoy || !saldos[cid]) continue;
     const ms = Object.values(cache).filter((m) => m.cid === cid && !m.pendiente && m.divisa === saldos[cid].divisa);
     const suma = ms.reduce((a, m) => a + (m.signo === "C" ? 1 : -1) * m.importe, 0), inicio = Math.round((saldos[cid].importe - suma) * 100) / 100;
-    d.saldo_cuadra = !(inicio < -1 && !/credit|tarjeta|card/i.test(c.tipo || c.nombre || "")); }
+    const credito = /credit|tarjeta|card/i.test(c.tipo || c.nombre || "");
+    d.saldo_cuadra = !(inicio < -1 && !credito);
+    if (SALDO30) {   // r30 · con los pendientes si el saldo es «disponible», lo de otra divisa con su equivalente y nada posterior a un saldo de cierre
+      const S = saldos[cid], disp = /^(ITAV|CLAV|XPCD|OPAV|FWAV|PRCD)$/.test(S.tipo || ""), cierre = /^(CLBD|CLAV)$/.test(S.tipo || "");
+      const lim = cierre ? (S.fecha && S.fecha < hoy ? S.fecha : masDias(hoy, -1)) : null, aDiv = (m) => m.divisa === S.divisa ? m.importe : S.divisa === "EUR" ? (m.eur || 0) : (m.eur || 0) / (cambio[S.divisa] || 1);
+      const todos = Object.values(cache).filter((m) => m.cid === cid && (!lim || m.fecha <= lim));
+      const usados = todos.filter((m) => !m.pendiente || disp), suma2 = usados.reduce((a, m) => a + (m.signo === "C" ? 1 : -1) * aDiv(m), 0), inicio2 = Math.round((S.importe - suma2) * 100) / 100;
+      const antes = d.saldo_cuadra; d.saldo_cuadra = !(inicio2 < -1 && !credito);
+      d.saldo_detalle = {tipo: S.tipo || null, pendientes: todos.filter((m) => m.pendiente).length, pendientes_cuentan: disp, otra_divisa: todos.filter((m) => m.divisa !== S.divisa).length,
+        posteriores: lim ? Object.values(cache).filter((m) => m.cid === cid && m.fecha > lim).length : 0, primero: todos.length ? todos.map((m) => m.fecha).sort()[0] : null, antes_r30: antes}; } }
   env.escribir("diagnostico.json", diag);
   try { historicoSaldos(env, fotos, hoy, avisos); } catch (e) { errores.push("Histórico de saldos: " + e.message); }
   // Solo si hay un historico.json con movimientos de Revolut sacados de sus CSV: una sola vez, cuando lo lanzas tú (no
@@ -898,6 +948,7 @@ function construir(env, estadoAct) {
       if (m.signo === "D" && m.categoria === "Pagos a personas (Bizum/transfer.)" && /bizum purchase at/i.test(m.concepto || "")) m.categoria = null;
     }
     aplicarReglasExtra(m, cfg);
+    if (NETO30 && m.grupo === "conjunta" && m.signo === "D" && m.auto === "gasto" && devueltoConj30(cfg, m.concepto)) { m.auto = "fuera"; m.motivo = "devuelto desde la conjunta"; m.categoria = "Otros"; }
     // r23 · B: en una instalación nueva (no en el ejemplo) solo se clasifica solo lo que es un movimiento interno (traspasos entre tus
     // cuentas, aportaciones a la conjunta, cambios de divisa, hucha, ahorro, inversión y redondeos). Una devolución, lo que te paga tu
     // pareja o un amigo, un Bizum…: entra como ingreso y queda como propuesta («¿Es una devolución?») hasta que la aceptas en Revisión
@@ -1161,6 +1212,24 @@ const DEMO72 = true;
 const ALTA29 = true;
 // r29 · el widget grande enseña las categorías propias con su nombre y su icono (antes, como «Otros»)
 const CATS29 = true;
+// ================= r30 · actualizar los bancos más deprisa y con mejor diagnóstico =================
+// PARALELO30: cuántas cuentas de un mismo banco se piden a la vez (antes, una detrás de otra). 1 = como antes
+const PARALELO30 = 3;
+// INCREMENTAL30: después de la primera descarga completa del día, cada cuenta se pide solo desde su último día ya descargado (o el de la
+// última vez) menos este margen de días, y desde su pendiente más antiguo si lo hay. 0 = como antes (todo el mes, cada vez)
+const INCREMENTAL30 = 3;
+// SESION30: una cuenta que da 401/403 (el banco ya no acepta el permiso) se marca «necesita reconectar» y no se vuelve a pedir ese día
+// (salvo que se reconecte). misBancos() lo dice por banco y por cuenta; la app lo enseña como en la imagen 82b
+const SESION30 = true;
+// SALDO30: «¿cuadra el saldo?» bien hecho: con un saldo disponible (ITAV, CLAV, XPCD…) cuentan también los pendientes; lo de otra divisa
+// cuenta con su equivalente; con un saldo de cierre (CLBD) no cuenta lo posterior a su fecha. El diagnóstico dice con qué se ha calculado
+const SALDO30 = true;
+// DIAG30: diagnóstico compacto (ventanas iguales seguidas en una línea «×N»), movimientos por mes contados en lo guardado, el tiempo de cada
+// cuenta y el resultado de los últimos intentos de conectar o renovar (código HTTP y código de error de Enable Banking, sin datos tuyos)
+const DIAG30 = true;
+// COLOR30: el color de Hogar viaja con «color_fijo» (lo ha elegido a mano) y «color_ts» (cuándo): el primero que lo fija se lo queda
+const COLOR30 = true;
+const colorFijo30 = (p) => COLOR30 && typeof p.color_fijo === "boolean" ? {color_fijo: p.color_fijo, color_ts: +p.color_ts || 0} : {};
 // r29 · al abrir (no en la vuelta del banco): un alta de la clave a medias de hace más de 30 min se olvida; la app abre normal
 function limpiaAlta29(fs, ahora) {
   if (!ALTA29) return false;
@@ -1515,6 +1584,8 @@ async function descargarReal(fs, hoy, real, pem, bancos, progreso) {
   return r;
 }
 // Ajustes › Bancos: cada banco con su caducidad y sus cuentas (las desconectadas no salen)
+// r30 · los últimos 10 intentos de conectar o renovar (banco, paso, código HTTP, código y mensaje de Enable Banking; nada tuyo)
+function apuntaConexion30(fs, x) { try { const r = RUTA.banco + "conexiones.json", l = fs.leer(r, []) || []; l.push(x); fs.escribir(r, l.slice(-10)); } catch (e) {} }
 function misBancos(fs, cfg) {
   const est = fs.leer(RUTA.banco + "estado.json", {cuentas: {}}), por = {};
   for (const [u, c] of Object.entries(est.cuentas || {})) {
@@ -1524,7 +1595,10 @@ function misBancos(fs, cfg) {
     // migración · con config.json › cuentas (instalación de antes), el mismo nombre que ves en la app (el de config o «Personal €»)
     const nc = Object.keys(cfg.cuentas || {}).length ? ((infoCuentas(cfg, est)[cidDe(u, c)] || {}).nombre) : null;   // (y las demás, como en la app)
     const sd = (fs.leer(RUTA.banco + "saldos.json", {}))[cidDe(u, c)], dg = (fs.leer(RUTA.banco + "diagnostico.json", {}))[cidDe(u, c)] || {};
-    b.cuentas.push({id: cidDe(u, c), nombre: nc || c.nombre || c.nombre_banco || c.moneda || "", nombre_banco: c.nombre_banco || null, fin: (c.iban || "").slice(-4), moneda: c.moneda || "", conjunta: !!c.conjunta, no_usar: !!c.no_usar,
+    const rec30 = SESION30 && dg.reconectar && dg.reconectar.permiso === u + "|" + (c.sesion || "") + "|" + (c.valida_hasta || "") ? dg.reconectar.desde : null;   // r30
+    if (rec30 && (!b.reconectar || rec30 < b.reconectar)) { b.reconectar = rec30; b.reconectar_codigo = dg.reconectar.codigo || null; }
+    if (SESION30 && dg.recibido && dg.recibido[1] && (!b.ultimo_dato || dg.recibido[1] > b.ultimo_dato)) b.ultimo_dato = dg.recibido[1];   // r30 · el último día con movimientos
+    b.cuentas.push({id: cidDe(u, c), ...(rec30 ? {reconectar: rec30} : {}), nombre: nc || c.nombre || c.nombre_banco || c.moneda || "", nombre_banco: c.nombre_banco || null, fin: (c.iban || "").slice(-4), moneda: c.moneda || "", conjunta: !!c.conjunta, no_usar: !!c.no_usar,
       saldo: sd && sd.divisa === c.moneda ? sd.importe : null, segun_banco: !!c.sugerida, huecos: (dg.huecos || []).length ? [...new Set(dg.huecos.flatMap((h) => mesesDe(h.desde, h.hasta)))] : []});
   }
   return Object.values(por).sort((a, b) => a.banco.localeCompare(b.banco));
@@ -1675,6 +1749,8 @@ async function atender(url, fs, ctx) {
     const idioma = (fs.leer(RUTA.aj, {}) || {}).idioma === "en" ? "en" : R.idioma === "en" ? "en" : "es";
     const r = await llamar("POST", "/auth", {access: {valid_until: valida}, aspsp: {name: banco, country: pais}, state,
       redirect_url: cfg().redirect_url || URL_PUENTE, psu_type: "personal", language: idioma});
+    if (DIAG30) apuntaConexion30(fs, {cuando: hoy.toISOString().slice(0, 16), banco, pais, paso: "auth", status: r.status, codigo: r.error && r.error !== "HTTP" ? r.error : null,
+      mensaje: String(((r.datos || {}).message) || "").slice(0, 80) || null, aspsp_en_lista: !!asp, motivo: r.status === 200 && (r.datos || {}).url ? null : motivoEB(r, "auth")});
     if (r.status !== 200 || !(r.datos || {}).url) { errores.push(banco + ": " + (r.detalle || r.error)); out.resp = {ok: false, motivo: motivoEB(r, "auth")}; return out; }
     fs.escribir(pendR, {state, banco, pais, creado: hoy.toISOString(), origen: modoDe(fs) === "app" ? "ajustes" : "bienvenida"});
     out.resp = {ok: true}; out.abrir = r.datos.url; return out;
@@ -1694,6 +1770,8 @@ async function atender(url, fs, ctx) {
     if (v.error || !v.code) return fallo(v.error === "access_denied" ? "cancelado" : "otro", "el banco devolvió " + (v.error || "sin code") + (v.error_description ? " (" + String(v.error_description).slice(0, 80) + ")" : ""));
     aviso({estado: "conectando"});
     const s = await llamar("POST", "/sessions", {code: v.code});
+    if (DIAG30) apuntaConexion30(fs, {cuando: hoy.toISOString().slice(0, 16), banco, pais, paso: "sessions", status: s.status, codigo: s.error && s.error !== "HTTP" ? s.error : null,
+      mensaje: String(((s.datos || {}).message) || "").slice(0, 80) || null, motivo: s.status === 200 ? null : motivoEB(s, "sesion")});
     if (s.status !== 200) return fallo(motivoEB(s, "sesion"), s.detalle || s.error);
     const estado = fs.leer(estR, {cuentas: {}}), previas = Object.values(estado.cuentas || {}).filter((c) => c.banco === banco);
     const nuevas = cuentasDeSesion(s.datos, banco, pais, previas);
@@ -1734,7 +1812,7 @@ async function atender(url, fs, ctx) {
     out.eventos.push([0, "conexion", {banco, estado: "ok", faltan}]); out.resp = {ok: true, faltan}; out.recargar = modoDe(fs) === "app"; return out;
   }
   if (orden === "diagnostico") {   // r23 · Ajustes › Bancos › «Enviar diagnóstico»: texto sin conceptos, nombres ni importes
-    let t = textoDiagnostico(fs.leer(RUTA.banco + "diagnostico.json", {}), fs.leer(estR, {cuentas: {}}));
+    let t = textoDiagnostico(fs.leer(RUTA.banco + "diagnostico.json", {}), fs.leer(estR, {cuentas: {}}), DIAG30 ? fs.leer(RUTA.banco + "conexiones.json", []) : null);
     // r26b · y el cronómetro de las últimas veces que se abrió (lo da el iPhone: ctx.tiempos), con los recuentos de lo que hay en la app
     try { if (ctx && ctx.tiempos) t += "\n" + textoTiempos(ctx.tiempos(), fs.leer(RUTA.movs, null), fs.leer(RUTA.aj, {})); } catch (e) {}
     out.resp = {ok: true, texto: t}; return out;
@@ -2075,7 +2153,7 @@ function hogarPaquete(p) {
     for (const k of ["gastos", "variables", "fijos", "ingresos", "saldo"]) if (typeof x[k] === "number" && isFinite(x[k])) o[k] = Math.round(x[k]);
     meses[mm] = o; }
   // r27 C · PK-1 (regla 17): el color que cada uno elige para Hogar viaja con sus totales (un móvil de antes no lo manda ni lo lee)
-  const color = p && ["azul", "rosa", "turquesa"].includes(p.color) ? {color: p.color} : {};
+  const color = p && ["azul", "rosa", "turquesa"].includes(p.color) ? {color: p.color, ...(COLOR30 && typeof p.color_fijo === "boolean" ? {color_fijo: p.color_fijo, color_ts: +p.color_ts || 0} : {})} : {};
   return {v: 1, compartir: true, nombre: String((p && p.nombre) || "").slice(0, 40), moneda: (p && p.moneda) || "EUR", meses, ...color, ...marcasValidas(p && p.marcas)};
 }
 const huella = (o) => hex(sha256(utf8(JSON.stringify(o)))).slice(0, 32);
@@ -2145,7 +2223,7 @@ async function hogarLeer(fs, H, seg) {
   yo.pareja_estado = "ok"; fs.escribir(HOGAR_R.yo, yo);
   if (ll.compartir === false) return Object.assign({estado: "pausa_mia"}, pon(null));
   const x = {nombre: p.nombre || "", moneda: p.moneda || "EUR", meses: p.meses || {}, ts: d.ts || null, leido: Date.now(),
-    ...(["azul", "rosa", "turquesa"].includes(p.color) ? {color: p.color} : {}), ...marcasValidas(p.marcas)};   // r27 C · PK-1: el color de la pareja (si lo manda)
+    ...(["azul", "rosa", "turquesa"].includes(p.color) ? {color: p.color, ...colorFijo30(p)} : {}), ...marcasValidas(p.marcas)};   // r27 C · PK-1: el color de la pareja (si lo manda)
   fs.escribir(HOGAR_R.pareja, x);
   const sinL = (o) => o ? JSON.stringify(Object.assign({}, o, {leido: 0})) : "";
   return {estado: "ok", hogar: x, cambio: sinL(antes) !== sinL(x)};
@@ -2187,7 +2265,7 @@ async function hogarUnir(fs, H, codigo, paquete, dv, ses) {
   const yo = {pareja_nombre: p.nombre || "", pareja_estado: p.compartir === false ? "pausado" : "ok"}; if (paquete) yo.mio = hogarPaquete(paquete);
   hogarAviso(yo, "unio", true, yo.pareja_nombre, ses); fs.escribir(HOGAR_R.yo, yo);
   if (p.compartir !== false) fs.escribir(HOGAR_R.pareja, {nombre: p.nombre || "", moneda: p.moneda || "EUR", meses: p.meses || {}, ts: d.ts || null, leido: Date.now(),
-    ...(["azul", "rosa", "turquesa"].includes(p.color) ? {color: p.color} : {}), ...marcasValidas(p.marcas)});   // r27 C · PK-1
+    ...(["azul", "rosa", "turquesa"].includes(p.color) ? {color: p.color, ...colorFijo30(p)} : {}), ...marcasValidas(p.marcas)});   // r27 C · PK-1
   if (yo.mio) await hogarSubir(fs, H, null, true); else await hogarPut(H, hogarLlave(H), {v: 1, compartir: true, nombre: "", moneda: "EUR", meses: {}});
   return {ok: true, pareja: p.nombre || ""};
 }
