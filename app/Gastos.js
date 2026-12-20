@@ -58,6 +58,7 @@ const OTRO_EQUIPO = INST.modulo.indexOf("/") < 0;
 // r30 · en el cronómetro, «sin bajar» = los que de verdad no estaban en el iPhone (antes, «por bajar» contaba los que se piden a iCloud,
 // que con el código de otro equipo son siempre todos). Y solo cuenta lo de antes de verse la app (no las recargas de después)
 const CRONO30 = true;
+const PEGAR31 = true;
 async function bajar(rutas) {
   const cuenta30 = !CRONO30 || CRONO.r.tot == null;
   if (CRONO30 && cuenta30 && CRONO.r.icb == null) CRONO.r.icb = 0;
@@ -139,7 +140,9 @@ const real = {
     try { texto = fl.readString(r) || ""; } catch (e) { try { const d = fl.read(r); texto = d ? d.toRawString() : ""; } catch (e2) {} }
     return {nombre: r.split("/").pop(), texto};
   },
-  pegar: () => Pasteboard.paste() || "",
+  // r31 · PEGAR31: el enlace copiado en Safari puede estar como dirección (URL) y no como texto: se mira primero como texto y, si no hay, lo que haya
+  pegar: () => { if (!PEGAR31) return Pasteboard.paste() || ""; let t = null; try { t = Pasteboard.pasteString(); } catch (e) {}
+    if (!t) { try { const x = Pasteboard.paste(); t = typeof x === "string" ? x : x != null && typeof x !== "object" ? String(x) : null; } catch (e) {} } return t || ""; },
   uuid: () => UUID.string(),
   idioma: (() => { try { return /^en/i.test(Device.language()) ? "en" : "es"; } catch (e) { return "es"; } })(),
 };

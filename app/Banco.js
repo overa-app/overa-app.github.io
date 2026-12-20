@@ -449,7 +449,7 @@ function renovarCuentas(estado, banco, cuentas) {
   for (const [uid, c] of antes) if (c.banco !== banco) out[uid] = c;
   for (const n of cuentas) {
     const igual = ([u, c]) => !usadas.has(u) && c.banco === banco && (n.identification_hash && c.identification_hash
-      ? n.identification_hash === c.identification_hash
+      ? n.identification_hash === c.identification_hash || (SESION31 && !!n.iban && n.iban === c.iban && n.moneda === c.moneda)
       : !!n.iban && n.iban === c.iban && n.moneda === c.moneda && !!n.conjunta === !!c.conjunta);
     const previa = antes.find(igual);
     const {uid, ...datos} = n;
@@ -610,6 +610,59 @@ async function descargaCuenta(llamar, uid, desdeC, desde, hoy, nueva, pendientes
   const crudo = [], diagV = [], fallidas = []; let primera = null, limite = false, sinHistorial = null;
   const anota = (v, r) => { crudo.push(...r.l); diagV.push({desde: v.desde, hasta: v.hasta || hoy, paginas: r.paginas, movimientos: r.l.length, intentos: r.intentos, ...(r.bucle ? {error: "paginación"} : {})});
     if (r.bucle) fallidas.push({desde: v.desde, hasta: v.hasta || hoy, error: "paginación"}); };
+  const noDisp31 = [];
+  if (HIST31 && (larga || previos.length)) {   // r31 · de lo reciente a lo antiguo
+    // ventanas de 90 días contadas desde hoy hacia atrás (la más reciente, entera: es la que todos los bancos dan)
+    const principales = []; if (!larga) principales.push({desde: desdeC, hasta: null});
+    else for (let b = hoy; b >= desdeC; b = masDias(b, -VENTANA_DIAS)) { const a = masDias(b, -(VENTANA_DIAS - 1)); principales.push({desde: a > desdeC ? a : desdeC, hasta: b}); }
+    const reint = ventanas.filter((v) => v.reintento), porV = [], okD = [];
+    const guarda = (v, r) => { const n0 = crudo.length; anota(v, r); porV.push([v.desde, crudo.splice(n0)]); okD.push(v.desde); };
+    // hay bancos que recortan cada petición (p. ej. 60 días desde date_from aunque se pida más): si lo que llega acaba mucho antes del
+    // final de la ventana, se pide lo que falta (como mucho 4 veces); lo repetido se descarta igual que siempre
+    const fdT = (t) => (t.booking_date || t.transaction_date || t.value_date || "").slice(0, 10);
+    const completa = async (v, r) => { let fin = r.l.map(fdT).filter(Boolean).sort().pop(), tope = v.hasta || hoy;
+      for (let k = 0; k < 4 && fin && fin < masDias(tope, -7); k++) { const resto = {desde: masDias(fin, 1), hasta: v.hasta || null};
+        let r2; try { r2 = await intenta(resto); } catch (e) { if (/ 429 /.test(e.message)) limite = true; fallidas.push({desde: resto.desde, hasta: tope, error: motivoCorto(e.message)}); diagV.push({desde: resto.desde, hasta: tope, paginas: 0, movimientos: 0, error: motivoCorto(e.message)}); return; }
+        guarda(resto, r2); const f2 = r2.l.map(fdT).filter(Boolean).sort().pop(); if (!f2 || f2 <= fin) return; fin = f2; } };
+    let e429 = null, n429 = 0;
+    const noHay = (e) => okD.length && / 40\d | 422 /.test(e.message);
+    let n = 0, corta = false;
+    for (const v of principales) {
+      if (progreso) try { progreso({desde: v.desde, hasta: v.hasta || hoy, hecho: n, total: ventanas.length}); } catch (e) {} n++;
+      if (limite) { fallidas.push({desde: v.desde, hasta: v.hasta || hoy, error: "HTTP 429"}); continue; }
+      let r1 = null;
+      try { r1 = await intenta(v); } catch (e) {
+        // límite de consultas (429): se apunta como hueco; si es la primera, se prueba una vez la siguiente (más antigua); si no, se para
+        if (/ 429 /.test(e.message)) { e429 = e; fallidas.push({desde: v.desde, hasta: v.hasta || hoy, error: "HTTP 429"}); if (okD.length || n429++) limite = true; continue; }
+        if (noHay(e)) { sinHistorial = v.hasta || hoy; diagV.push({desde: v.desde, hasta: v.hasta || hoy, paginas: 0, movimientos: 0, error: motivoCorto(e.message), sin_historial: true}); break; }
+        if (!larga || (!okD.length && / 40[13] /.test(e.message))) throw e;   // la más reciente: el permiso no vale (o la única, como antes)
+        // la ventana no llega: mes a mes (del más nuevo al más viejo), para que el hueco sea solo lo que de verdad falta
+        const meses = []; for (let a = v.desde; a <= (v.hasta || hoy); a = mesSig(a.slice(0, 7)) + "-01") meses.push({desde: a, hasta: [masDias(mesSig(a.slice(0, 7)) + "-01", -1), v.hasta || hoy].sort()[0]});
+        for (const sub of meses.reverse()) {
+          try { guarda(sub, await intenta(sub)); }
+          catch (e2) { if (/ 429 /.test(e2.message)) limite = true;
+            if (noHay(e2)) { sinHistorial = sub.hasta; diagV.push({desde: sub.desde, hasta: sub.hasta, paginas: 0, movimientos: 0, error: motivoCorto(e2.message), sin_historial: true}); corta = true; break; }
+            fallidas.push({desde: sub.desde, hasta: sub.hasta, error: motivoCorto(e2.message)}); diagV.push({desde: sub.desde, hasta: sub.hasta, paginas: 0, movimientos: 0, error: motivoCorto(e2.message)}); } }
+        if (corta) break;
+        continue;
+      }
+      guarda(v, r1); if (larga) await completa(v, r1);
+    }
+    if (!okD.length && e429 && fallidas.every((x) => x.error === "HTTP 429")) throw e429;   // nada más que el límite: como antes
+    // lo que faltaba de otras veces (huecos), después; si el banco ya no da esas fechas (40x), deja de ser hueco
+    for (const v of reint) {
+      if (progreso) try { progreso({desde: v.desde, hasta: v.hasta || hoy, hecho: n, total: ventanas.length}); } catch (e) {} n++;
+      if (limite) { fallidas.push({desde: v.desde, hasta: v.hasta || hoy, error: "HTTP 429"}); continue; }
+      try { const n0 = crudo.length; anota(v, await intenta(v)); porV.push([v.desde, crudo.splice(n0)]); }
+      catch (e) { if (/ 429 /.test(e.message)) limite = true;
+        if (noHay(e)) { noDisp31.push({desde: v.desde, hasta: v.hasta}); diagV.push({desde: v.desde, hasta: v.hasta, paginas: 0, movimientos: 0, error: motivoCorto(e.message), sin_historial: true}); continue; }
+        fallidas.push({desde: v.desde, hasta: v.hasta, error: motivoCorto(e.message)}); diagV.push({desde: v.desde, hasta: v.hasta, paginas: 0, movimientos: 0, error: motivoCorto(e.message)}); }
+    }
+    // como antes: de la ventana más vieja a la más nueva (mismos ids y mismo orden que pidiéndolo al revés)
+    for (const [, l] of porV.sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)) crudo.push(...l);
+    diagV.sort((a, b) => a.desde < b.desde ? -1 : a.desde > b.desde ? 1 : 0);
+    if (okD.length) primera = okD.sort()[0];
+  } else
   for (const [i, v] of ventanas.entries()) {
     if (progreso) try { progreso({desde: v.desde, hasta: v.hasta || hoy, hecho: i, total: ventanas.length}); } catch (e) {}
     if (limite) { fallidas.push({desde: v.desde, hasta: v.hasta || hoy, error: "HTTP 429"}); continue; }   // con el límite del día, el resto, otro día
@@ -655,7 +708,7 @@ async function descargaCuenta(llamar, uid, desdeC, desde, hoy, nueva, pendientes
   }
   const fechas = lista.map(fd).filter(Boolean).sort();
   const reVent = ventanas.filter((v) => v.reintento && !fallidas.some((f) => f.desde === v.desde));   // huecos ya llenados
-  return {lista, desde: primera, rellenos: reVent, pedido: desdeC, recibido: fechas.length ? [fechas[0], fechas[fechas.length - 1]] : null, ventanas: diagV, fallidas, duplicados, colisiones, porMes, sospechosos, reintentos, limite, sinHistorial};
+  return {lista, desde: primera, rellenos: reVent, pedido: desdeC, recibido: fechas.length ? [fechas[0], fechas[fechas.length - 1]] : null, ventanas: diagV, fallidas, duplicados, colisiones, porMes, sospechosos, reintentos, limite, sinHistorial, noDisp31};
 }
 // meses raros en una cuenta con uso habitual (mediana ≥ 8 movimientos al mes): con menos de una cuarta parte de lo normal, o con más
 // de 21 días seguidos sin nada. Ni el primer mes (puede empezar a medias) ni el mes en curso cuentan
@@ -731,6 +784,7 @@ async function actualizar(env) {
   // posterior quedan por encima de los que ya estaban ese día)
   const vistoAhora = iso(ahora) + "T" + [ahora.getHours(), ahora.getMinutes(), ahora.getSeconds()].map((x) => String(x).padStart(2, "0")).join(":");
   const relleno = env.leer("relleno.json", {});
+  const limites31 = HIST31 ? env.leer("limites_bancos.json", {}) || {} : {};   // r31 · cuántos días de historial da cada banco
   const avisos = [], errores = [], bloqueadas = new Set(), limite = [];
   const diag = env.leer("diagnostico.json", {});   // r23 · por cuenta: qué se pidió, qué llegó, páginas, errores, movimientos por mes, saldo
   let nuevos = 0;
@@ -747,7 +801,7 @@ async function actualizar(env) {
     // en los minutos siguientes a autorizar); si no lo da, los últimos 90 días. No en los bancos cuyo pasado ya está en historico.json
     const cid = cidDe(uid, c);
     const nueva = !conHistorico.includes(c.banco) && !cidsHistorico.has(cid) && !relleno[cid];
-    if (nueva) { const d2 = masDias(hoy, -730); if (d2 < desdeC) desdeC = d2; }
+    if (nueva) { let d2 = masDias(hoy, -730); const lim = HIST31 && (limites31[c.banco] || {}).dias; if (lim && masDias(hoy, -lim) > d2) d2 = masDias(hoy, -lim); if (d2 < desdeC) desdeC = d2; }
     // r23 · descarga fiable: el historial completo y continuo de cada cuenta (ver «descargaCuenta»). Lo que no se ha podido traer
     // queda apuntado (diagnostico.json › huecos) y la app lo dice; nunca se enseña un mes a medias como si estuviera bien
     const pendientes = ((diag[cid] || {}).huecos || []);
@@ -790,6 +844,9 @@ async function actualizar(env) {
     try { res = await (enCurso.get(uid) || (aLaVez ? enCola(c.banco, () => P.pide()) : P.pide())); }
     catch (e) {
       const fin = (c.iban || "").slice(-4);
+      // r31 · una conexión más nueva del mismo banco ha sustituido esta sesión (el banco caduca la anterior): no es un error de verdad
+      if (SESION31 && / 40[13] /.test(e.message)) { let ya = null; try { ya = ((env.leer("estado.json", {}) || {}).cuentas || {})[uid]; } catch (x) {}
+        if (!ya || (ya.sesion || "") !== (c.sesion || "")) { bloqueadas.add(cidDe(uid, c)); continue; } }
       errores.push(`${c.banco} ${c.moneda} …${fin}: ${e.message}`);
       bloqueadas.add(cid);
       if (/ 429 /.test(e.message)) limite.push(cid);
@@ -800,6 +857,7 @@ async function actualizar(env) {
       continue;
     }
     const lista = res.lista; desdeC = res.desde;
+    if (HIST31 && P.nueva && res.sinHistorial) { const dias = Math.round((Date.parse(hoy) - Date.parse(res.sinHistorial)) / 864e5); if (dias > 0) limites31[c.banco] = {dias, fecha: hoy}; }
     if (res.limite) limite.push(cid);
     for (const v of res.fallidas) errores.push(`${c.banco} ${c.moneda}: ${v.desde}–${v.hasta}: ${v.error}`);
     const pref = cid + ":";
@@ -811,7 +869,8 @@ async function actualizar(env) {
     if (desdeC < desde) relleno[cid] = desdeC;
     // diagnóstico: la descarga larga (la primera) se guarda entera; las de cada día se suman (meses, huecos que quedan y la última ventana)
     const d0 = diag[cid] || {}, larga = res.ventanas.length > 1 || !d0.por_mes;
-    const huecosPrev = (d0.huecos || []).filter((h) => !res.rellenos.some((v) => v.desde >= h.desde && v.hasta <= h.hasta) && h.desde < res.desde);
+    const huecosPrev = (d0.huecos || []).filter((h) => !res.rellenos.some((v) => v.desde >= h.desde && v.hasta <= h.hasta) && h.desde < res.desde)
+      .filter((h) => !(HIST31 && (res.noDisp31 || []).some((v) => v.hasta >= h.desde && v.desde <= h.hasta) && !res.fallidas.some((v) => v.hasta >= h.desde && v.desde <= h.hasta)));
     const huecosNuevos = res.fallidas.map((v) => ({desde: v.desde, hasta: v.hasta, error: v.error}));
     diag[cid] = {banco: c.banco, moneda: c.moneda, fecha: hoy, pedido: larga ? [res.pedido, hoy] : d0.pedido || [res.pedido, hoy], recibido: larga || !d0.recibido ? res.recibido : [d0.recibido[0], (res.recibido || d0.recibido)[1]],
       ventanas: larga ? res.ventanas : [...(d0.ventanas || []).slice(-20), ...res.ventanas],
@@ -858,6 +917,7 @@ async function actualizar(env) {
   // muestra de lo que manda el banco (para ver qué campos trae: hora, dirección…); solo si lo lanzas tú
   if (env.presente && muestra.length) env.escribir("muestra_api.json", muestra);
   env.escribir("relleno.json", relleno);
+  if (HIST31 && Object.keys(limites31).length) env.escribir("limites_bancos.json", limites31);
 
   // saldos: como mucho una vez al día por cuenta (si lo lanzas tú, siempre)
   const saldos = env.leer("saldos.json", {}), fotos = {};   // fotos: los saldos de verdad que llegan hoy (para saldos_historico.json)
@@ -1229,6 +1289,19 @@ const SALDO30 = true;
 const DIAG30 = true;
 // COLOR30: el color de Hogar viaja con «color_fijo» (lo ha elegido a mano) y «color_ts» (cuándo): el primero que lo fija se lo queda
 const COLOR30 = true;
+// ================= r31 · bancos que no dan tanto historial, sesiones que se sustituyen, «sin cuentas» =================
+// HIST31: la primera descarga larga (historial) pide primero lo reciente y va hacia atrás. Si una ventana antigua da 400/401/403/422
+// cuando las recientes han llegado bien, el banco no da más historial: se para ahí (no es un hueco, no se marca «reconectar», la cuenta
+// sigue bien). Un 401/403 en la ventana más reciente sí es un problema del permiso (como antes). Lo que llega se ordena como antes (de la
+// ventana más vieja a la más nueva), así los ids y el orden son los mismos. Un hueco antiguo que el banco ya no da (40x) deja de ser hueco.
+// También se apunta cuántos días da cada banco (limites_bancos.json) para no pedir más la próxima vez que se conecte una cuenta suya.
+const HIST31 = true;
+// SESION31: (1) valid_until nunca más de lo que admite el banco (maximum_consent_validity, con la lista al día) y, si el banco lo rechaza,
+// otra vez con 90 días; (2) una cuenta es la misma si coincide su identification_hash O su IBAN y moneda (hay bancos que cambian el hash
+// en cada conexión: así no se duplica); (3) un 401/403 de una cuenta cuya sesión ya se ha sustituido por otra más nueva (otra conexión del
+// mismo banco) no cuenta: ni error ni «reconectar»; (4) al conectar, lo que quedaba vacío de las conexiones anteriores se borra del
+// diagnóstico; (5) una sesión sin cuentas da el motivo «sin_cuentas» (la app pide enlazar el banco en Enable Banking)
+const SESION31 = true;
 const colorFijo30 = (p) => COLOR30 && typeof p.color_fijo === "boolean" ? {color_fijo: p.color_fijo, color_ts: +p.color_ts || 0} : {};
 // r29 · al abrir (no en la vuelta del banco): un alta de la clave a medias de hace más de 30 min se olvida; la app abre normal
 function limpiaAlta29(fs, ahora) {
@@ -1563,7 +1636,7 @@ function cuentasDeSesion(s, banco, pais, previas) {
   for (const a of (s && s.accounts) || []) {
     if (!a || !a.uid) continue;
     const iban = ((a.account_id || {}).iban) || "", moneda = a.currency || "", hash = a.identification_hash || null;
-    const previa = previas.find((c) => hash && c.identification_hash ? c.identification_hash === hash : !!iban && c.iban === iban && c.moneda === moneda);
+    const previa = previas.find((c) => hash && c.identification_hash ? c.identification_hash === hash || (SESION31 && !!iban && c.iban === iban && c.moneda === moneda) : !!iban && c.iban === iban && c.moneda === moneda);
     const nombreBanco = a.product || a.name || a.details || "";
     const nueva = {uid: a.uid, moneda, iban, identification_hash: hash, nombre_banco: nombreBanco, titulares: a.name ? [a.name] : [],
       valida_hasta: (s.access || {}).valid_until || null, sesion: s.session_id || null, pais, conjunta: false};
@@ -1678,7 +1751,8 @@ async function atender(url, fs, ctx) {
     if (r.status !== 200) return {r};
     const l = ((r.datos || {}).aspsps || []).filter((a) => a && a.name && (!a.psu_types || a.psu_types.includes("personal")) && !a.sandbox);
     l.sort((a, b) => a.name.localeCompare(b.name));
-    fs.escribir(RUTA.banco + "aspsps_" + pais + ".json", l.map((a) => ({nombre: a.name, pais: a.country, max: a.maximum_consent_validity || null, beta: !!a.beta})));
+    fs.escribir(RUTA.banco + "aspsps_" + pais + ".json", l.map((a) => ({nombre: a.name, pais: a.country, max: a.maximum_consent_validity || null, beta: !!a.beta,
+      ...(SESION31 ? {leido: hoy.toISOString().slice(0, 10), ...(a.required_psu_headers && a.required_psu_headers.length ? {psu: a.required_psu_headers} : {})} : {})})));
     return {r, bancos: l.map((a) => ({nombre: a.name, pais: a.country, beta: !!a.beta, logo: a.logo || null}))};
   };
   // la clave elegida (en el llavero como «nueva») se da por buena si GET /aspsps responde; entonces pasa a ser «la» clave
@@ -1742,15 +1816,22 @@ async function atender(url, fs, ctx) {
     const banco = q.banco, pais = q.pais || paisDef();
     if (!pemDe() || !cfg().app_id) { out.resp = {ok: false, motivo: "clave"}; return out; }
     let asp = (fs.leer(RUTA.banco + "aspsps_" + pais + ".json", []) || []).find((a) => a.nombre === banco);
+    // r31 · la lista de bancos, al día (lo que admite cada banco puede cambiar): si tiene más de 7 días, se vuelve a pedir
+    if (SESION31 && asp && (!asp.leido || Date.parse(asp.leido) < hoy.getTime() - 7 * 864e5)) { try { await listaBancos(pais); asp = (fs.leer(RUTA.banco + "aspsps_" + pais + ".json", []) || []).find((a) => a.nombre === banco) || asp; } catch (e) {} }
     if (!asp) { await listaBancos(pais); asp = (fs.leer(RUTA.banco + "aspsps_" + pais + ".json", []) || []).find((a) => a.nombre === banco); }
     const max = Math.min((asp && asp.max) || 90 * 86400, 180 * 86400) - 3600;   // lo que dé el banco, como mucho 180 días, menos 1 h
     const valida = new Date(hoy.getTime() + max * 1000).toISOString();
     const state = INST.slug + "." + String(R.uuid()).toLowerCase().replace(/[^0-9a-f-]/g, "");
     const idioma = (fs.leer(RUTA.aj, {}) || {}).idioma === "en" ? "en" : R.idioma === "en" ? "en" : "es";
-    const r = await llamar("POST", "/auth", {access: {valid_until: valida}, aspsp: {name: banco, country: pais}, state,
+    let r = await llamar("POST", "/auth", {access: {valid_until: valida}, aspsp: {name: banco, country: pais}, state,
       redirect_url: cfg().redirect_url || URL_PUENTE, psu_type: "personal", language: idioma});
+    // r31 · si el banco no acepta esa caducidad, otra vez con 90 días (lo que admiten todos)
+    if (SESION31 && (r.status === 400 || r.status === 422) && /valid|consent|access/i.test(String(r.error || "") + " " + String(((r.datos || {}).message) || "") + " " + JSON.stringify((r.datos || {}).detail || "")) && max > 90 * 86400 - 3600) {
+      if (DIAG30) apuntaConexion30(fs, {cuando: hoy.toISOString().slice(0, 16), banco, pais, paso: "auth", status: r.status, codigo: r.error && r.error !== "HTTP" ? r.error : null, mensaje: String(((r.datos || {}).message) || "").slice(0, 80) || null, dias: Math.round(max / 86400), motivo: "otra vez con 90 días"});
+      r = await llamar("POST", "/auth", {access: {valid_until: new Date(hoy.getTime() + (90 * 86400 - 3600) * 1000).toISOString()}, aspsp: {name: banco, country: pais}, state,
+        redirect_url: cfg().redirect_url || URL_PUENTE, psu_type: "personal", language: idioma}); }
     if (DIAG30) apuntaConexion30(fs, {cuando: hoy.toISOString().slice(0, 16), banco, pais, paso: "auth", status: r.status, codigo: r.error && r.error !== "HTTP" ? r.error : null,
-      mensaje: String(((r.datos || {}).message) || "").slice(0, 80) || null, aspsp_en_lista: !!asp, motivo: r.status === 200 && (r.datos || {}).url ? null : motivoEB(r, "auth")});
+      mensaje: String(((r.datos || {}).message) || "").slice(0, 80) || null, aspsp_en_lista: !!asp, ...(SESION31 ? {dias: Math.round(max / 86400), max_banco: asp && asp.max ? Math.round(asp.max / 86400) : null} : {}), motivo: r.status === 200 && (r.datos || {}).url ? null : motivoEB(r, "auth")});
     if (r.status !== 200 || !(r.datos || {}).url) { errores.push(banco + ": " + (r.detalle || r.error)); out.resp = {ok: false, motivo: motivoEB(r, "auth")}; return out; }
     fs.escribir(pendR, {state, banco, pais, creado: hoy.toISOString(), origen: modoDe(fs) === "app" ? "ajustes" : "bienvenida"});
     out.resp = {ok: true}; out.abrir = r.datos.url; return out;
@@ -1775,10 +1856,16 @@ async function atender(url, fs, ctx) {
     if (s.status !== 200) return fallo(motivoEB(s, "sesion"), s.detalle || s.error);
     const estado = fs.leer(estR, {cuentas: {}}), previas = Object.values(estado.cuentas || {}).filter((c) => c.banco === banco);
     const nuevas = cuentasDeSesion(s.datos, banco, pais, previas);
-    if (!nuevas.length) return fallo("no_vinculado", "la sesión no trae ninguna cuenta");
+    if (!nuevas.length) return fallo(SESION31 ? "sin_cuentas" : "no_vinculado", "la sesión no trae ninguna cuenta");
     // la sesión anterior de este banco (al renovar) ya no hace falta: se cierra (si falla, da igual)
     for (const sid of new Set(previas.map((c) => c.sesion).filter((x) => x && x !== s.datos.session_id))) { try { await llamar("DELETE", "/sessions/" + sid); } catch (e) {} }
-    fs.escribir(estR, renovarCuentas(estado, banco, nuevas));
+    const est31 = renovarCuentas(estado, banco, nuevas);
+    fs.escribir(estR, est31);
+    // r31 · lo que quedó de conexiones anteriores de este banco sin ningún movimiento (sesiones que el banco ya ha caducado): fuera del diagnóstico
+    if (SESION31) { try { const vivos = new Set(Object.entries(est31.cuentas || {}).map(([u, c]) => cidDe(u, c))), cache = fs.leer(RUTA.banco + "cache_bancos.json", {}) || {};
+      const conMovs = new Set(Object.values(cache).map((m) => m.cid)), dg = fs.leer(RUTA.banco + "diagnostico.json", {}) || {}; let cambia = false;
+      for (const [k, d] of Object.entries(dg)) if (/^[0-9a-f]{8}$/i.test(k) && d && d.banco === banco && !vivos.has(k) && !conMovs.has(k)) { delete dg[k]; cambia = true; }
+      if (cambia) fs.escribir(RUTA.banco + "diagnostico.json", dg); } catch (e) {} }
     const c0 = cfg(); if (!c0.pais) c0.pais = pais;
     if (pend.origen === "bienvenida" && c0.reglas_genericas == null) c0.reglas_genericas = true;
     fs.escribir(cfgR, c0);

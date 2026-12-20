@@ -715,7 +715,11 @@ var R30 = {
   neto30: true,       // Conjunta: aportaciones NETAS. Lo que sale de la conjunta a la cuenta de uno de los dos resta de lo que aportó esa persona ese mes (barras, «Total», «Diferencias» y el ajuste de Ahorro); en la lista sale como fila en negativo («Devuelto a tu cuenta»). Un mes con neto negativo: barra hacia abajo desde el cero
   renovar30: true,    // «Renovar permiso» / conectar: si no sale bien, el motivo en la propia pantalla del banco (como «Faltan meses», con «Reintentar»); y si Overa no recibe respuesta en 30 s, también se dice
 };
-const VERSION = "Overa 2026.12.18-1";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
+var R31 = {
+  sinCuentas31: true, // una conexión que vuelve sin ninguna cuenta (banco no enlazado en Enable Banking, modo restringido): «Enlaza <banco> en Enable Banking (Link accounts) y vuelve a intentarlo», con el estilo de los demás avisos
+  pegar31: true,      // mientras hay una conexión o renovación en curso: «Pegar enlace» siempre a la vista (en la pantalla del banco y justo debajo de la lista de bancos) y, al volver a la app, se mira solo el portapapeles (iOS pide permiso para pegar)
+};
+const VERSION = "Overa 2026.12.19-1";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
 // Orden dentro de un mismo día (el banco solo manda la fecha): 1) la hora, si la hay; 2) en Revolut, su identificador,
 // que crece con el tiempo (comprobado: nunca contradice las fechas); 3) cuándo apareció al actualizar («visto»):
 // si refrescas y salen 2 nuevos, esos van por encima de los que ya estaban.
@@ -2578,7 +2582,7 @@ const MOTIVO_AJ = {no_vinculado: "Aún no está vinculado en tu cuenta de Enable
   caducado: "La autorización no llegó a tiempo. Vuelve a intentarlo.", sin_red: "Sin conexión a internet. Vuelve a intentarlo.",
   clave: "La clave no coincide con el App ID.", direccion: "Faltan las direcciones de vuelta en Enable Banking.",
   limite: "El banco pide esperar un poco. Vuelve a intentarlo más tarde.", otro: "No se ha podido conectar. Vuelve a intentarlo.",
-  sin_respuesta: "No ha llegado respuesta. Vuelve a intentarlo."};
+  sin_respuesta: "No ha llegado respuesta. Vuelve a intentarlo.", sin_cuentas: "Enlaza el banco en Enable Banking (Link accounts) y vuelve a intentarlo."};
 const enAjB = () => pila.some((v) => /^ajbanc/.test(v.t));
 function cargarBancosAj() {
   pedir("misbancos").then((r) => { BANCOS_AJ = r.ok ? r : {bancos: [], pendiente: null}; const top = pila[pila.length - 1]; if (top && /^aj(banc|cuenta)/.test(top.t)) pintar(); });
@@ -2597,7 +2601,8 @@ function estadoAj(b) {
 const notaAj = (txt, st) => h("div", {class: "xs mu", style: "margin:8px 4px 0;line-height:1.35" + (st || "")}, txt);
 // errores de la última conexión: una línea gris por banco
 const notasErrorAj = (bancos) => bancos.filter((b) => (CONEX_AJ[b] || {}).estado === "error")
-  .map((b) => h("div", {class: "xs mu", style: "margin:8px 4px 0;line-height:1.35"}, h("span", {}, b + ": "), h("span", {}, MOTIVO_AJ[CONEX_AJ[b].motivo] || MOTIVO_AJ.otro)));
+  .map((b) => R31.sinCuentas31 && CONEX_AJ[b].motivo === "sin_cuentas" ? h("div", {class: "xs mu", style: "margin:8px 4px 0;line-height:1.35"}, txtSinCuentas31(b))
+    : h("div", {class: "xs mu", style: "margin:8px 4px 0;line-height:1.35"}, h("span", {}, b + ": "), h("span", {}, MOTIVO_AJ[CONEX_AJ[b].motivo] || MOTIVO_AJ.otro)));
 async function conectarAj(banco, pais) {
   CONEX_AJ[banco] = {estado: "conectando"}; if (enAjB()) pintar();
   // r30 · si Overa no recibe respuesta en 30 s, se dice (antes se quedaba en «Conectando…» o volvía a «Renovar permiso» sin más)
@@ -2650,6 +2655,7 @@ function vAjBancos() {
       GUARDANDO_AJ === c.id ? h("span", {class: "mu"}, "Guardando…") : (c.conjunta ? h("span", {style: "color:var(--ac);font-weight:600;width:14px"}, "✓") : h("span", {style: "width:14px"}))))),
     notaAj(R28.sinNombres ? "Marca tus cuentas conjuntas. De cada una cuenta tu mitad." : "Marca todas las que compartes" + (PAREJA.nombre ? " con " + PAREJA.nombre : "") + ". De cada una cuenta tu mitad.")] : [];
   return [h("div", {class: "card", style: "padding:0 14px;margin-top:8px"}, ...filas),
+    ...(R31.pegar31 ? pegarBloque31(pend) : []),
     ...notasErrorAj([...new Set([...bs.map((b) => b.banco), ...Object.keys(CONEX_AJ)])]),
     notaAj(!bs.length ? "Aún no hay ningún banco conectado." : R27.fb1 ? "Debajo de cada banco, de qué fecha a qué fecha tienes sus movimientos. Hasta cuándo vale su permiso está dentro de cada banco; aquí sale solo cuando falte un mes para que caduque." : "El permiso de cada banco caduca solo (como mucho, a los 180 días). Renuévalo desde aquí y tus movimientos se conservan."),
     ...conjAj,
@@ -2658,9 +2664,9 @@ function vAjBancos() {
     EDITA_CTA && bs.length && !R27.fb1 ? h("div", {class: "card", style: "padding:0 14px;margin-top:16px"}, h("div", {class: "row", onclick: () => { DIAG23 = null; abrir({t: "diag23"}); }},
       h("span", {style: "flex:1"}, "Enviar diagnóstico"), h("span", {class: "chev"}, "›"))) : null,
     // plan B: Safari no ha vuelto solo a Gastos
-    pend ? h("div", {class: "sec"}, h("span", {}, "Conexión en curso")) : null,
-    pend ? h("div", {class: "card", style: "padding:0 14px"}, h("div", {class: "row", onclick: pegarAj}, h("span", {style: "flex:1;color:var(--ac)"}, "Pegar enlace"))) : null,
-    pend ? notaAj(apN("¿No has vuelto solo a Gastos? En Safari, copia la dirección de la página del banco y pégala aquí.")) : null];
+    pend && !R31.pegar31 ? h("div", {class: "sec"}, h("span", {}, "Conexión en curso")) : null,
+    pend && !R31.pegar31 ? h("div", {class: "card", style: "padding:0 14px"}, h("div", {class: "row", onclick: pegarAj}, h("span", {style: "flex:1;color:var(--ac)"}, "Pegar enlace"))) : null,
+    pend && !R31.pegar31 ? notaAj(apN("¿No has vuelto solo a Gastos? En Safari, copia la dirección de la página del banco y pégala aquí.")) : null];
 }
 // r6 · Personal / Compartida / No usar de cada cuenta y el nombre de quien comparte contigo: solo en las instalaciones nuevas
 const EDITA_CTA = !DEMO;   // migración: también en las instalaciones de antes (la primera)
@@ -2725,6 +2731,7 @@ function vAjBanco(v) {
       h("div", {class: "row", onclick: () => conectarAj(b.banco, b.pais)}, h("span", {style: "flex:1;color:var(--ac)"}, (CONEX_AJ[b.banco] || {}).estado === "conectando" ? "Conectando…" : "Renovar permiso")),
       h("div", {class: "row", onclick: () => hojaDesconectarAj(b.banco)}, h("span", {style: "flex:1;color:var(--rojo, #FF3B30)"}, "Desconectar"))),
     ...(R30.renovar30 ? avisoRenovar30(b) : notasErrorAj([b.banco])),
+    ...(R31.pegar31 && BANCOS_AJ.pendiente && BANCOS_AJ.pendiente.banco === b.banco ? pegarBloque31(BANCOS_AJ.pendiente) : []),
     notaAj(apN("Renovar abre tu banco en Safari para aceptar otra vez. Tus movimientos y ajustes se conservan. Al desconectar, Gastos deja de descargar este banco; lo ya descargado se queda."))];
   return out;
 }
@@ -5633,6 +5640,7 @@ const S = {
   "6.nota.inactiva": ["Tu aplicación de Enable Banking aún no está activa: vincula tu banco con «Link accounts».", "Your Enable Banking app isn't active yet: link your bank with “Link accounts”."],
   "6.e.limite": ["El banco pide esperar un poco", "The bank asks you to wait a little"],
   "6.nota.limite": ["{b}: vuelve a intentarlo dentro de un rato.", "{b}: try again in a while."],
+  "6.nota.sin_cuentas": ["Enlaza {b} en Enable Banking (Link accounts) y vuelve a intentarlo.", "Link {b} in Enable Banking (Link accounts) and try again."],
   "6.pegarnota": ["¿No has vuelto solo a Gastos? Copia la dirección de la página del banco y", "Didn't come back to Gastos on its own? Copy the address of the bank's page and"],
   "6.pegar": ["Pegar enlace", "Paste link"],
   "6.pegar.nada": ["No hay ningún enlace copiado", "There's no link copied"],
@@ -5865,8 +5873,8 @@ const anadir = () => fila(`<span class="ic bl">${ic("mas", 18, 2.4)}</span>`, t(
 P["6"] = () => {
   const bs = A().bancos || [], enCurso = bs.some((b) => b.estado === "conectando" || b.estado === "bajando");
   // cada error con su línea gris debajo (mismo formato que «no vinculado», que además lleva a la ayuda)
-  const notaErr = bs.filter((b) => b.estado === "error").map((b) => b.motivo === "no_vinculado" || b.motivo === "inactiva"
-      ? `<div class="nota2">${esc(t(b.motivo === "inactiva" ? "6.nota.inactiva" : "6.errnota", {b: b.banco}))} <a data-a="ayudaerr" data-v="${esc(b.banco)}">${t("6.errlink")} ›</a></div>`
+  const notaErr = bs.filter((b) => b.estado === "error").map((b) => b.motivo === "no_vinculado" || b.motivo === "inactiva" || (R31.sinCuentas31 && b.motivo === "sin_cuentas")
+      ? `<div class="nota2">${esc(t(b.motivo === "inactiva" ? "6.nota.inactiva" : b.motivo === "sin_cuentas" ? "6.nota.sin_cuentas" : "6.errnota", {b: b.banco}))} <a data-a="ayudaerr" data-v="${esc(b.banco)}">${t("6.errlink")} ›</a></div>`
       : S["6.nota." + b.motivo] ? `<div class="nota2">${esc(t("6.nota." + b.motivo, {b: b.banco}))}</div>` : "").join("");
   // «Continuar» apagado sin ningún banco conectado: debajo, en gris, por qué
   const sinNinguno = !enCurso && !bancosOk().length;
@@ -6067,6 +6075,7 @@ async function aPresupuesto() {
   clearTimeout(tG);
   hostEnviar("gastos://recargar?d=" + encodeURIComponent(JSON.stringify(AJ)));
 }
+window.__pegarOnb31 = () => { if (!A().pendiente) return false; ACC.pegar(null, true); return true; };   // r31 · al volver a la app, el portapapeles (sin avisos si no hay nada)
 const ACC = {
   atras: () => { if (hojaOnb) { hojaOnb = null; pintarOnb(); } else atrasOnb(); },
   idioma: (v) => { AJ.idioma = v; if (!A().moneda_elegida) AJ.moneda = v === "en" ? "GBP" : "EUR"; guardar(); pintarOnb(); },
@@ -6105,8 +6114,8 @@ const ACC = {
   safari: async () => { const {banco, pais} = hojaOnb; hojaOnb = null; ponBanco(banco, {pais, estado: "conectando", motivo: null}); guardar(); pintarOnb();
     const r = await pedir("conectar", {banco, pais}); if (!r.ok) { ponBanco(banco, {estado: "error", motivo: r.motivo || "otro"}); guardar(); pintarOnb(); return; }
     if (!r.sim) { A().pendiente = banco; guardar(); pintarOnb(); } },
-  pegar: async () => { const r = await pedir("pegar");
-    if (!r.ok) { avisoOnb(t(r.motivo === "ajeno" ? "6.pegar.ajeno" : "6.pegar.nada")); return; }
+  pegar: async (v, silencio) => { const r = await pedir("pegar");
+    if (!r.ok) { if (silencio !== true) avisoOnb(t(r.motivo === "ajeno" ? "6.pegar.ajeno" : "6.pegar.nada")); return; }
     if (r.banco) { delete A().pendiente; if (r.estado !== "ok" && r.estado !== "error") ponBanco(r.banco, {estado: "conectando", motivo: null}); guardar(); pintarOnb(); } },
   rellenar: (v) => { ponBanco(v, {estado: "bajando", progreso: null}); guardar(); pintarOnb(); pedir("rellenar", {banco: v}); },
   conjunta: (v) => { const a = A(); if (a.preparando) return; let l = conjuntasOnb(); v = String(v == null ? "" : v);
@@ -9532,7 +9541,7 @@ function tarjeta72() {
 // El detalle técnico (código HTTP y de Enable Banking) va al diagnóstico («Enviar diagnóstico»), nunca a la pantalla
 function avisoRenovar30(b) {
   const c = CONEX_AJ[b.banco] || {}; if (c.estado !== "error") return [];
-  return [h("div", {class: "inc23f", style: "margin-top:8px"}, h("span", {style: "flex:1;min-width:0;line-height:1.3"}, "No se ha podido renovar el permiso. " + (MOTIVO_AJ[c.motivo] || MOTIVO_AJ.otro)),
+  return [h("div", {class: "inc23f", style: "margin-top:8px"}, h("span", {style: "flex:1;min-width:0;line-height:1.3"}, R31.sinCuentas31 && c.motivo === "sin_cuentas" ? txtSinCuentas31(b.banco) : "No se ha podido renovar el permiso. " + (MOTIVO_AJ[c.motivo] || MOTIVO_AJ.otro)),
     h("button", {class: "link", style: "padding:0;font-size:15px;flex:none", onclick: () => conectarAj(b.banco, b.pais)}, "Reintentar"))];
 }
 // ---- 82b · un banco que ya no acepta el permiso (Banco.js › misBancos: reconectar, ultimo_dato) ----
@@ -9661,6 +9670,26 @@ function guardaG7_30() {
   const n = {s: firmaG7_30(), v}; if (JSON.stringify(n) === JSON.stringify(AJ.g7c30 || null)) return;
   AJ.g7c30 = n; guardar();
 }
+// ================= r31 · «sin cuentas» y «Pegar enlace» =================
+const txtSinCuentas31 = (b) => "Enlaza " + b + " en Enable Banking (Link accounts) y vuelve a intentarlo.";
+// «Pegar enlace» mientras hay una conexión o renovación en curso: misma tarjeta y nota de siempre, a la vista
+function pegarBloque31(pend) {
+  if (!pend) return [];
+  return [h("div", {class: "sec"}, h("span", {}, "Conexión en curso")),
+    h("div", {class: "card", style: "padding:0 14px"}, h("div", {class: "row", onclick: pegarAj}, h("span", {style: "flex:1;color:var(--ac)"}, "Pegar enlace"))),
+    notaAj(apN("¿No has vuelto solo a Gastos? En Safari, copia la dirección de la página del banco y pégala aquí."))];
+}
+// al volver a la app (de Safari) con una conexión en curso: se mira el portapapeles una vez, sin avisos si no hay enlace
+let VUELTA31 = 0;
+function alVolver31() {
+  if (!R31.pegar31 || document.hidden || Date.now() - VUELTA31 < 3000) return;
+  const enOnb = typeof ONB !== "undefined" && ONB && !!document.getElementById("onb");
+  if (enOnb) { if (window.__pegarOnb31 && window.__pegarOnb31()) VUELTA31 = Date.now(); return; }
+  if (BANCOS_AJ && BANCOS_AJ.pendiente) { VUELTA31 = Date.now(); pedir("pegar").then(() => {}).catch(() => {}); }
+}
+if (R31.pegar31) { document.addEventListener("visibilitychange", alVolver31); addEventListener("focus", alVolver31); addEventListener("pageshow", alVolver31); }
+EN_RE.unshift([/^Enlaza (.+) en Enable Banking \(Link accounts\) y vuelve a intentarlo\.$/, "Link $1 in Enable Banking (Link accounts) and try again."]);
+Object.assign(EN, {"Enlaza el banco en Enable Banking (Link accounts) y vuelve a intentarlo.": "Link the bank in Enable Banking (Link accounts) and try again."});
 //FIN-R7-JS
 if (ONB) BIENVENIDA.iniciar(); else { if (window.ONB_EVENTO) inicioBancoAj(); pintar(); }
 </script>
