@@ -84,6 +84,8 @@ let PRIMERA = null;
 try { PRIMERA = bajar([fm.joinPath(raiz, INST.modulo + ".js"), rutaHtml, ...rutasDatos()]); await PRIMERA; } catch (e) {}
 CRONO.paso("ic");
 const Banco = importModule(INST.modulo);
+// r32b · el módulo no ve lo que puso el lanzador (importModule no comparte globalThis): se le pasa la instancia
+try { if (Banco.fijarInstancia) Banco.fijarInstancia(INST, typeof INST_CANAL === "object" ? INST_CANAL : null); } catch (e) {}
 const esMovs = (r) => /(^|\/)movimientos\.json$/.test(r);
 
 async function leer(nombre, defecto) {

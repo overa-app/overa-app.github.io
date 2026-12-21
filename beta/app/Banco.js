@@ -465,7 +465,7 @@ function renovarCuentas(estado, banco, cuentas) {
 // cambiado; solo se pide a iCloud lo que no está ya bajado (y todo a la vez); y los pasos de abrir se cronometran (solo tiempos).
 // (la instalación que se copia desde otro equipo —el código llega por iCloud— pide siempre la última versión de cada fichero;
 // la que se instala sola en este iPhone solo pide lo que no tenga bajado: nadie más escribe en su carpeta)
-const OTRO_EQUIPO = INST.modulo.indexOf("/") < 0;
+let OTRO_EQUIPO = INST.modulo.indexOf("/") < 0;
 function escribirSiCambia(fm, ruta, texto) {
   try { if (fm.fileExists(ruta) && fm.readString(ruta) === texto) return false; } catch (e) {}
   fm.writeString(ruta, texto); return true;
@@ -1305,7 +1305,8 @@ const SESION31 = true;
 // r32 · CANAL32: la dirección de vuelta del banco: la de config.json si la fija; si no, la del canal de la web (canal.json, que el lanzador deja
 // en globalThis.__overa_canal); si no, la de siempre. Así se puede cambiar sin tocar config.json a mano
 const CANAL32 = true;
-const canal32 = () => { if (!CANAL32) return {}; try { const c = globalThis.__overa_canal; return c && typeof c === "object" ? c : {}; } catch (e) { return {}; } };
+let CANAL_FIJO32 = null;   // r32c · los ajustes del canal que pasa quien importa este módulo (fijarInstancia)
+const canal32 = () => { if (!CANAL32) return {}; if (CANAL_FIJO32) return CANAL_FIJO32; try { const c = globalThis.__overa_canal; return c && typeof c === "object" ? c : {}; } catch (e) { return {}; } };
 const vuelta32 = (cfg) => cfg.redirect_url || (typeof canal32().redirect_url === "string" && /^https:\/\/[^\s"<>]+$/.test(canal32().redirect_url) ? canal32().redirect_url : null) || URL_PUENTE;
 const colorFijo30 = (p) => COLOR30 && typeof p.color_fijo === "boolean" ? {color_fijo: p.color_fijo, color_ts: +p.color_ts || 0} : {};
 // r29 · al abrir (no en la vuelta del banco): un alta de la clave a medias de hace más de 30 min se olvida; la app abre normal
@@ -1687,7 +1688,7 @@ function misBancos(fs, cfg) {
 // fs: {leer(ruta, defecto), escribir(ruta, datos), borrar(ruta), existe(ruta)} con rutas desde la carpeta de Scriptable
 // («Gastos/ajustes.json», «presupuesto.json»). ctx: {hoy: Date, sim: {clave, fallos}, real: {...}} (real: Fase 3).
 // Devuelve {resp: datos para window.respuesta(id) | undefined, eventos: [[ms, id, datos]], recargar, abrir, copiar, real}
-const C_ = INST.carpeta + "/";
+let C_ = INST.carpeta + "/";
 const RUTA = {aj: C_ + "ajustes.json", movs: C_ + "movimientos.json", banco: C_ + "banco/", demo: C_ + "demo/", widget: INST.widget};
 const enDemo = (fs) => fs.existe(RUTA.demo + "activo.json");
 const modoDe = (fs) => modoInicio({hayMovs: fs.existe(RUTA.movs), aj: fs.leer(RUTA.aj, {}), demo: enDemo(fs)});
@@ -2094,6 +2095,16 @@ async function actualizarDesdeIphone(presente, opciones) {
 const HOGAR_URL = "https://overa-hogar.overa-app.workers.dev/v1/caja/";
 const HOGAR_ITER = 100000, HOGAR_SAL = "overa-hogar-v1", HOGAR_ALFA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const HOGAR_R = {pareja: C_ + "hogar_pareja.json", yo: RUTA.banco + "hogar.json"};
+// r32b · la instancia de quien importa este módulo (Gastos.js o Presupuesto.js, que la tienen de su lanzador): en Scriptable, importModule no
+// comparte globalThis con quien lo llama, así que aquí no se puede leer lo que puso el lanzador. Cambia INST y todas las rutas que salen de él
+function fijarInstancia(o, canal) {
+  if (canal && typeof canal === "object") CANAL_FIJO32 = canal;
+  if (!o || typeof o !== "object" || !o.carpeta || !o.modulo) return false;
+  Object.assign(INST, o); C_ = INST.carpeta + "/"; OTRO_EQUIPO = INST.modulo.indexOf("/") < 0;
+  Object.assign(RUTA, {aj: C_ + "ajustes.json", movs: C_ + "movimientos.json", banco: C_ + "banco/", demo: C_ + "demo/", widget: INST.widget});
+  Object.assign(HOGAR_R, {pareja: C_ + "hogar_pareja.json", yo: RUTA.banco + "hogar.json"});
+  return true;
+}
 
 // ---- SHA-256 rápido (para PBKDF2: un bloque por vuelta, sin crear arrays) ----
 const SHA_IV = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
@@ -2443,7 +2454,7 @@ async function hogarOrden(fs, H, q) {
   if (q.o === "visto") return hogarAvisoVisto(fs, q.av, q.ses);   // r26 · D-2: el aviso ya se ha visto en Evolución
   return {ok: false, motivo: "otro"};
 }
-module.exports = {historicoSaldos, reconstruirSaldos, fotosDemo, opcWidget, PALETA_WIDGET, CAT_WIDGET, renovarCuentas, infoCuentas, reglasCat, migrarRevolut, completarHistorico, actualizar, construir, calcular, convertidor, clasificar, categoria, claveRSA, firmar, tokenJWT, sha256, b64url, utf8, hex,
+module.exports = {canalDe32: () => canal32(), fijarInstancia, instancia: () => Object.assign({}, INST), historicoSaldos, reconstruirSaldos, fotosDemo, opcWidget, PALETA_WIDGET, CAT_WIDGET, renovarCuentas, infoCuentas, reglasCat, migrarRevolut, completarHistorico, actualizar, construir, calcular, convertidor, clasificar, categoria, claveRSA, firmar, tokenJWT, sha256, b64url, utf8, hex,
   entornoScriptable, actualizarDesdeIphone, escribirSiCambia, bajarLoQueFalta, guardarMovs, conHora, textoTiempos, OTRO_EQUIPO, discoScriptable,
   modoInicio, limpiaAlta29, generarDemo, movimientosDemo, textoDiagnostico, incompletos, descargaCuenta, httpSimulado, entornoMemoria, simBancos, simClave, simCuentas, simFallo, uidDe, UUID_RE, atender, modoDe, rutasDatos, guardarWidgetFs, descargarSimulado,
   INST, RUTA, URL_PUENTE, leerVuelta, motivoEB, llamarEB, cuentasDeSesion, misBancos,

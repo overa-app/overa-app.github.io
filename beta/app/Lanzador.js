@@ -13,7 +13,7 @@
 // >>> LOCAL
 const LOCAL = null;
 // <<< LOCAL
-const LANZADOR = 3;
+const LANZADOR = 4;
 const T0 = Date.now();
 const fm = FileManager.iCloud(), raiz = fm.documentsDirectory(), j = (...p) => p.reduce((a, b) => fm.joinPath(a, b));
 const CODIGO = LOCAL && /^[A-Za-z0-9 _-]+$/.test(LOCAL.codigo || "") ? LOCAL.codigo : "OveraApp";
@@ -105,10 +105,15 @@ async function vueltaAtras(est, motivo, mala = true) {
 }
 // ejecuta Gastos.js (la app) o Presupuesto.js (el widget) de la versión actual, con el texto ya leído al comprobarla
 let ARRANCADA = false, MIRAR = null;
-function ejecutar(v) { const src = v.textos[enWidget ? "Presupuesto.js" : "Gastos.js"]; if (src == null) throw new Error("falta el código");
+function ejecutar(v) { let src = v.textos[enWidget ? "Presupuesto.js" : "Gastos.js"]; if (src == null) throw new Error("falta el código");
   // r32 · lo propio de esta instalación (bloque LOCAL) y los ajustes del canal (lo último que se leyó de canal.json)
-  GL.__overa_inst = LOCAL && LOCAL.inst ? Object.assign({}, LOCAL.inst, {modulo: CODIGO + "/actual/Banco"}) : null;
-  GL.__overa_canal = EST_OBJ && EST_OBJ.canal_cfg && typeof EST_OBJ.canal_cfg === "object" ? EST_OBJ.canal_cfg : {};
+  const inst = LOCAL && LOCAL.inst ? Object.assign({}, LOCAL.inst, {modulo: CODIGO + "/actual/Banco"}) : null;
+  const canal = EST_OBJ && EST_OBJ.canal_cfg && typeof EST_OBJ.canal_cfg === "object" ? EST_OBJ.canal_cfg : {};
+  GL.__overa_inst = inst; GL.__overa_canal = canal;
+  // r32c · y además, escrito en el propio texto que se ejecuta (su bloque INSTANCIA): no depende de que el código vea globalThis. El código se lo
+  // pasa a Banco.js de forma explícita (Banco.fijarInstancia), porque importModule no comparte nada con quien lo llama
+  if (inst) { const RI = /\/\/ >>> INSTANCIA\n[^\n]*\n\/\/ <<< INSTANCIA/; if (!RI.test(src)) throw new Error("el código no trae el bloque INSTANCIA");
+    src = src.replace(RI, () => "// >>> INSTANCIA\nconst INST = " + JSON.stringify(inst) + "; const INST_CANAL = " + JSON.stringify(canal) + ";\n// <<< INSTANCIA"); }
   // para la app: desde cuándo se cuenta el arranque, la versión y el app.html ya leído (no se lee dos veces)
   if (!enWidget) GL.__overa_crono = {t0: T0, lanzador: LANZADOR, v: String(v.version || ""), html: v.textos["app.html"] || null, red: null, alVerse: () => { if (MIRAR) MIRAR(); }};
   ARRANCADA = true; return new AF(src)(); }

@@ -154,7 +154,7 @@ async function quizaActualizar() {
     const saltar = Object.entries(est.limite || {}).filter(([, f]) => f === hoy).map(([cid]) => cid);
     // fuerza a bajar de iCloud la última versión del módulo (si no, el iPhone puede usar una antigua)
     try { const fmB = FileManager.iCloud(), rB = fmB.joinPath(fmB.documentsDirectory(), INST.modulo + ".js"); await fmB.downloadFileFromiCloud(rB); } catch (e) {}
-    const Banco = importModule(INST.modulo);
+    const Banco = importModule(INST.modulo); try { if (Banco.fijarInstancia) Banco.fijarInstancia(INST, typeof INST_CANAL === "object" ? INST_CANAL : null); } catch (e) {}   // r32b
     const r = await Promise.race([Banco.actualizarDesdeIphone(false, {bancos, saltar}),
       new Promise((_, no) => Timer.schedule(25000, false, () => no(new Error("tiempo agotado"))))]);
     for (const b of bancos) est[b.toLowerCase()] = ahora;
@@ -170,7 +170,7 @@ async function quizaActualizar() {
 async function quizaHogar(nuevos) {
   try {
     if (DEMO || !Keychain.contains(INST.llavero + "_hogar")) return;
-    const Banco = importModule(INST.modulo);
+    const Banco = importModule(INST.modulo); try { if (Banco.fijarInstancia) Banco.fijarInstancia(INST, typeof INST_CANAL === "object" ? INST_CANAL : null); } catch (e) {}   // r32b
     if (!Banco.hogarWidget) return;
     await Promise.race([Banco.hogarWidget({nuevos}), new Promise((ok) => Timer.schedule(4000, false, ok))]);
   } catch (e) { console.log("Hogar: " + e); }
