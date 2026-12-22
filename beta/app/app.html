@@ -719,7 +719,7 @@ var R31 = {
   sinCuentas31: true, // una conexión que vuelve sin ninguna cuenta (banco no enlazado en Enable Banking, modo restringido): «Enlaza <banco> en Enable Banking (Link accounts) y vuelve a intentarlo», con el estilo de los demás avisos
   pegar31: true,      // mientras hay una conexión o renovación en curso: «Pegar enlace» siempre a la vista (en la pantalla del banco y justo debajo de la lista de bancos) y, al volver a la app, se mira solo el portapapeles (iOS pide permiso para pegar)
 };
-const VERSION = "Overa 2026.12.21-2";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
+const VERSION = "Overa 2026.12.22-1";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
 // Orden dentro de un mismo día (el banco solo manda la fecha): 1) la hora, si la hay; 2) en Revolut, su identificador,
 // que crece con el tiempo (comprobado: nunca contradice las fechas); 3) cuándo apareció al actualizar («visto»):
 // si refrescas y salen 2 nuevos, esos van por encima de los que ya estaban.
@@ -3722,9 +3722,9 @@ async function pintaMapa(caja, dir) {
     caja.append(h("span", {class: "pin", html: '<svg width="30" height="40" viewBox="0 0 30 40"><path d="M15 39C15 39 28 24 28 14A13 13 0 0 0 2 14C2 24 15 39 15 39Z" fill="#FF3B30" stroke="#fff" stroke-width="2"/><circle cx="15" cy="14" r="5" fill="#fff"/></svg>'}));
   } catch (e) { caja.remove(); }
 }
-function mesesAlrededor(mm) {
+function mesesAlrededor(mm) {   // r33: 3 meses hacia atrás y hasta 12 hacia el futuro
   const [y, n] = mm.split("-").map(Number), out = [];
-  for (let d = -3; d <= 3; d++) { const t = new Date(y, n - 1 + d, 1); out.push(t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0")); }
+  for (let d = -3; d <= 12; d++) { const t = new Date(y, n - 1 + d, 1); out.push(t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0")); }
   return out;
 }
 
