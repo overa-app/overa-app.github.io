@@ -547,6 +547,10 @@ html.tabs69 .tabs button .nb,html.tabs69 .tabs button.on .nb{right:calc(50% - 19
 .dm72 .co{flex:none;border:0;background:none;padding:6px 2px;font-size:15px;font-weight:600;color:var(--ac)}
 .dm72 .x{flex:none;border:0;background:none;padding:6px;color:#C7C7CC;font-size:19px;line-height:1}
 html.tabs69.tabs83 .tabs button{flex:1 1 0}html.tabs69.tabs83 .tabs button.on{flex:0 0 auto;padding:0 14px}   /* r30 · 83a: la activa, al ancho de su nombre con margen */
+.hcat28row33{display:flex;align-items:center;height:52px;padding:0 16px;font-size:17px}
+.hcat28row33 span{flex:1}
+.hcat28em{width:96px;border:0;background:none;text-align:right;font-size:24px;color:var(--tx);outline:none;padding:0}
+.hcat28em::placeholder{font-size:17px;color:var(--te)}
 </style>
 </head>
 <body>
@@ -719,7 +723,14 @@ var R31 = {
   sinCuentas31: true, // una conexión que vuelve sin ninguna cuenta (banco no enlazado en Enable Banking, modo restringido): «Enlaza <banco> en Enable Banking (Link accounts) y vuelve a intentarlo», con el estilo de los demás avisos
   pegar31: true,      // mientras hay una conexión o renovación en curso: «Pegar enlace» siempre a la vista (en la pantalla del banco y justo debajo de la lista de bancos) y, al volver a la app, se mira solo el portapapeles (iOS pide permiso para pegar)
 };
-const VERSION = "Overa 2026.12.22-1";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
+var R33 = {
+  escalas33: true,    // 1 · Evolución y Proyección: Ingresos, Gastos y Ahorro con una misma escala en «Yo» y otra en «Hogar» (cada vista la suya; ya no se comparte entre las dos). Saldo, la suya. Cero nivelado; en Ahorro solo sube si hay ahorro negativo
+  evo4: true,         // 2 · Evolución abre siempre en el mes en curso y los 3 anteriores (4 a la vista; se desliza para ver el resto), también al volver a la pestaña o al cambiar Yo/Hogar
+  cadenas33: true,    // 3 y 4 · supermercados y comida rápida evidentes (Mercadona, Lidl, McDonald's, Burger King…) siempre en su categoría, aunque otra regla (un sitio de viaje) diga otra cosa; y no se pregunta «¿Categoría?»
+  proy12m: true,      // 5 · Proyección: 12 meses por delante (con los 3 reales, 15 columnas), 12 a la vista y se desliza. Antes, con más de un año de datos, se quedaba en el mes en curso
+  emoji33: true,      // 6 · nueva categoría: además de la selección, «Otro emoji» para escribir o pegar cualquier emoji (uno solo)
+};
+const VERSION = "Overa 2026.12.23-1";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
 // Orden dentro de un mismo día (el banco solo manda la fecha): 1) la hora, si la hay; 2) en Revolut, su identificador,
 // que crece con el tiempo (comprobado: nunca contradice las fechas); 3) cuándo apareció al actualizar («visto»):
 // si refrescas y salen 2 nuevos, esos van por encima de los que ya estaban.
@@ -1159,7 +1170,7 @@ function partesCat(m) { const p = partesDev(m); if (p) return p.map(([g, v]) => 
 function catDe(m) { const c = fusionaCat(catDe0(m)); return CATS.includes(c) ? c : "Otros"; }   // siempre una de las 13
 function catDe0(m) { const b = baseGrupo(m); if (b && b !== m && m.signo === "C") return catDe0(b);   // r12 · RV-1: los otros gastos del grupo conservan la suya
   if (!AJ.categoria[m.id] && /\bdgt\b|sanci[oó]n|multa/i.test(m.concepto || "")) return "Otros";   // multas → Otros (opción A)
-  return AJ.categoria[m.id] || catConcepto(m) || AJ.cat_comercio[comercio(m)] || (m.categoria && m.categoria !== "Otros" ? m.categoria : m.signo === "D" && aprendida(m)) || m.categoria || "Otros"; }
+  return AJ.categoria[m.id] || catConcepto(m) || AJ.cat_comercio[comercio(m)] || (R33.cadenas33 && m.signo === "D" && cadena33(m)) || (m.categoria && m.categoria !== "Otros" ? m.categoria : m.signo === "D" && aprendida(m)) || m.categoria || "Otros"; }
 const catCorta = (c) => CORTO_CAT[fusionaCat(c)] || fusionaCat(c);   // una clave vieja se ve con el nombre de su destino
 // Instalaciones nuevas (config.json › reglas_genericas, que pone la bienvenida; en las de antes no existe y nada de esto corre):
 // los recibos conocidos (suscripciones, teléfono, luz, gimnasio…) y el alquiler o la hipoteca que se repite cada mes con un
@@ -3722,7 +3733,7 @@ async function pintaMapa(caja, dir) {
     caja.append(h("span", {class: "pin", html: '<svg width="30" height="40" viewBox="0 0 30 40"><path d="M15 39C15 39 28 24 28 14A13 13 0 0 0 2 14C2 24 15 39 15 39Z" fill="#FF3B30" stroke="#fff" stroke-width="2"/><circle cx="15" cy="14" r="5" fill="#fff"/></svg>'}));
   } catch (e) { caja.remove(); }
 }
-function mesesAlrededor(mm) {   // r33: 3 meses hacia atrás y hasta 12 hacia el futuro
+function mesesAlrededor(mm) {
   const [y, n] = mm.split("-").map(Number), out = [];
   for (let d = -3; d <= 12; d++) { const t = new Date(y, n - 1 + d, 1); out.push(t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0")); }
   return out;
@@ -4424,7 +4435,8 @@ const MES_INICIO = MES_PARCIAL ? mesMas(MES_PARCIAL, 1) : DATOS_DESDE ? DATOS_DE
 // HORIZ26 = 12 daría un año entero (15 columnas): las cifras de la gráfica se pisan a 375 y a 390, así que queda pendiente de decidir
 // (window.HORIZ26 solo existe en las capturas que comparan las dos opciones).
 const HORIZ26 = +window.HORIZ26 || 9;
-const FIN_PROY = CFG.reglas_genericas === true ? mesMas(MES_HOY, HORIZ26 - 1) : [mesMas(MES_INICIO, 11), MES_HOY].sort().pop();
+const FIN_PROY = R33.proy12m ? mesMas(MES_HOY, 11)   // r33 · 5: siempre 12 meses por delante (el en curso y los 11 siguientes)
+  : CFG.reglas_genericas === true ? mesMas(MES_HOY, HORIZ26 - 1) : [mesMas(MES_INICIO, 11), MES_HOY].sort().pop();
 const FIN_VIEJO = "2027-08";   // el «hasta» fijo de antes: lo guardado con ese valor era el de por defecto y pasa a ser el final
 const mesAno = (mm) => corto(mm) + " " + mm.slice(0, 4);   // «ago 2027», nunca «ago 27» (parece una fecha)
 const mesesHasta = (a, b) => { const o = []; for (let m = a; m <= b; m = mesMas(m, 1)) o.push(m); return o; };
@@ -4599,9 +4611,13 @@ function grafProy(V, filas, ini, ya, hg) {
     if (metProy === "ahorro") sub = v >= 0 ? "Ahorras " + miles(v) + (" " + MS + (d.mm === MES_HOY ? " este mes" : " ese mes")) : "Gastas " + miles(-v) + (" " + MS + " más de lo que entra");
     // gráfico
     const M28 = metProy === "saldo" ? metaObj28(D, iHoy) : null;
-    const PV29 = R29.proy12 ? 12 : 6, W = R28.proyScroll && D.length > PV29 ? 320 * D.length / PV29 : 320, H = 150, vals = D.map(val), comun = metProy === "ingresos" || metProy === "gastos" ? D.flatMap((x) => [x.e, x.s]) : vals,   // ingresos y gastos, misma escala
+    const PV29 = R29.proy12 ? 12 : 6, W = R28.proyScroll && D.length > PV29 ? 320 * D.length / PV29 : 320, H = 150, vals = D.map(val), comun = R33.escalas33 && metProy !== "saldo" ? D.flatMap((x) => [x.e, x.s, x.e - x.s]) : metProy === "ingresos" || metProy === "gastos" ? D.flatMap((x) => [x.e, x.s]) : vals,   // ingresos y gastos, misma escala
       mx = Math.max(0, ...comun, md || 0, M28 ? M28.meta : 0) * 1.24, mn = Math.min(0, ...vals),   // r8: margen ×1,24
-      span = (mx - mn) || 1, z = H * mx / span, st = W / D.length, bw = Math.floor(st * .58);
+      // r33 · 1: en Ahorro con meses negativos, la misma escala que Ingresos y Gastos; el cero sube lo justo para lo negativo y su cifra (14 px);
+      // solo si así no cabe, se encoge Ahorro (como en Evolución)
+      ESC33 = R33.escalas33 && metProy === "ahorro" && mn < -0.5 ? (() => { const neg = -mn, pos = Math.max(0, ...vals), lab = 14; let k = H / (mx || 1);
+        if ((pos * 1.12 + neg) * k + 2 * lab > H) k = (H - 2 * lab) / (pos * 1.12 + neg); return {span: H / k, z: H - neg * k - lab}; })() : null,
+      span = ESC33 ? ESC33.span : (mx - mn) || 1, z = ESC33 ? ESC33.z : H * mx / span, st = W / D.length, bw = Math.floor(st * .58);
     let sv = "";
     // el mes elegido lleva la columna gris detrás (nada se atenúa); sólido = real, claro = previsto; el número encima de cada barra
     // columna gris del mes elegido: igual que en Reembolsos (todo el ancho del mes, arriba redondeada, abajo recta sobre la línea)
@@ -9344,6 +9360,7 @@ function hojaCat28(m, ed) {
         style: `background:${c};${c === st.col ? "box-shadow:0 0 0 2px var(--card),0 0 0 4px " + c : ""}${usados.has(c) && c !== st.col ? ";opacity:.25" : ""}`, onclick: () => { st.k = inp.value; st.col = c; pinta(); }}))),
       h("div", {class: "hcat28t"}, "Icono"),
       h("div", {class: "hcat28c hcat28ic"}, ICOS28.map((e) => h("button", {style: e === st.ico ? `background:${fondo}` : "", onclick: () => { st.k = inp.value; st.ico = e; pinta(); }}, e))),
+      R33.emoji33 ? filaEmoji33(st, fondo, inp, pinta) : null,
       ed ? h("div", {class: "hcat28c hcat28del", onclick: borrarCat}, "Eliminar categoría") : null,
       ed ? h("div", {class: "hcat28e", style: "color:var(--te)"}, (() => { const n = usadosCats28(ed.k); return n ? "Sus " + n + " movimientos pasan a «Otros»." : "No tiene movimientos."; })()) : null].filter(Boolean));
     traduce(hoja);
@@ -9690,6 +9707,37 @@ function alVolver31() {
 if (R31.pegar31) { document.addEventListener("visibilitychange", alVolver31); addEventListener("focus", alVolver31); addEventListener("pageshow", alVolver31); }
 EN_RE.unshift([/^Enlaza (.+) en Enable Banking \(Link accounts\) y vuelve a intentarlo\.$/, "Link $1 in Enable Banking (Link accounts) and try again."]);
 Object.assign(EN, {"Enlaza el banco en Enable Banking (Link accounts) y vuelve a intentarlo.": "Link the bank in Enable Banking (Link accounts) and try again."});
+// ================= r33 =================
+// 1 · Evolución: Ingresos, Gastos y Ahorro con la escala de su vista (Yo o Hogar), ya no compartida entre las dos (r28 · escHY)
+if (R33.escalas33) R28.escHY = false;
+// 2 · Evolución abre en el mes en curso y los 3 anteriores: al entrar en la pestaña o cambiar entre Yo y Hogar se olvida dónde se dejó
+// (volver de un detalle abierto desde la gráfica no cuenta: ahí se queda donde estaba)
+{ let ant33 = null; const p0 = pintar; pintar = function () { if (R33.evo4 && !pila.length) { const k = tab + "|" + (AJ.modo || "");
+    if (tab === "evolucion" && ant33 !== null && ant33 !== k && G7 && G7.sc) G7.sc = {}; ant33 = k; } return p0.apply(this, arguments); }; }
+// 3 y 4 · cadenas de supermercado y de comida rápida: su categoría es evidente (también en un viaje: un Mercadona en un viaje es súper)
+const SUPER33 = /\b(?:mercadona|lidl|carrefour|aldi|alcampo|eroski|consum|caprabo|bonpreu|condis|hipercor|supercor|ahorramas|gadis|froiz|el[ -]?arbol|bm supermercados|supermercados? dia|dia market|tesco|sainsbury'?s?|waitrose|asda|morrisons|ocado|iceland foods|co-?op food|whole foods|albert heijn|monoprix|franprix|intermarch[eé]|auchan|leclerc|rewe|edeka|kaufland|esselunga|pingo doce|continente|spar|covir[aá]n|londis|costcutter|nisa|budgens)\b|^dia\s*(?:%|market|supermercados?)?\s*$/i;
+const COMIDA33 = /\b(?:mc ?donald'?s?|burger king|kfc|starbucks|five guys|pret(?: a manger)?|subway|domino'?s|telepizza|pizza hut|papa john'?s|popeyes|taco bell|wendy'?s|tim hortons|costa coffee|caff[eè] nero|greggs|itsu|wagamama|nando'?s|shake shack|wingstop|chipotle|goiko|100 montaditos|foster'?s hollywood|vips|rodilla|pans ?& ?company|dunkin'?|krispy kreme|honest burgers|leon restaurants?)\b/i;
+function cadena33(m) { const t = (m.concepto || "").split(" | ")[0] + " " + nombreMov(m);
+  return SUPER33.test(t) ? "Supermercado" : COMIDA33.test(t) ? "Restaurantes, bares y cafés" : null; }
+// 6 · «Otro emoji»: cualquier emoji desde el teclado de emojis de iOS (escrito o pegado); solo uno
+const SEG33 = typeof Intl !== "undefined" && Intl.Segmenter ? new Intl.Segmenter(undefined, {granularity: "grapheme"}) : null;
+function emojiUnico33(t) { t = String(t || "").trim(); if (!t) return null;
+  const gs = SEG33 ? [...SEG33.segment(t)].map((x) => x.segment) : Array.from(t); if (gs.length !== 1) return null;
+  return /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20E3/u.test(gs[0]) ? gs[0] : null; }
+function filaEmoji33(st, fondo, inp, pinta) {
+  const propio = !ICOS28.includes(st.ico);
+  const campo = h("input", {class: "hcat28em", type: "text", value: propio ? st.ico : "", placeholder: "Elegir", enterkeyhint: "done", autocomplete: "off", autocorrect: "off", spellcheck: "false", "aria-label": "Otro emoji",
+    oninput: (e) => { const v = e.target.value, g = emojiUnico33(v) || (v ? emojiUnico33([...(SEG33 ? [...SEG33.segment(v.trim())].map((x) => x.segment) : Array.from(v.trim()))].pop()) : null);
+      const er = document.querySelector(".hcat28 .hcat28e");
+      if (!v.trim()) { if (er) er.textContent = ""; return; }
+      if (!g) { if (er) er.textContent = T("Solo un emoji."); return; }
+      if (er) er.textContent = ""; e.target.value = g; st.ico = g; st.k = inp.value;
+      const pre = document.querySelector(".hcat28 .hcat28i span"); if (pre) pre.textContent = g;
+      document.querySelectorAll(".hcat28 .hcat28ic button").forEach((b) => { b.style.background = ""; }); },
+    onblur: () => { if (emojiUnico33(campo.value)) pinta(); }});
+  return h("div", {class: "hcat28c hcat28row33", style: "margin-top:8px"}, h("span", {}, "Otro emoji"), campo);
+}
+EN["Otro emoji"] = "Other emoji"; EN["Elegir"] = "Choose"; EN["Solo un emoji."] = "Just one emoji.";
 //FIN-R7-JS
 if (ONB) BIENVENIDA.iniciar(); else { if (window.ONB_EVENTO) inicioBancoAj(); pintar(); }
 </script>

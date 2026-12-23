@@ -223,10 +223,17 @@ const REGLAS_GEN = [
 // recibos que se pagan cada mes (en una instalación nueva, la app los marca «Siempre fijo» una vez; se pueden quitar)
 const RE_RECIBO = palabras("netflix|spotify|disney\\+?|hbo|prime video|youtube premium|apple icloud|icloud|apple music|dazn|filmin|audible|movistar|vodafone|orange|yoigo|m[aá]sm[oó]vil|digi|jazztel|pepephone|lowi|simyo|o2|virgin media|sky|bt broadband|iberdrola|endesa|naturgy|holaluz|octopus energy|british gas|edf|ovo energy|thames water|gimnasio|gym|puregym|basic-?fit|david lloyd|anytime fitness|mcfit|holmes place");
 const RE_VIVIENDA = REGLAS_GEN[0][1];
+// r33 · CADENAS33: supermercados y comida rápida evidentes van siempre a su categoría, antes que cualquier otra regla (también las tuyas de
+// un viaje: un Mercadona en un viaje es súper, no viaje). Lo que cambias a mano en la app manda sobre esto. false = como antes
+const CADENAS33 = true;
+const SUPER33 = /\b(?:mercadona|lidl|carrefour|aldi|alcampo|eroski|consum|caprabo|bonpreu|condis|hipercor|supercor|ahorramas|gadis|froiz|el[ -]?arbol|bm supermercados|supermercados? dia|dia market|tesco|sainsbury'?s?|waitrose|asda|morrisons|ocado|iceland foods|co-?op food|whole foods|albert heijn|monoprix|franprix|intermarch[eé]|auchan|leclerc|rewe|edeka|kaufland|esselunga|pingo doce|continente|spar|covir[aá]n|londis|costcutter|nisa|budgens)\b|^dia\s*(?:%|market|supermercados?)?\s*$/i;
+const COMIDA33 = /\b(?:mc ?donald'?s?|burger king|kfc|starbucks|five guys|pret(?: a manger)?|subway|domino'?s|telepizza|pizza hut|papa john'?s|popeyes|taco bell|wendy'?s|tim hortons|costa coffee|caff[eè] nero|greggs|itsu|wagamama|nando'?s|shake shack|wingstop|chipotle|goiko|100 montaditos|foster'?s hollywood|vips|rodilla|pans ?& ?company|dunkin'?|krispy kreme|honest burgers|leon restaurants?)\b/i;
+const cadena33 = (texto) => { if (!CADENAS33) return null; const t = String(texto || ""); return SUPER33.test(t) ? "Supermercado" : COMIDA33.test(t) ? "Restaurantes, bares y cafés" : null; };
 function categoria(texto, cfg) {
   const gen = !!(cfg && cfg.reglas_genericas === true);
   // instalaciones nuevas: un cambio de divisa, tu hucha o tu inversión no son de ninguna categoría («Exchanged to GBP» no es Transporte)
   if (gen && internoTexto(texto)) return "Otros";
+  { const c = cadena33(texto); if (c) return c; }
   for (const [n, re] of reglasCat(cfg)) if (re.test(texto)) return n;
   // «Bizum purchase at: COMERCIO» es una compra en un comercio, no un pago a una persona (solo en las instalaciones nuevas)
   if (PERSONAS.test(texto) && !(gen && /bizum purchase at/i.test(texto))) return "Pagos a personas (Bizum/transfer.)";
@@ -1014,6 +1021,7 @@ function construir(env, estadoAct) {
     // pareja o un amigo, un Bizum…: entra como ingreso y queda como propuesta («¿Es una devolución?») hasta que la aceptas en Revisión
     if (estricto && m.id.includes(":") && m.auto === "neteo") { m.sug = "neteo"; m.sug_motivo = m.motivo; m.auto = "ingreso"; m.motivo = "ingreso"; }
     if (m.id.includes(":") && m.signo === "D" && (m.categoria == null || m.categoria === "Otros")) m.categoria = categoria(m.concepto || "", cfg);
+    else if (CADENAS33 && m.signo === "D") { const c = cadena33(m.concepto); if (c && m.categoria !== c) m.categoria = c; }   // r33 · lo ya guardado también
   }
   if (noUsar.size) for (let i = movs.length - 1; i >= 0; i--) if (noUsar.has(movs[i].cid)) movs.splice(i, 1);
   const ult = estadoAct || env.leer("ultimo.json", {});
@@ -2454,7 +2462,7 @@ async function hogarOrden(fs, H, q) {
   if (q.o === "visto") return hogarAvisoVisto(fs, q.av, q.ses);   // r26 · D-2: el aviso ya se ha visto en Evolución
   return {ok: false, motivo: "otro"};
 }
-module.exports = {canalDe32: () => canal32(), fijarInstancia, instancia: () => Object.assign({}, INST), historicoSaldos, reconstruirSaldos, fotosDemo, opcWidget, PALETA_WIDGET, CAT_WIDGET, renovarCuentas, infoCuentas, reglasCat, migrarRevolut, completarHistorico, actualizar, construir, calcular, convertidor, clasificar, categoria, claveRSA, firmar, tokenJWT, sha256, b64url, utf8, hex,
+module.exports = {cadena33, canalDe32: () => canal32(), fijarInstancia, instancia: () => Object.assign({}, INST), historicoSaldos, reconstruirSaldos, fotosDemo, opcWidget, PALETA_WIDGET, CAT_WIDGET, renovarCuentas, infoCuentas, reglasCat, migrarRevolut, completarHistorico, actualizar, construir, calcular, convertidor, clasificar, categoria, claveRSA, firmar, tokenJWT, sha256, b64url, utf8, hex,
   entornoScriptable, actualizarDesdeIphone, escribirSiCambia, bajarLoQueFalta, guardarMovs, conHora, textoTiempos, OTRO_EQUIPO, discoScriptable,
   modoInicio, limpiaAlta29, generarDemo, movimientosDemo, textoDiagnostico, incompletos, descargaCuenta, httpSimulado, entornoMemoria, simBancos, simClave, simCuentas, simFallo, uidDe, UUID_RE, atender, modoDe, rutasDatos, guardarWidgetFs, descargarSimulado,
   INST, RUTA, URL_PUENTE, leerVuelta, motivoEB, llamarEB, cuentasDeSesion, misBancos,
