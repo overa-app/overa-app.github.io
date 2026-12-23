@@ -761,7 +761,12 @@ var R37b = {
   reemb37b: true,     // 3 · en el mes (Revisión), «Reembolsos» solo si ese mes hay algo marcado como reembolsable
   mes37b: true,       // 4 · al entrar en la pestaña Mes (desde otra pestaña o al volver a la app), el mes actual; desde un enlace a un mes concreto, ese mes
 };
-const VERSION = "Overa 2026.12.23-6";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
+var R38 = {
+  obj38: true,        // 1 · Objetivos completos: «Fijar un objetivo» en la tarjeta de botones (M3a), su tarjeta solo si hay; hoja con Empieza + Dura/Hasta (M4a, rueda M4b); barrita J2a y una sola línea (lo máximo al mes si vas bien; si no, lo que necesitas)
+  hogar38: true,      // 1 · Objetivos del hogar (L3): «Del hogar» con los totales del hogar; propuesta y aprobación por el relevo cifrado de Hogar; barra con lo de cada uno; en Yo, un resumen
+  prev38: true,       // 2 · «Previstos» como desglose (M1-0 + M1d + N1a): una sola fila en Proyección; la página con «Al mes, previsto» y la lista por categorías con 12 barritas; «Tus cifras» pasa a AJ.viene
+};
+const VERSION = "Overa 2026.12.24-1";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
 // Orden dentro de un mismo día (el banco solo manda la fecha): 1) la hora, si la hay; 2) en Revolut, su identificador,
 // que crece con el tiempo (comprobado: nunca contradice las fechas); 3) cuándo apareció al actualizar («visto»):
 // si refrescas y salen 2 nuevos, esos van por encima de los que ya estaban.
@@ -4937,12 +4942,13 @@ function vProyeccion(modo) {
   // solo el gráfico; el detalle, en botones debajo
   const boton = (t, fn) => h("div", {class: "row", style: "color:var(--ac)", onclick: fn}, h("span", {style: "flex:1"}, t), h("span", {class: "chev"}, "›"));
   const out = [grafProy(V, filas, ini, ya, hgP && hgP.hg),
-    h("div", {class: "card", style: "padding:0 14px;margin-top:14px"}, boton("Ver todos los meses", () => abrir(hgP ? {t: "proytabla", hogar: 1} : {t: "proytabla"})),
-      boton("Tus cifras", () => abrir({t: "proyaj"})),
-      R36.viene36 ? h("div", {class: "row", style: "color:var(--ac)", onclick: () => abrir({t: "viene36", hg: hgP ? 1 : 0})}, h("span", {style: "flex:1"}, R37.previstos37 ? "Previstos" : "Lo que viene"),
-        h("span", {class: "mu", style: "margin-right:6px"}, String(vieneDe36(!!hgP).filter((x) => !x.off).length)), h("span", {class: "chev"}, "›")) : null),
+    h("div", {class: "card", style: "padding:0 14px;margin-top:14px"}, R38.prev38 ? filaPrev38(!!hgP) : null, R38.prev38 ? null : boton("Ver todos los meses", () => abrir(hgP ? {t: "proytabla", hogar: 1} : {t: "proytabla"})),
+      R38.prev38 ? null : boton("Tus cifras", () => abrir({t: "proyaj"})),
+      !R38.prev38 && R36.viene36 ? h("div", {class: "row", style: "color:var(--ac)", onclick: () => abrir({t: "viene36", hg: hgP ? 1 : 0})}, h("span", {style: "flex:1"}, R37.previstos37 ? "Previstos" : "Lo que viene"),
+        h("span", {class: "mu", style: "margin-right:6px"}, String(vieneDe36(!!hgP).filter((x) => !x.off).length)), h("span", {class: "chev"}, "›")) : null,
+      R38.obj38 && V === "global" ? boton("Fijar un objetivo", () => hoja38(null, hgP ? "hogar" : "mio")) : null),
     ...(hgP ? hgP.notas : []),
-    ...(R36.obj36 && !hgP && V === "global" ? seccionObj36() : []),
+    ...(R38.obj38 ? (V === "global" ? seccion38(!!hgP) : []) : R36.obj36 && !hgP && V === "global" ? seccionObj36() : []),
     // lo que aún está a medias, como una nota al pie (r34 · C: ya no)
     R34.proy34 ? null : h("div", {class: "sm mu", style: "margin:22px 8px 0;line-height:1.45"}, "Estamos preparando más cosas para la próxima versión. ",
       h("span", {style: "color:var(--ac);cursor:pointer", onclick: () => abrir({t: "extras"})}, "Echar un vistazo ›"))].filter(Boolean);
@@ -8592,7 +8598,7 @@ function totalesMios24() {
   const G = yo(gastosHogar20("global").series), V = yo(gastosHogar20("variables").series), F = yo(gastosHogar20("fijos").series);
   const I = yo(ingresosHogar20().series), S = yo(saldosHogar20().series);
   for (const mm of ms) meses[mm] = {gastos: G[mm] || 0, variables: V[mm] || 0, fijos: F[mm] || 0, ingresos: I[mm] || 0, ...(mm in S ? {saldo: S[mm]} : {})};
-  return {nombre: nomYo20() || "", moneda: MON, meses, ...(R27.co1 && marcasCo127().length ? {marcas: marcasCo127()} : {}), ...(R27.pk1 ? (R30.colores30 ? {color: colores30(HOGAR_EST24 && HOGAR_EST24.rol === "B" ? "B" : "A").yo, color_fijo: COLS_HG27.includes(AJ.color_hogar), color_ts: COLS_HG27.includes(AJ.color_hogar) ? +AJ.color_hogar_ts || 1 : 0}
+  return {nombre: nomYo20() || "", moneda: MON, meses, ...(R38.hogar38 ? pubHg38() : {}), ...(R27.co1 && marcasCo127().length ? {marcas: marcasCo127()} : {}), ...(R27.pk1 ? (R30.colores30 ? {color: colores30(HOGAR_EST24 && HOGAR_EST24.rol === "B" ? "B" : "A").yo, color_fijo: COLS_HG27.includes(AJ.color_hogar), color_ts: COLS_HG27.includes(AJ.color_hogar) ? +AJ.color_hogar_ts || 1 : 0}
       : {color: COLS_HG27.includes(AJ.color_hogar) ? AJ.color_hogar : DEF_HG27[HOGAR_EST24 && HOGAR_EST24.rol === "B" ? "B" : "A"]}) : {})};
 }
 let SUBIDO24 = "", T_SUB24 = null;
@@ -9998,6 +10004,10 @@ function estima35(quien) {
   // 3 · lo habitual del variable: mediana de los meses cerrados sin lo recurrente ni lo excepcional
   const varMeses = varC((m) => !exc.has(m.id) && !recK.has("gasto|" + comercio(m)));
   const varMes = Math.max(0, mediana35(varMeses));
+  // r38 · 2: lo habitual repartido por categoría, según lo que pesa cada una en esos meses (suma exactamente varMes)
+  const varCat = {}; if (R38.prev38) { const tc = {}; let T = 0;
+    for (const m of varMov) { if (!setC.has(mesDe(m)) || exc.has(m.id) || recK.has("gasto|" + comercio(m))) continue; const k = fusionaCat(catDe(m)), v = coste(m); tc[k] = (tc[k] || 0) + v; T += v; }
+    if (T > 0.5) for (const k of Object.keys(tc)) varCat[k] = varMes * tc[k] / T; else if (varMes > 0) varCat.Otros = varMes; }
   // 4 · las correcciones y lo añadido (AJ.viene)
   const vien = Array.isArray(AJ.viene) ? AJ.viene : [];
   const lista = items.map((x) => { const c = vien.find((v) => v.id === x.id); return c ? Object.assign({}, x, c, {auto: 1}) : Object.assign({auto: 1}, x); })
@@ -10005,23 +10015,27 @@ function estima35(quien) {
   const tramo = (t, mm) => { if (!(+t.importe > 0)) return 0; if (t.desde && mm < t.desde) return 0; if (t.hasta && mm > t.hasta) return 0;
     if (t.freq === "una") return t.mes === mm ? +t.importe : 0; if (t.freq === "año") return mm.slice(5) === String(t.mes || "").slice(-2) ? +t.importe : 0; return +t.importe; };
   const cae = (x, mm) => x.off ? 0 : Array.isArray(x.tramos) ? x.tramos.reduce((a, t) => a + tramo(t, mm), 0) : tramo(x, mm);
+  const ov38 = R38.prev38 ? lista.filter((x) => String(x.id || "").startsWith("var:")).reduce((a, x) => a + (varCat[x.id.slice(4)] || 0), 0) : 0;   // r38: lo habitual que has cambiado tú
+  const T38 = R38.prev38 && quien === "yo" ? lista.find((x) => x.todo && !x.off) : null;   // r38: «Gasto al mes» de Tus cifras (todo el gasto)
   const yaLlego = (x) => x.k && G.has(x.k) && G.get(x.k).movs.some((m) => mesDe(m) === MES_HOY);
   const p = AJ.proy || {};
   const ingFijo = conIng && !!AJ.proy && !AJ.proy.ingresoAuto;   // «Ingreso al mes» puesto a mano en Tus cifras
-  const gasFijo = quien === "yo" && !!p.gastoManual;
+  const gasFijo = quien === "yo" && (!!p.gastoManual || !!T38);
   const mesFut = (mm) => { let e = 0, s = 0; for (const x of lista) { const v = cae(x, mm); if (x.tipo === "ingreso") e += v; else s += v; }
     if (ingFijo) e = mm <= (p.ingresoHasta || FIN_PROY) ? +p.ingreso || 0 : 0;
-    s = gasFijo ? +p.gasto || 0 : s + varMes;
+    s = gasFijo ? (T38 ? cae(T38, mm) : +p.gasto || 0) : s + varMes - ov38;
     return {e: conIng ? e : 0, s}; };
   // mes en curso: lo que falta
   const ahora = MOVS.filter((m) => incl(m) && mesDe(m) === MES_HOY);
   const yaE = conIng ? ahora.filter((m) => clas(m) === "ingreso").reduce((a, m) => a + eurNeto(m), 0) : 0;
-  let rE = 0, rS = 0; for (const x of lista) { const v = cae(x, MES_HOY); if (!v || yaLlego(x)) continue; if (x.tipo === "ingreso") rE += v; else rS += v; }
+  let rE = 0, rS = 0; for (const x of lista) { const v = cae(x, MES_HOY); if (!v || yaLlego(x)) continue;
+    if (R38.prev38 && x.neto && x.tipo === "ingreso") { rE += Math.max(0, v - yaE); continue; } if (R38.prev38 && String(x.id || "").startsWith("var:")) { rS += v * resta; continue; }
+    if (x.tipo === "ingreso") rE += v; else rS += v; }
   if (ingFijo) rE = MES_HOY <= (p.ingresoHasta || FIN_PROY) ? Math.max(0, (+p.ingreso || 0) - yaE) : 0;
-  rS = gasFijo ? (+p.gasto || 0) * resta : rS + varMes * resta;
+  rS = gasFijo ? (T38 ? cae(T38, MES_HOY) : +p.gasto || 0) * resta : rS + (varMes - ov38) * resta;
   const m1 = mesMas(MES_HOY, 1), deMes = (x) => Array.isArray(x.tramos) ? cae(x, m1) : !x.off && x.freq === "mes" ? +x.importe || 0 : 0;   // un mes normal (el que viene)
-  const tipico = {e: lista.filter((x) => x.tipo === "ingreso").reduce((a, x) => a + deMes(x), 0), s: varMes + lista.filter((x) => x.tipo !== "ingreso").reduce((a, x) => a + deMes(x), 0)};
-  return (EST35[quien] = {lista, varMes, varMeses, meses: C, exc: [...exc], mes: mesFut, resto: {e: conIng ? rE : 0, s: rS}, tipico, ingFijo, gasFijo});
+  const tipico = {e: lista.filter((x) => x.tipo === "ingreso").reduce((a, x) => a + deMes(x), 0), s: varMes - ov38 + lista.filter((x) => x.tipo !== "ingreso" && !x.todo).reduce((a, x) => a + deMes(x), 0)};
+  return (EST35[quien] = {lista, varMes, varCat, ov38, varMeses, meses: C, exc: [...exc], mes: mesFut, resto: {e: conIng ? rE : 0, s: rS}, tipico, ingFijo, gasFijo});
 }
 const TIPOS_OBJ35 = ["ahorro", "gasto", "gasto_cat", "ingresos"];
 const objetivos35 = () => (Array.isArray(AJ.objetivos) ? AJ.objetivos : []).filter((o) => o && TIPOS_OBJ35.includes(o.tipo) && +o.importe > 0 && (o.tipo !== "gasto_cat" || o.cat))
@@ -10249,7 +10263,7 @@ function hojaViene36(x, hg) {
     AJ.viene = Array.isArray(AJ.viene) ? AJ.viene : [];
     const tramos = st.tramos.map((t) => ({importe: Math.round(+t.importe / f * 100) / 100, freq: t.freq || "mes", desde: t.desde || null, hasta: t.hasta || null, mes: t.mes || null}));
     if (nuevo) AJ.viene.push({id: "man:" + Date.now().toString(36), nombre: st.nombre, tipo: st.tipo, tramos, conj: hg ? 1 : undefined});
-    else { const i = AJ.viene.findIndex((v) => v.id === x.id), o = {id: x.id, nombre: x.nombre, tipo: x.tipo, tramos, off: st.off ? 1 : undefined, conj: x.conj};
+    else { const i = AJ.viene.findIndex((v) => v.id === x.id), o = {id: x.id, nombre: x.nombre, tipo: x.tipo, tramos, off: st.off ? 1 : undefined, conj: x.conj, ...(x.neto ? {neto: 1} : {}), ...(x.todo ? {todo: 1} : {})};
       if (i >= 0) AJ.viene[i] = o; else AJ.viene.push(o); }
     EST35 = {}; cerrar(); guardar(); pintar();
   }
@@ -10502,7 +10516,7 @@ function hojaViene37(x, hg) {
       h("div", {class: "hcat28b"}, h("button", {class: "link", onclick: cerrar}, "Cancelar"), h("b", {style: "max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"}, nuevo ? "Añadir" : st.nombre),
         h("button", {class: "link", style: "font-weight:600", onclick: ok}, "OK")),
       x ? h("div", {class: "hv37h"}, icoViene36(x), h("div", {class: "tx"}, h("div", {class: "t1", style: "font-weight:600"}, x.nombre), h("div", {class: "t2", style: "color:var(--te)"},
-        (x.tipo === "ingreso" ? "Ingreso" : "Gasto") + " · " + (String(x.id || "").startsWith("auto:") ? "detectado en tus movimientos" : "añadido por ti")))) : null,
+        (x.tipo === "ingreso" ? "Ingreso" : "Gasto") + " · " + (String(x.id || "").startsWith("auto:") ? "detectado en tus movimientos" : R38.prev38 && String(x.id || "").startsWith("var:") ? "lo habitual de esta categoría" : "añadido por ti")))) : null,
       nuevo ? h("div", {class: "hcat28c"}, nm) : null,
       nuevo ? h("div", {class: "hcat28c", style: "margin-top:12px"}, h("div", {class: "frow", style: "border-top:0"}, h("span", {class: "fl", style: "flex:1"}, "Es"),
         h("div", {class: "seg segp"}, [["gasto", "Gasto"], ["ingreso", "Ingreso"]].map(([k, t]) => h("button", {class: st.tipo === k ? "on" : "", onclick: () => { st.nombre = nm.value; st.tipo = k; pinta(); }}, t))))) : null,
@@ -10532,7 +10546,7 @@ function hojaViene37(x, hg) {
     AJ.viene = Array.isArray(AJ.viene) ? AJ.viene : [];
     const tramos = aTramos37(ms, st.vals.map((v) => v / f));
     if (nuevo) AJ.viene.push({id: "man:" + Date.now().toString(36), nombre: st.nombre, tipo: st.tipo, tramos, conj: hg ? 1 : undefined});
-    else { const i = AJ.viene.findIndex((v) => v.id === x.id), o = {id: x.id, nombre: x.nombre, tipo: x.tipo, tramos, off: st.off ? 1 : undefined, conj: x.conj};
+    else { const i = AJ.viene.findIndex((v) => v.id === x.id), o = {id: x.id, nombre: x.nombre, tipo: x.tipo, tramos, off: st.off ? 1 : undefined, conj: x.conj, ...(x.neto ? {neto: 1} : {}), ...(x.todo ? {todo: 1} : {})};
       if (i >= 0) AJ.viene[i] = o; else AJ.viene.push(o); }
     EST35 = {}; cerrar(); guardar(); pintar();
   }
@@ -10560,9 +10574,9 @@ function split37(mm) {
   const far = farSet35(), E = estima35("yo"), dm = diasMes(MES_HOY), resta = (dm - hoy.getDate()) / dm;
   const real = (m) => { let v = 0, fj = 0; for (const x of MOVS) { if (mesDe(x) !== m || far.has(x.cid)) continue; const c = coste(x); if (!c) continue; if (clas(x) === "fijo") fj += c; else v += c; } return {v, f: fj}; };
   const fut = (m, parte) => { if (E.gasFijo) return {v: (+AJ.proy.gasto || 0) * parte, f: 0};
-    let fj = 0; for (const x of E.lista) { if (x.tipo === "ingreso") continue; const v = valorMes37(x, m); if (!v) continue;
-      if (m === MES_HOY && x.k && MOVS.some((q) => mesDe(q) === MES_HOY && !far.has(q.cid) && ("gasto|" + comercio(q)) === x.k)) continue; fj += v; }
-    return {v: E.varMes * parte, f: fj}; };
+    let fj = 0, va = 0; for (const x of E.lista) { if (x.tipo === "ingreso") continue; const v = valorMes37(x, m); if (!v) continue;
+      if (m === MES_HOY && x.k && MOVS.some((q) => mesDe(q) === MES_HOY && !far.has(q.cid) && ("gasto|" + comercio(q)) === x.k)) continue; if (R38.prev38 && String(x.id || "").startsWith("var:")) va += v; else fj += v; }
+    return {v: (E.varMes - (E.ov38 || 0)) * parte + va * (m === MES_HOY ? parte : 1), f: fj}; };
   if (mm < MES_HOY) return real(mm);
   if (mm === MES_HOY) { const a = real(mm), b = fut(mm, resta); return {v: a.v + b.v, f: a.f + b.f}; }
   return fut(mm, 1);
@@ -10605,6 +10619,463 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
     if (R37b.mes37b && tab !== tab37) { if (tab === "mes" && !pila.length && mes === mesSal37) mes = MES_HOY; mesSal37 = mes; tab37 = tab; }
     else if (tab === tab37) mesSal37 = mes;
     return p0.apply(this, arguments); }; }
+// ================= r38 =================
+// ================= r38 · 1 · Objetivos completos =================
+// · Sin sección fija: la fila «Fijar un objetivo» va en la tarjeta de botones de Proyección (M3a); la tarjeta de objetivos sale solo si hay.
+// · Hoja (M4a + rueda M4b): De (Mío / Del hogar), Sobre, Llegar a / No pasar de, Cantidad, Empieza (mes y año) y Termina (Dura N meses /
+//   Hasta un mes). Sin «cada mes». Los del hogar, sobre los TOTALES del hogar (como la vista Hogar): ahorro, gasto total o ingresos.
+// · Cada objetivo: la barrita J2a y UNA línea: si vas bien, lo máximo que te puedes permitir al mes; si no, lo que necesitas al mes.
+// · Del hogar (L3): se propone; queda pendiente hasta que la otra persona del hogar lo aprueba (o lo cambia: contrapropuesta). Activo
+//   cuando los dos lo han aprobado; un cambio vuelve a pedir aprobación y mientras sigue contando el anterior. Viaja en el paquete cifrado
+//   de Hogar (campo «objetivos»): un móvil sin actualizar no lo manda ni lo lee, y lo que manda él se sigue leyendo igual.
+//   AJ.objHg38 = {id: {p: propuesta (null = quitarlo), pt: su hora, pr: "A"|"B" quién, ok: hora de la propuesta que apruebo yo,
+//   sus: la que aprueba la otra persona, v: el objetivo vigente (null = ninguno), vt: su hora}}
+// · Solo en Proyección: en Yo, los tuyos y un resumen de los del hogar; en Hogar, los del hogar.
+const ROL38 = () => { try { return HOGAR_EST24 && HOGAR_EST24.rol === "B" ? "B" : "A"; } catch (e) { return "A"; } };
+const vinc38 = () => { try { return !!(HOGAR20 && !HOGAR20.ficticio && HOGAR_EST24 && HOGAR_EST24.vinculado); } catch (e) { return false; } };
+const hayHg38 = () => R38.hogar38 && !!HOGAR20;
+const MM38 = /^\d{4}-\d\d$/;
+function def38(d) {
+  if (!d || typeof d !== "object" || !["ahorro", "gasto", "ingresos"].includes(d.tipo)) return null;
+  const imp = Math.round(+d.importe); if (!(imp > 0 && imp < 1e9) || !MM38.test(d.desde || "") || !MM38.test(d.hasta || "") || d.hasta < d.desde) return null;
+  return {tipo: d.tipo, modo: d.modo === "max" ? "max" : "llegar", importe: imp, desde: d.desde, hasta: d.hasta, term: d.term === "hasta" ? "hasta" : "dura"};
+}
+const S38 = () => AJ.objHg38 && typeof AJ.objHg38 === "object" && !Array.isArray(AJ.objHg38) ? AJ.objHg38 : (AJ.objHg38 = {});
+function resuelve38(st) {
+  if (st.pt && st.ok === st.pt && st.sus === st.pt && (st.vt || 0) < st.pt) { st.v = st.p ? Object.assign({}, st.p) : null; st.vt = st.pt; return true; }
+  return false;
+}
+// lo que se manda (dentro de los totales de Hogar)
+function pubHg38() {
+  const L = Object.entries(S38()).filter(([id, s]) => s && /^[a-z0-9]{4,24}$/.test(id) && (s.pt || s.vt))
+    .sort((a, b) => Math.max(b[1].pt || 0, b[1].vt || 0) - Math.max(a[1].pt || 0, a[1].vt || 0)).slice(0, 30)
+    .map(([id, s]) => ({id, p: s.p || null, pt: s.pt || 0, pr: s.pr === "B" ? "B" : "A", ok: s.ok || 0, v: s.v || null, vt: s.vt || 0}));
+  return L.length ? {objetivos: L} : {};
+}
+// lo que llega de la otra persona: la propuesta más nueva manda; su aprobación; el vigente más nuevo
+let ULT38 = null;
+function mezcla38() {
+  if (!R38.hogar38 || !HOGAR20) return false;
+  const L = Array.isArray(HOGAR20.objetivos) ? HOGAR20.objetivos : [], S = S38(); let cambio = false;
+  for (const e of L) {
+    if (!e || !/^[a-z0-9]{4,24}$/.test(e.id || "")) continue;
+    const st = Object.assign({}, S[e.id] || {}), antes = JSON.stringify(S[e.id] || {});
+    if (+e.pt > (st.pt || 0)) { st.p = def38(e.p); st.pt = +e.pt; st.pr = e.pr === "B" ? "B" : "A"; }
+    if (typeof e.ok === "number") st.sus = e.ok;
+    if (+e.vt > (st.vt || 0)) { st.v = def38(e.v); st.vt = +e.vt; }
+    resuelve38(st);
+    if (JSON.stringify(st) !== antes) { S[e.id] = st; cambio = true; }
+  }
+  if (cambio) setTimeout(() => guardar(), 0);
+  return cambio;
+}
+function estadoHg38(id) {
+  const s = S38()[id]; if (!s) return null; const pend = (s.pt || 0) > (s.vt || 0);
+  return {id, s, activo: s.v || null, pend, mia: pend && s.ok === s.pt, suya: pend && s.ok !== s.pt, prop: s.p || null};
+}
+const listaHg38 = () => Object.keys(S38()).sort().map(estadoHg38).filter((e) => e && (e.activo || (e.pend && e.prop)));
+function proponer38(id, d) {
+  const st = S38()[id] || (S38()[id] = {}), t = Math.max(Date.now(), (st.pt || 0) + 1, (st.vt || 0) + 1);
+  st.p = d ? Object.assign({}, d) : null; st.pt = t; st.pr = ROL38(); st.ok = t;
+  if (!vinc38()) st.sus = t;   // hogar de ejemplo: no hay a quién esperar
+  resuelve38(st); guardar(); pintar();
+}
+function aprobar38(id) { const st = S38()[id]; if (!st || !st.pt) return; st.ok = st.pt; resuelve38(st); guardar(); pintar(); }
+// ---- periodo: Empieza + Dura N meses / Hasta
+const largo38 = (mm) => nomMes(mm) + " " + mm.slice(0, 4);
+const corto38 = (mm) => corto(mm) + " " + mm.slice(0, 4);
+function txtPer38(ini, fin) {
+  if (ini.slice(5) === "01" && fin === ini.slice(0, 4) + "-12") return "en " + ini.slice(0, 4);
+  if (ini <= MES_HOY) return "hasta " + mesCorto36(fin);
+  return corto38(ini) + " – " + corto38(fin);
+}
+{ const p0 = periodoObj36; periodoObj36 = function (o) {
+    if (R38.obj38 && o && o.periodo === "r38" && MM38.test(o.desde || "") && MM38.test(o.hasta || "")) return {ini: o.desde, fin: o.hasta, txt: txtPer38(o.desde, o.hasta)};
+    return p0.apply(this, arguments); }; }
+// ---- el hogar: lo hecho por cada uno (tú, la cuenta conjunta y la otra persona del hogar) y lo previsto (la proyección de Hogar)
+function calcHg38(d) {
+  const ms = mesesHasta(d.desde, d.hasta), G = gastosHogar20("global").series, I = ingresosHogar20().series;
+  const sv = (S, k, mm) => { const s = S.find((x) => x.k === k); return (s && s.vals[mm]) || 0; };
+  const val = (e, s) => d.tipo === "ahorro" ? e - s : d.tipo === "gasto" ? s : e;
+  let P = null; try { P = proyeccionHogar20(); } catch (e) { console.error(e); }
+  const fut = (mm) => { if (!P || !P.filas.length) return 0; const f = P.filas.find((x) => x.mm === mm) || P.filas[P.filas.length - 1]; return val(f.vida.e, f.vida.s); };
+  const dm = diasMes(MES_HOY), resta = (dm - hoy.getDate()) / dm, pz = {yo: 0, con: 0, par: 0};
+  let hecho = 0, prev = 0, trans = 0;
+  for (const mm of ms) {
+    if (mm <= MES_HOY) { let h0 = 0; for (const k of ["yo", "con", "par"]) { const v = val(sv(I, k, mm), sv(G, k, mm)); pz[k] += v; h0 += v; }
+      hecho += h0; prev += h0 + (mm === MES_HOY ? fut(MES_HOY) : 0); trans += mm === MES_HOY ? 1 - resta : 1; continue; }
+    prev += fut(mm);
+  }
+  return {P: {ini: d.desde, fin: d.hasta, txt: txtPer38(d.desde, d.hasta)}, hecho, prev, pz, hoyObj: d.importe * Math.max(0, Math.min(1, ms.length ? trans / ms.length : 0)), empezado: d.desde <= MES_HOY, n: ms.length};
+}
+// ---- la línea de debajo: si vas bien, lo máximo; si no, lo que necesitas (al mes, en los meses que quedan, el en curso incluido)
+function linea38(o, c, pl) {
+  const ms = mesesHasta(c.P.ini, c.P.fin), rest = ms.filter((mm) => mm >= MES_HOY).length, max = o.modo === "max";
+  const verbo = {ahorro: "ahorrar", gasto: "gastar", gasto_cat: "gastar", ingresos: "ingresar"}[o.tipo] || "gastar";
+  const e = (v) => miles(Math.round(v)) + " " + MS, falta = o.importe - c.hecho;
+  if (!rest) return max ? (falta >= 0 ? "Conseguido" : (pl ? "Os pasasteis " : "Te pasaste ") + e(-falta)) : (falta <= 0 ? "Conseguido" : (pl ? "Os faltaron " : "Te faltaron ") + e(falta));
+  if (max && falta < 0) return (pl ? "Ya os habéis pasado " : "Ya te has pasado ") + e(-falta);
+  if (!max && falta <= 0) return pl ? "Ya habéis llegado" : "Ya has llegado";
+  const pm = e(falta / rest) + "/mes", bien = max ? c.prev <= o.importe + 0.5 : c.prev >= o.importe - 0.5;
+  if (max) return bien ? (pl ? "Podéis " : "Puedes ") + verbo + " hasta " + pm : "Para llegar, " + verbo.slice(0, -1) + (pl ? "d" : "") + " como mucho " + pm;
+  return bien ? (pl ? "Os basta con " : "Te basta con ") + verbo + " " + pm : (pl ? "Necesitáis " : "Necesitas ") + verbo + " " + pm;
+}
+const icoHg38 = () => h("span", {class: "ic", style: "background:" + (temaOscuro() ? "#3A3550" : "#ECE8F8")}, "🏠");
+const nomHg38 = (d) => ({ahorro: "Ahorro del hogar", gasto: "Gasto del hogar", ingresos: "Ingresos del hogar"})[d.tipo] || "Del hogar";
+// la barrita (J2a): lo hecho macizo (en el hogar, un trozo por persona con su color), lo previsto en contorno, hoy y el objetivo
+function barra38(o, c, hg, mini) {
+  const tope = Math.max(o.importe, c.prev, c.hecho, 1) * 1.04, pc = (v) => Math.max(0, Math.min(100, v / tope * 100));
+  const h0 = Math.max(0, c.hecho), p0 = Math.max(h0, c.prev), col = hg ? "#AEAEB2" : colObj36(o);
+  let hecho;
+  if (hg) { const C = COL20(), tr = ["yo", "con", "par"].map((k) => [k, Math.max(0, c.pz[k])]), tot = tr.reduce((a, x) => a + x[1], 0) || 1; let x0 = 0;
+    hecho = tr.filter((x) => x[1] > 0).map(([k, v], i) => { const w = pc(h0) * v / tot, el = h("i", {class: "hc hc38" + (i ? "" : " p0"), style: `left:${x0}%;width:${w}%;background:${C[k]}`}); x0 += w; return el; }); }
+  else hecho = [h("i", {class: "hc", style: `width:${pc(h0)}%;background:${col}`})];
+  return h("div", {class: "ob36b" + (mini ? " ob38m" : "")}, h("i", {class: "pv", style: `left:${pc(h0)}%;width:${pc(p0) - pc(h0)}%;border-color:${col}`}), ...hecho,
+    c.empezado && !mini ? h("i", {class: "hoy", style: `left:${pc(c.hoyObj)}%`}) : null, h("i", {class: "obj", style: `left:${pc(o.importe)}%`}));
+}
+const cifra38 = (c, o) => h("span", {class: "ob38n"}, h("b", {}, miles(Math.round(c.hecho))), " / " + miles(o.importe) + " " + MS);
+function tarjeta38(o, c, x) {   // x: {hg, onclick, extra}
+  return h("div", {class: "ob36", onclick: x.onclick},
+    h("div", {class: "ob36h"}, x.hg ? icoHg38() : icoObj36(o), h("div", {class: "tx", style: "flex:1;min-width:0"}, h("div", {class: "t1", style: "font-weight:600"}, tituloObj36(o)), h("div", {class: "t2", style: "color:var(--te)"}, c.P.txt)), cifra38(c, o)),
+    barra38(o, c, x.hg), h("div", {class: "ob36t"}, linea38(o, c, x.hg)), x.extra ? h("div", {class: "ob36t ob38x"}, x.extra) : null);
+}
+// pendiente, en tu móvil: gris, «Pendiente» y «Esperando a la otra persona del hogar»
+function pendiente38(d, onclick) {
+  return h("div", {class: "ob36 ob38g", onclick},
+    h("div", {class: "ob36h"}, icoHg38(), h("div", {class: "tx", style: "flex:1;min-width:0"}, h("div", {class: "t1", style: "font-weight:600"}, tituloObj36(d)), h("div", {class: "t2", style: "color:var(--te)"}, txtPer38(d.desde, d.hasta))),
+      h("span", {class: "ob38pill"}, "Pendiente")),
+    h("div", {class: "ob36b"}, h("i", {class: "obj", style: "left:96%"})), h("div", {class: "ob36t"}, "Esperando a la otra persona del hogar"));
+}
+// lo que te propone la otra persona: «Aprobar» / «Cambiar» (si es quitarlo: «Aprobar» / «Mantener»)
+function propuesta38(e) {
+  const d = e.prop, quitar = !d, n = d ? mesesHasta(d.desde, d.hasta).length : 0;
+  const sub = d ? txtPer38(d.desde, d.hasta) + (n > 1 ? " · " + miles(Math.round(d.importe / n)) + " " + MS + " al mes entre los dos" : "") : txtPer38(e.activo.desde, e.activo.hasta);
+  return h("div", {class: "ob36 ob38p"}, h("div", {class: "ob38c"}, "Propuesta del hogar"),
+    h("div", {class: "ob36h"}, icoHg38(), h("div", {class: "tx", style: "flex:1;min-width:0"}, h("div", {class: "t1", style: "font-weight:600"}, quitar ? "Quitar: " + tituloObj36(e.activo) : tituloObj36(d)), h("div", {class: "t2", style: "color:var(--te)"}, sub))),
+    h("div", {class: "ob38bt"}, h("button", {class: "ob38a", onclick: (ev) => { ev.stopPropagation(); aprobar38(e.id); }}, "Aprobar"),
+      h("button", {class: "ob38b", onclick: (ev) => { ev.stopPropagation(); if (quitar) proponer38(e.id, e.activo); else hoja38({id: e.id, def: d}, "hogar"); }}, quitar ? "Mantener" : "Cambiar")));
+}
+function tarjetasHg38(L) {
+  const out = [];
+  for (const e of L) {
+    if (e.suya) out.push(propuesta38(e));
+    if (e.activo) { const c = calcHg38(e.activo);
+      const extra = e.mia ? (e.prop ? "Cambio propuesto: " + miles(e.prop.importe) + " " + MS + " · pendiente" : "Quitarlo: pendiente") : null;
+      out.push(tarjeta38(e.activo, c, {hg: true, extra, onclick: () => hoja38({id: e.id, def: e.mia && e.prop ? e.prop : e.activo}, "hogar")})); }
+    else if (e.mia) out.push(pendiente38(e.prop, () => hoja38({id: e.id, def: e.prop}, "hogar")));
+  }
+  return out;
+}
+function irHogar38() {
+  ponModo20(tab, "hogar"); guardar(); try { G7.desg = null; G7.aislar = {}; } catch (e) {} selProy = null; anim = "funde"; pintar();
+  setTimeout(() => { const el = document.getElementById("obj38"); if (el) scrollTo(0, Math.max(0, el.getBoundingClientRect().top + scrollY - 110)); }, 60);
+}
+// en Yo, una fila por cada objetivo del hogar (y una fila discreta si hay una propuesta que te toca aprobar); llevan a Hogar
+function resumenHg38(L) {
+  return L.map((e) => {
+    if (e.suya) return h("div", {class: "row ob38r", onclick: irHogar38}, icoHg38(), h("div", {class: "tx", style: "flex:1;min-width:0"}, h("div", {}, "Propuesta del hogar"), h("div", {class: "t2 mu", style: "font-size:13px"}, e.prop ? tituloObj36(e.prop) : "Quitar: " + tituloObj36(e.activo))),
+      h("i", {class: "ob38dot"}), h("span", {class: "chev"}, "›"));
+    const d = e.activo || e.prop, c = e.activo ? calcHg38(d) : null;
+    return h("div", {class: "row ob38r", onclick: irHogar38}, icoHg38(),
+      h("div", {class: "tx", style: "flex:1;min-width:0"}, h("div", {}, nomHg38(d)), c ? barra38(d, c, true, true) : h("div", {class: "t2 mu", style: "font-size:13px"}, "Pendiente")),
+      c ? h("div", {class: "ob38rd"}, h("b", {}, miles(Math.round(c.hecho))), h("div", {class: "mu"}, "de " + miles(d.importe) + " " + MS)) : null, h("span", {class: "chev"}, "›"));
+  });
+}
+const leyenda38 = (hg) => { const C = hg ? COL20() : null, pt = (c) => h("i", {style: `background:${c};width:9px;height:9px;border-radius:3px`});
+  return h("div", {class: "leyenda ob36l"}, ...(hg ? [h("span", {}, pt(C.yo), "Tú"), h("span", {}, pt(C.con), "Conjunta"), h("span", {}, pt(C.par), "Otra persona")] : [h("span", {}, h("i", {class: "l1"}), "Hecho")]),
+    h("span", {}, h("i", {class: "l2"}), "Previsto"), h("span", {}, h("i", {class: "l3"}), "Hoy"), h("span", {}, h("i", {class: "l4"}), "Objetivo")); };
+function seccion38(hg) {
+  const HG = hayHg38() ? listaHg38() : [], out = [];
+  if (!hg) {
+    const L = objetivos35();
+    if (L.length) out.push(h("div", {class: "sec", id: "obj38"}, h("span", {class: "st"}, "Objetivos")),
+      h("div", {class: "card", style: "padding:4px 14px"}, L.map((o) => tarjeta38(o, calcObj36(o), {onclick: () => hoja38(o, "mio")}))), leyenda38(false));
+    if (HG.length) out.push(h("div", {class: "sec"}, h("span", {}, "Del hogar")), h("div", {class: "card", style: "padding:0 14px"}, resumenHg38(HG)));
+    return out;
+  }
+  if (!HG.length) return out;
+  return [h("div", {class: "sec", id: "obj38"}, h("span", {class: "st"}, "Objetivos del hogar")), h("div", {class: "card", style: "padding:4px 14px"}, tarjetasHg38(HG)), leyenda38(true)];
+}
+// ---- la rueda de mes y año (como la de iOS)
+function rueda38(val, onSel) {
+  const H = 34, y0 = +MES_HOY.slice(0, 4), anos = [y0 - 1, y0, y0 + 1, y0 + 2, y0 + 3];
+  let m = +val.slice(5) - 1, a = anos.indexOf(+val.slice(0, 4)); if (a < 0) a = 1;
+  const marca = (c, i) => c.querySelectorAll(".rd38i").forEach((e, j) => e.classList.toggle("on", j === i));
+  const col = (items, idx, fn, cls) => {
+    const c = h("div", {class: "rd38c " + cls}, h("div", {style: `height:${H * 2}px`}), ...items.map((t) => h("div", {class: "rd38i"}, t)), h("div", {style: `height:${H * 2}px`}));
+    let tm; c.addEventListener("scroll", () => { clearTimeout(tm); tm = setTimeout(() => { const i = Math.max(0, Math.min(items.length - 1, Math.round(c.scrollTop / H))); marca(c, i); fn(i); }, 120); }, {passive: true});
+    c.querySelectorAll(".rd38i").forEach((e, j) => { e.onclick = () => c.scrollTo({top: j * H, behavior: "smooth"}); });
+    requestAnimationFrame(() => { c.scrollTop = idx * H; marca(c, idx); }); return c; };
+  const da = () => onSel(anos[a] + "-" + String(m + 1).padStart(2, "0"));
+  return h("div", {class: "rd38"}, h("div", {class: "rd38b"}), col(MESES.map((x) => enIngles() ? trad(may1(x)) : x), m, (i) => { m = i; da(); }, "rd38m"), col(anos.map(String), a, (i) => { a = i; da(); }, "rd38a"));
+}
+// ---- la hoja (M4a): o = objetivo propio, o {id, def} del hogar; de = "mio" | "hogar"
+function hoja38(o, de) {
+  const hg0 = de === "hogar" && hayHg38(), nuevo = !o, base = o ? (hg0 ? o.def : o) : null;
+  const P0 = base ? (hg0 ? {ini: base.desde, fin: base.hasta} : periodoObj36(base)) : null;
+  const st = base ? {de: hg0 ? "hogar" : "mio", tipo: base.tipo, cat: base.cat || null, modo: base.modo || "llegar", importe: +base.importe || 0, desde: P0.ini, term: base.term === "hasta" ? "hasta" : "dura",
+      n: mesesHasta(P0.ini, P0.fin).length, hasta: P0.fin, abre: null}
+    : {de: hg0 ? "hogar" : "mio", tipo: "ahorro", cat: null, modo: "llegar", importe: 0, desde: MES_HOY, term: "dura", n: 12, hasta: mesMas(MES_HOY, 11), abre: null};
+  const velo = h("div", {class: "velaj", style: "z-index:60"}), hoja = h("div", {class: "hcat28 hv36 hv38"});
+  const cerrar = () => { velo.remove(); hoja.remove(); };
+  velo.onclick = cerrar;
+  const fin = () => st.term === "dura" ? mesMas(st.desde, st.n - 1) : (st.hasta < st.desde ? st.desde : st.hasta);
+  const proponer = () => st.de === "hogar" && vinc38();
+  const leeImp = () => { const i = hoja.querySelector(".fin"); if (i) st.importe = leeCifra(i.value) || 0; };
+  const nota = () => { const f = fin(), n = mesesHasta(st.desde, f).length;
+    let t = "De " + corto38(st.desde) + " a " + corto38(f) + (st.importe > 0 && n > 1 ? ": " + miles(Math.round(st.importe / n)) + " " + MS + " al mes" + (st.de === "hogar" ? " entre los dos" : "") : "") + ".";
+    if (proponer()) t += " La otra persona del hogar tendrá que aprobarlo.";
+    return t; };
+  const refresca = () => { const f = fin();
+    hoja.querySelectorAll("[data-v38]").forEach((e) => { const k = e.dataset.v38;
+      if (k === "desde") e.firstChild.textContent = largo38(st.desde); if (k === "hasta") e.firstChild.textContent = largo38(f);
+      if (k === "sub") e.textContent = "Hasta " + largo38(f).toLowerCase(); if (k === "nota") e.textContent = nota(); });
+    traduce(hoja); };
+  const seg = (val, opts, fn) => h("div", {class: "seg segp"}, opts.map(([k, t]) => h("button", {class: val === k ? "on" : "", onclick: (e) => { e.preventDefault(); leeImp(); fn(k); pinta(); }}, t)));
+  const sel = (val, opts, fn) => h("span", {class: "fv on", style: "position:relative"}, (opts.find(([k]) => k === val) || [, "—"])[1], h("span", {class: "ud", html: ud36}),
+    h("select", {class: "fsel", onchange: (e) => { leeImp(); fn(e.target.value); pinta(); }}, opts.map(([k, t]) => { const op = h("option", {value: k}, t); if (k === val) op.selected = true; return op; })));
+  const mesBoton = (k, v) => h("span", {class: "fv on rd38v" + (st.abre === k ? " ab" : ""), "data-v38": k, onclick: (e) => { e.preventDefault(); leeImp(); st.abre = st.abre === k ? null : k; pinta(); }}, largo38(v), h("span", {class: "ud", html: ud36}));
+  const pinta = () => {
+    const cats = CATS.filter((k) => k !== "Otros" && k !== PERSONAS);
+    const tipos = Object.entries(NOM_OBJ36).filter(([k]) => st.de !== "hogar" || k !== "gasto_cat");
+    if (st.de === "hogar" && st.tipo === "gasto_cat") st.tipo = "gasto";
+    if (st.tipo === "gasto_cat" && !st.cat) st.cat = cats.find((k) => k === "Restaurantes, bares y cafés") || cats[0];
+    const imp = h("input", {class: "fin", type: "text", inputmode: "numeric", style: "flex:none;width:120px;font-weight:600;text-align:right;color:var(--ac)", value: st.importe ? miles(st.importe) + " " + MS : "", placeholder: "0 " + MS,
+      onfocus: (e) => { e.target.value = st.importe ? String(st.importe) : ""; }, onblur: (e) => { st.importe = leeCifra(e.target.value) || 0; e.target.value = st.importe ? miles(st.importe) + " " + MS : ""; const n = hoja.querySelector("[data-v38=nota]"); if (n) { n.textContent = nota(); traduce(n.parentNode); } }});
+    const f = fin(), boton = nuevo ? (proponer() ? "Proponer" : "Fijar") : (proponer() ? "Proponer" : "OK");
+    const esHg = !nuevo && hg0, vivo = esHg ? estadoHg38(o.id) : null;
+    hoja.replaceChildren(...[
+      h("div", {class: "hcat28b"}, h("button", {class: "link", onclick: cerrar}, "Cancelar"), h("b", {}, nuevo ? "Nuevo objetivo" : esHg ? "Objetivo del hogar" : "Objetivo"), h("button", {class: "link", style: "font-weight:600", onclick: ok}, boton)),
+      h("div", {class: "hcat28c"},
+        nuevo && hayHg38() ? h("div", {class: "frow", style: "border-top:0"}, h("span", {class: "fl", style: "flex:1"}, "De"), seg(st.de, [["mio", "Mío"], ["hogar", "Del hogar"]], (k) => { st.de = k; })) : null,
+        h("label", {class: "frow", style: nuevo && hayHg38() ? "" : "border-top:0"}, h("span", {class: "fl", style: "flex:1"}, "Sobre"), sel(st.tipo, tipos, (v) => { st.tipo = v; st.modo = v === "gasto" || v === "gasto_cat" ? "max" : "llegar"; })),
+        st.tipo === "gasto_cat" ? h("label", {class: "frow"}, h("span", {class: "fl", style: "flex:1"}, "Categoría"), sel(st.cat, cats.map((k) => [k, (ICONO[k] || "") + " " + catCorta(k)]), (v) => { st.cat = v; })) : null,
+        h("div", {class: "frow"}, h("span", {class: "fl", style: "flex:1"}, "Quiero"), seg(st.modo, [["llegar", "Llegar a"], ["max", "No pasar de"]], (k) => { st.modo = k; })),
+        h("label", {class: "frow"}, h("span", {class: "fl", style: "flex:1"}, "Cantidad"), imp)),
+      h("div", {class: "hcap38"}, "Periodo"),
+      h("div", {class: "hcat28c"},
+        h("div", {class: "frow", style: "border-top:0"}, h("span", {class: "fl", style: "flex:1"}, "Empieza"), mesBoton("desde", st.desde)),
+        st.abre === "desde" ? rueda38(st.desde, (v) => { st.desde = v; refresca(); }) : null,
+        h("div", {class: "frow"}, h("span", {class: "fl", style: "flex:1"}, "Termina"), seg(st.term, [["dura", "Dura"], ["hasta", "Hasta"]], (k) => { if (k === "hasta") st.hasta = f; else st.n = mesesHasta(st.desde, f).length; st.term = k; st.abre = null; })),
+        st.term === "dura" ? h("div", {class: "frow"}, h("span", {class: "fl", style: "flex:1"}, "Meses", h("div", {class: "xs mu", style: "font-size:13px;margin-top:1px", "data-v38": "sub"}, "Hasta " + largo38(f).toLowerCase())),
+            h("b", {style: "font-size:17px;margin-right:14px;font-weight:600"}, String(st.n)),
+            h("div", {class: "stp38"}, h("button", {onclick: (e) => { e.preventDefault(); leeImp(); st.n = Math.max(1, st.n - 1); pinta(); }}, "−"), h("i"), h("button", {onclick: (e) => { e.preventDefault(); leeImp(); st.n = Math.min(60, st.n + 1); pinta(); }}, "+")))
+          : h("div", {class: "frow"}, h("span", {class: "fl", style: "flex:1"}, "Hasta"), mesBoton("hasta", f)),
+        st.term === "hasta" && st.abre === "hasta" ? rueda38(f, (v) => { st.hasta = v < st.desde ? st.desde : v; refresca(); }) : null),
+      h("div", {class: "hcat35e", "data-v38": "nota"}, nota()),
+      !nuevo ? h("div", {class: "hcat28c hcat28del", style: "margin-top:22px", onclick: quitar}, esHg && vinc38() && vivo && vivo.activo ? "Proponer quitarlo" : "Quitar objetivo") : null].filter(Boolean));
+    traduce(hoja);
+  };
+  function quitar() {
+    if (hg0) { cerrar(); proponer38(o.id, null); return; }
+    AJ.objetivos = (AJ.objetivos || []).filter((x) => x.id !== o.id); cerrar(); guardar(); pintar();
+  }
+  function ok() {
+    leeImp(); if (!(st.importe > 0)) { const i = hoja.querySelector(".fin"); if (i) i.focus(); return; }
+    const f = fin();
+    if (st.de === "hogar") { const d = def38({tipo: st.tipo, modo: st.modo, importe: st.importe, desde: st.desde, hasta: f, term: st.term}); if (!d) return;
+      cerrar(); proponer38(hg0 && o ? o.id : "hg" + Date.now().toString(36), d); return; }
+    AJ.objetivos = Array.isArray(AJ.objetivos) ? AJ.objetivos : [];
+    const x = {id: o ? o.id : "obj" + Date.now().toString(36), tipo: st.tipo, cat: st.tipo === "gasto_cat" ? st.cat : null, modo: st.modo, importe: Math.round(st.importe), periodo: "r38",
+      desde: st.desde, hasta: f, term: st.term, n: mesesHasta(st.desde, f).length, vista: o && o.vista || "barra"};
+    const i = AJ.objetivos.findIndex((z) => z.id === x.id); if (i >= 0) AJ.objetivos[i] = x; else AJ.objetivos.push(x);
+    cerrar(); guardar(); pintar();
+  }
+  pinta(); document.body.append(velo, hoja);
+}
+document.head.append(h("style", {}, `.ob38n{flex:none;font-size:14px;color:var(--te);white-space:nowrap;align-self:flex-start;margin-top:2px}.ob38n b{color:var(--tx);font-weight:600;font-size:17px}
+.ob36b .hc38{border-radius:0}.ob36b .hc38.p0{border-radius:7px 0 0 7px}
+.ob38x{font-size:13px;margin-top:4px}
+.ob38g .t1,.ob38g .ob36t{color:var(--te)}.ob38pill{flex:none;font-size:13px;color:var(--te);background:rgba(118,118,128,.12);border-radius:10px;padding:4px 10px}
+.ob38p{cursor:default}.ob38c{font-size:12px;font-weight:600;color:var(--te);text-transform:uppercase;letter-spacing:.02em;margin:0 0 10px}
+.ob38bt{display:flex;gap:10px;margin-top:12px}.ob38bt button{flex:1;height:40px;border:0;border-radius:10px;font-size:16px;font-weight:600;font-family:inherit}
+.ob38a{background:color-mix(in srgb,var(--ac) 14%,transparent);color:var(--ac)}.ob38b{background:rgba(118,118,128,.12);color:var(--tx)}
+.ob38r{gap:12px;align-items:center;min-height:60px}.ob38r .tx>div:first-child{font-size:16px}
+.ob38dot{flex:none;width:8px;height:8px;border-radius:4px;background:#AEAEB2;margin-right:4px}
+.ob38rd{flex:none;text-align:right;font-size:13px;line-height:1.25;margin-right:4px}.ob38rd b{font-size:16px;font-weight:600}
+.ob36b.ob38m{height:8px;margin:6px 0 0;border-radius:4px}.ob38m .hc{border-radius:4px}.ob38m .hc38{border-radius:0}.ob38m .hc38.p0{border-radius:4px 0 0 4px}.ob38m .pv{border-width:1px;border-radius:0 4px 4px 0}.ob38m .obj{width:2px;top:-3px;bottom:-3px;margin-left:-1px}
+.hcap38{font-size:13px;color:var(--te);text-transform:uppercase;margin:22px 32px 7px;letter-spacing:.02em}
+.rd38v{display:inline-flex;align-items:center;gap:6px;cursor:pointer;border-radius:8px;padding:3px 8px;margin-right:-8px}.rd38v.ab{background:color-mix(in srgb,var(--ac) 12%,transparent)}
+.rd38{position:relative;display:flex;justify-content:center;gap:4px;height:170px;overflow:hidden;border-top:.5px solid var(--li)}
+.rd38b{position:absolute;left:12px;right:12px;top:68px;height:34px;border-radius:8px;background:rgba(118,118,128,.12);pointer-events:none}
+.rd38c{position:relative;height:170px;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;-webkit-mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent);mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent)}
+.rd38c::-webkit-scrollbar{display:none}.rd38m{width:150px;text-align:right;padding-right:14px}.rd38a{width:90px;text-align:left;padding-left:14px}
+.rd38i{height:34px;line-height:34px;scroll-snap-align:start;font-size:20px;color:var(--te);cursor:pointer}.rd38i.on{color:var(--tx);font-weight:500}
+.stp38{display:flex;align-items:center;background:rgba(118,118,128,.12);border-radius:9px;height:34px}.stp38 button{width:46px;height:34px;border:0;background:none;font-size:22px;color:var(--tx);font-family:inherit;line-height:1}.stp38 i{width:1px;height:18px;background:rgba(60,60,67,.3)}`));
+addEN36({"Fijar un objetivo": "Set a goal", "Del hogar": "Household", "Mío": "Mine", "De": "For", "Empieza": "Starts", "Termina": "Ends", "Dura": "Lasts", "Hasta": "Until", "Meses": "Months", "Proponer": "Propose",
+  "Objetivo del hogar": "Household goal", "Objetivos del hogar": "Household goals", "Pendiente": "Pending", "Esperando a la otra persona del hogar": "Waiting for the other person in the household",
+  "Propuesta del hogar": "Household proposal", "Aprobar": "Approve", "Cambiar": "Change", "Mantener": "Keep", "Proponer quitarlo": "Propose removing it", "Conseguido": "Achieved",
+  "Ahorro del hogar": "Household savings", "Gasto del hogar": "Household spending", "Ingresos del hogar": "Household income", "Tú": "You", "Conjunta": "Joint", "Otra persona": "Other person",
+  "Ya has llegado": "You've made it", "Ya habéis llegado": "You've made it", "Quitarlo: pendiente": "Removal: pending"});
+EN_RE.push([/^(Puedes|Podéis) (\w+) hasta (.+)\/mes$/, (m, a, v, x) => "You can " + ({gastar: "spend", ahorrar: "save", ingresar: "earn"}[v] || v) + " up to " + x + "/month"],
+  [/^(Te|Os) basta con (\w+) (.+)\/mes$/, (m, a, v, x) => ({gastar: "Spending", ahorrar: "Saving", ingresar: "Earning"}[v] || v) + " " + x + "/month is enough"],
+  [/^(Necesitas|Necesitáis) (\w+) (.+)\/mes$/, (m, a, v, x) => "You need to " + ({gastar: "spend", ahorrar: "save", ingresar: "earn"}[v] || v) + " " + x + "/month"],
+  [/^Para llegar, (\w+) como mucho (.+)\/mes$/, (m, v, x) => "To make it, " + ({gasta: "spend", gastad: "spend", ahorra: "save", ahorrad: "save", ingresa: "earn", ingresad: "earn"}[v] || v) + " at most " + x + "/month"],
+  [/^Ya (te has|os habéis) pasado (.+)$/, "Already $2 over"], [/^(Te|Os) (pasaste|pasasteis) (.+)$/, "$3 over"], [/^(Te|Os) faltaron (.+)$/, "$2 short"],
+  [/^Cambio propuesto: (.+) · pendiente$/, "Change proposed: $1 · pending"], [/^Quitar: (.+)$/, (m, x) => "Remove: " + trad(x)],
+  [/^De (\w+ \d{4}) a (\w+ \d{4})(: (.+) al mes( entre los dos)?)?\.( La otra persona del hogar tendrá que aprobarlo\.)?$/, (m, a, b, c, d, e, f) => "From " + trad(a) + " to " + trad(b) + (d ? ": " + d + " a month" + (e ? " between you" : "") : "") + "." + (f ? " The other person in the household will need to approve it." : "")],
+  [/^(.+) · (.+) al mes entre los dos$/, (m, a, b) => trad(a) + " · " + b + " a month between you"], [/^de ([\d.,]+ .)$/, "of $1"]);
+// lo de la otra persona: al llegar, y al pintar (por si llegó al abrir)
+{ const p0 = pintar; pintar = function () { try { if (R38.hogar38 && HOGAR20 !== ULT38) { ULT38 = HOGAR20; mezcla38(); } } catch (e) { console.error(e); } return p0.apply(this, arguments); }; }
+{ const h0 = hogarNuevo24; hogarNuevo24 = function (x, est, red) {
+    const r = h0.apply(this, arguments);
+    try { if (R38.hogar38 && !red && HOGAR20 !== ULT38) { ULT38 = HOGAR20; if (mezcla38() && !r && tab === "proyeccion" && !pila.length) { const y = scrollY; sinAnim = true; anim = null; pintar(); scrollTo(0, y); return 1; } } } catch (e) { console.error(e); }
+    return r; }; window.hogarNuevo24 = hogarNuevo24; }
+
+// ================= r38 · 2 · «Previstos» como desglose (M1-0 + M1d + N1a) =================
+// En Proyección queda una sola fila, «Previstos» (con su línea gris); «Tus cifras» y «Ver todos los meses» desaparecen. Su página: arriba
+// «Al mes, previsto» (Ingresos, Gastos, Ahorro de un mes normal, el que viene) y debajo la lista: Ingresos, Lo que se repite (por
+// categoría) y Gasto habitual (lo habitual del variable, repartido por categoría según lo que pesa cada una en esos meses). Cada fila
+// lleva 12 barritas (del mes en curso a 11 meses después): grises e iguales si no cambia; en el color de la categoría los meses que no
+// son como el primero, con un puntito donde cambia; «N cambios» bajo el nombre. Las cifras salen de estima35 y cuadran con él al euro.
+// Tocar una fila abre la hoja K3b (mes a mes); en Gasto habitual, lo que pongas sustituye a lo habitual de esa categoría («var:…»).
+// En Hogar, solo totales: tú, la cuenta conjunta y la otra persona del hogar; debajo, lo que se repite en la cuenta conjunta.
+// Lo puesto a mano en «Tus cifras» pasa a AJ.viene una sola vez: el ingreso al mes como «Ingreso al mes» (y lo detectado de ingresos
+// deja de contar, como antes) y el gasto al mes como «Gasto al mes» (sustituye a todo el gasto, como antes).
+const esVar38 = (x) => String((x && x.id) || "").startsWith("var:");
+function migra38() {
+  if (!R38.prev38) {   // apagado: se deshace la migración (vuelve «Tus cifras» como estaba)
+    const M = AJ.prev38_mig; if (!M || !M.antes || !AJ.proy) return;
+    Object.assign(AJ.proy, M.antes); AJ.viene = (AJ.viene || []).filter((v) => !(M.ids || []).includes(v.id));
+    for (const v of AJ.viene) if ((M.off || []).includes(v.id)) delete v.off;
+    AJ.viene = AJ.viene.filter((v) => Object.keys(v).length > 1);
+    delete AJ.prev38_mig; EST35 = {}; setTimeout(() => guardar(), 0); return;
+  }
+  if (AJ.prev38_mig || !AJ.proy || typeof AJ.proy !== "object") return;
+  const p = AJ.proy, antes = {ingreso: p.ingreso, ingresoHasta: p.ingresoHasta, ingresoAuto: p.ingresoAuto || 0, gasto: p.gasto, gastoManual: p.gastoManual || 0}, ids = [], off = [];
+  AJ.viene = Array.isArray(AJ.viene) ? AJ.viene : [];
+  if (!p.ingresoAuto) {
+    EST35 = {}; const E = estima35("yo");
+    for (const x of E.lista) if (x.tipo === "ingreso" && String(x.id).startsWith("auto:") && !x.off) { const v = AJ.viene.find((y) => y.id === x.id); if (v) v.off = 1; else AJ.viene.push({id: x.id, off: 1}); off.push(x.id); }
+    AJ.viene.push({id: "man:tcingreso", nombre: "Ingreso al mes", tipo: "ingreso", neto: 1, tramos: [{importe: +p.ingreso || 0, freq: "mes", desde: null, hasta: p.ingresoHasta && p.ingresoHasta < FIN_PROY ? p.ingresoHasta : null}]});
+    ids.push("man:tcingreso"); p.ingresoAuto = 1;
+  }
+  if (p.gastoManual) { AJ.viene.push({id: "man:tcgasto", nombre: "Gasto al mes", tipo: "gasto", todo: 1, tramos: [{importe: +p.gasto || 0, freq: "mes"}]}); ids.push("man:tcgasto"); p.gastoManual = 0; }
+  AJ.prev38_mig = ids.length ? {ts: Date.now(), antes, ids, off} : {ts: Date.now()};
+  EST35 = {}; setTimeout(() => guardar(), 0);
+}
+// reparto al euro: cada cifra redondeada y que la suma sea el total redondeado (los restos mayores se llevan el euro)
+function reparto38(vals, total) {
+  const T = Math.round(total), base = vals.map((v) => Math.floor(v)), resto = T - base.reduce((a, b) => a + b, 0);
+  const ord = vals.map((v, i) => [v - Math.floor(v), i]).sort((a, b) => b[0] - a[0]);
+  const out = base.slice(); for (let k = 0; k < Math.abs(resto) && k < ord.length; k++) out[ord[k][1]] += resto > 0 ? 1 : -1;
+  return out;
+}
+// el modelo de la página (también para las pruebas): secciones con filas {k, nombre, sub, ico, cat, vals (12), m1, items, off}
+function modeloPrev38(hg) {
+  const ms = meses37(), m1 = mesMas(MES_HOY, 1);
+  if (hg) {
+    const P = proyeccionHogar20(), E = estima35("yo"), EC = estima35("conj"), f1 = P.filas.find((x) => x.mm === m1) || P.filas[P.filas.length - 1];
+    const tu = ms.map((mm) => E.mes(mm)), co = ms.map((mm) => EC.mes(mm));
+    const pe = f1.vida.e - E.mes(m1).e - EC.mes(m1).e, ps = f1.vida.s - E.mes(m1).s - EC.mes(m1).s;
+    const C = COL20();
+    const ing = [{k: "tu", nombre: "Tú", sub: "Lo tuyo", col: C.yo, vals: tu.map((x) => x.e), m1: E.mes(m1).e},
+      {k: "par", nombre: "Otra persona", sub: "Solo sus totales", col: C.par, vals: ms.map(() => pe), m1: pe}];
+    const gas = [{k: "tu", nombre: "Tú", sub: "Lo tuyo", col: C.yo, vals: tu.map((x) => x.s), m1: E.mes(m1).s},
+      {k: "con", nombre: "Cuenta conjunta", sub: "Entera", col: C.con, vals: co.map((x) => x.s), m1: EC.mes(m1).s},
+      {k: "par", nombre: "Otra persona", sub: "Solo sus totales", col: C.par, vals: ms.map(() => ps), m1: ps}];
+    const rep = EC.lista.filter((x) => x.tipo !== "ingreso").map((x) => { const f = factor36(x, true); return {k: x.id, nombre: x.nombre, item: x, cat: x.cat, off: !!x.off, vals: ms.map((mm) => valorMes37(x, mm) * f), m1: valorMes37(x, m1) * f}; });
+    return {hg, ms, m1, tot: {e: f1.vida.e, s: f1.vida.s}, sec: [["Ingresos", ing], ["Gastos", gas]], conj: rep};
+  }
+  const E = estima35("yo"), L = E.lista, tot = E.mes(m1);
+  const T = L.find((x) => x.todo && !x.off);
+  const ing = L.filter((x) => x.tipo === "ingreso").map((x) => ({k: x.id, nombre: x.nombre, item: x, off: !!x.off, ing: true, vals: ms.map((mm) => valorMes37(x, mm)), m1: valorMes37(x, m1),
+    sub: x.off ? "No se tiene en cuenta" : String(x.id).startsWith("auto:") ? "Se repite" : "Puesto por ti"}));
+  if (T) {
+    const r = {k: T.id, nombre: T.nombre, item: T, vals: ms.map((mm) => valorMes37(T, mm)), m1: valorMes37(T, m1), sub: "Puesto por ti: todo el gasto"};
+    return {hg, ms, m1, tot, sec: [["Ingresos", ing], ["Gastos", [r]]]};
+  }
+  // lo que se repite, por categoría (lo añadido a mano sin categoría, cada uno en su fila)
+  const grupos = new Map();
+  for (const x of L) { if (x.tipo === "ingreso" || esVar38(x) || x.todo) continue; const k = x.cat ? fusionaCat(x.cat) : "man|" + x.id;
+    const g = grupos.get(k) || grupos.set(k, {k, cat: x.cat ? k : null, items: []}).get(k); g.items.push(x); }
+  const rep = [...grupos.values()].map((g) => { const vivos = g.items.filter((x) => !x.off), uno = g.items.length === 1 ? g.items[0] : null;
+    return {k: g.k, nombre: g.cat ? catCorta(g.cat) : uno.nombre, cat: g.cat, items: g.items, item: uno, off: !vivos.length,
+      vals: ms.map((mm) => vivos.reduce((a, x) => a + valorMes37(x, mm), 0)), m1: vivos.reduce((a, x) => a + valorMes37(x, m1), 0),
+      sub: !vivos.length ? "No se tiene en cuenta" : g.cat ? "Se repite · " + g.items.filter((x) => !x.off).map((x) => x.nombre).join(", ") : "Añadido por ti"}; });
+  // lo habitual, por categoría; lo que hayas cambiado («var:…») lo sustituye
+  const ov = new Map(L.filter(esVar38).map((x) => [x.id.slice(4), x])), cats = new Set([...Object.keys(E.varCat || {}), ...ov.keys()]);
+  const hab = [...cats].map((c) => { const o = ov.get(c), base = (E.varCat || {})[c] || 0;
+    return {k: "var:" + c, nombre: catCorta(c), cat: c, item: o || {id: "var:" + c, nombre: catCorta(c), tipo: "gasto", cat: c, tramos: [{importe: Math.round(base * 100) / 100, freq: "mes", desde: null, hasta: null}], nuevo38: 1},
+      off: !!(o && o.off), vals: ms.map((mm) => o ? valorMes37(o, mm) : base), m1: o ? valorMes37(o, m1) : base,
+      sub: o && o.off ? "No se tiene en cuenta" : o ? "Cambiado por ti" : "Lo habitual de " + (E.meses.length || 6) + " meses"}; })
+    .filter((r) => Math.abs(r.m1) >= 0.5 || r.vals.some((v) => Math.abs(v) >= 0.5) || ov.has(r.cat));
+  const pesa = (r) => r.off ? -1 : Math.max(...r.vals.map(Math.abs));
+  rep.sort((a, b) => pesa(b) - pesa(a)); hab.sort((a, b) => pesa(b) - pesa(a)); ing.sort((a, b) => pesa(b) - pesa(a));
+  return {hg, ms, m1, tot, sec: [["Ingresos", ing], ["Lo que se repite", rep], ["Gasto habitual", hab]]};
+}
+// las 12 barritas (N1a)
+function mini38(vals, col) {
+  const mx = Math.max(1, ...vals.map((v) => Math.abs(v))), v0 = vals[0], H = 24;
+  return h("div", {class: "mn38"}, vals.map((v, i) => { const cambia = Math.abs(v - v0) >= 0.5, punto = i > 0 && Math.abs(v - vals[i - 1]) >= 0.5, z = Math.abs(v) < 0.5;
+    return h("span", {}, punto ? h("i", {class: "pt", style: `background:${col}`}) : null,
+      z ? h("i", {class: "z"}) : h("i", {class: "b", style: `height:${Math.max(3, Math.abs(v) / mx * H)}px;background:${cambia ? col : "var(--mn38)"}`})); }));
+}
+const cambios38 = (vals) => vals.reduce((a, v, i) => a + (i > 0 && Math.abs(v - vals[i - 1]) >= 0.5 ? 1 : 0), 0);
+function filaPrev38r(r, cifra, x) {   // x: {hg, onclick}
+  const col = r.col || (r.ing ? "#34C759" : r.cat ? colCat27(r.cat) : "#A9A6F0"), n = r.off ? 0 : cambios38(r.vals);
+  const ico = r.col ? h("span", {class: "ic", style: `background:${r.col}`}, r.k === "con" ? "🏠" : "👤")
+    : r.ing ? h("span", {class: "ic", style: "background:#E4F4EA"}, "💼") : r.cat ? icoCat(fusionaCat(r.cat)) : icoViene36(r.item || {tipo: "gasto"});
+  return h("div", {class: "row pv38", style: r.off ? "opacity:.45" : "", onclick: x.onclick || null}, ico,
+    h("div", {class: "tx", style: "flex:1;min-width:0"}, h("div", {class: "t1"}, r.nombre),
+      h("div", {class: "t2", style: "white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" + (n ? "color:var(--ac)" : "color:var(--te)")}, n ? n + (n === 1 ? " cambio" : " cambios") : r.sub)),
+    mini38(r.off ? r.vals.map(() => 0) : r.vals, col),
+    h("div", {class: "v pv38v"}, h("div", {style: r.ing && !r.off ? "color:var(--verde)" : ""}, r.off ? "—" : (r.ing ? "+" : "") + miles(cifra)), n ? h("div", {class: "xs mu"}, "en " + corto(mesMas(MES_HOY, 1))) : null),
+    x.onclick ? h("span", {class: "chev"}, "›") : h("span", {class: "chev", style: "visibility:hidden"}, "›"));
+}
+// varias cosas en una categoría: una hoja con cada una
+function hojaGrupo38(r, hg) {
+  const velo = h("div", {class: "velaj", style: "z-index:60"}), hoja = h("div", {class: "hcat28 hv36"}), cerrar = () => { velo.remove(); hoja.remove(); };
+  velo.onclick = cerrar; const ms = meses37(), m1 = mesMas(MES_HOY, 1);
+  const filas = r.items.map((x) => { const f = factor36(x, hg); return filaPrev38r({k: x.id, nombre: x.nombre, cat: x.cat, item: x, off: !!x.off, vals: ms.map((mm) => valorMes37(x, mm) * f), sub: subViene36(x, f)},
+    Math.round(valorMes37(x, m1) * f), {onclick: () => { cerrar(); hojaViene36(x, hg); }}); });
+  hoja.replaceChildren(h("div", {class: "hcat28b"}, h("span"), h("b", {}, r.nombre), h("button", {class: "link", style: "font-weight:600", onclick: cerrar}, "OK")),
+    h("div", {class: "card", style: "padding:0 14px;margin:0 16px"}, filas));
+  traduce(hoja); document.body.append(velo, hoja);
+}
+function vPrev38(v) {
+  const hg = !!v.hg, M = modeloPrev38(hg), e = Math.round(M.tot.e), s = Math.round(M.tot.s), a = e - s;
+  const caja = (t, val, col) => h("div", {class: "pv38k"}, h("div", {class: "xs mu"}, t), h("div", {class: "pv38c", style: col ? "color:" + col : ""}, val));
+  const out = [h("div", {class: "card", style: "padding:14px 16px"}, h("div", {class: "pv38h"}, "Al mes, previsto"),
+      h("div", {style: "display:flex;gap:8px"}, caja("Ingresos", miles(e) + " " + MS, "var(--verde)"), caja("Gastos", miles(s) + " " + MS), caja("Ahorro", (a > 0 ? "+" : "") + miles(a) + " " + MS, a < 0 ? "var(--rojo)" : a > 0 ? "var(--verde)" : "")),
+      h("div", {class: "sm mu", style: "margin-top:10px;line-height:1.4"}, hg ? "Lo tuyo, la cuenta conjunta entera y la otra persona del hogar, de quien solo hay totales." : "Lo que se repite cuenta tal cual. El resto, lo habitual de los últimos 6 meses. Toca algo para cambiarlo.")),
+    h("div", {class: "leyenda", style: "margin:10px 8px 0"}, h("span", {}, h("i", {class: "pv38l", style: "background:var(--mn38)"}), "Igual que siempre"), h("span", {}, h("i", {class: "pv38l", style: "background:var(--ac)"}), "Mes que cambia"))];
+  // las cifras de la derecha, al euro y que sumen lo de arriba
+  const ingR = M.sec[0][1], gasR = M.sec.slice(1).flatMap((x) => x[1]);
+  const cI = reparto38(ingR.map((r) => r.off ? 0 : r.m1), M.tot.e), cG = reparto38(gasR.map((r) => r.off ? 0 : r.m1), M.tot.s), cifra = new Map();
+  ingR.forEach((r, i) => cifra.set(r, cI[i])); gasR.forEach((r, i) => cifra.set(r, cG[i]));
+  M.sec.forEach(([t, L], i) => {
+    const filas = L.map((r) => filaPrev38r(r, cifra.get(r), {hg, onclick: hg ? null : () => r.items && r.items.length > 1 ? hojaGrupo38(r, false) : hojaViene36(r.item, false)}));
+    if (!hg && t === "Lo que se repite") filas.push(h("div", {class: "row", style: "min-height:52px", onclick: () => hojaViene36(null, false)}, h("span", {style: "flex:1;color:var(--ac)"}, "Añadir")));
+    if (!filas.length) return;
+    out.push(h("div", {class: "sec"}, h("span", {class: "st"}, t), i === 0 ? h("span", {class: "mu", style: "font-weight:400;font-size:15px"}, "al mes") : null), h("div", {class: "card", style: "padding:0 14px"}, filas));
+  });
+  if (hg) { const filas = M.conj.map((r) => filaPrev38r(r, Math.round(r.m1), {onclick: () => hojaViene36(r.item, true)}));
+    filas.push(h("div", {class: "row", style: "min-height:52px", onclick: () => hojaViene36(null, true)}, h("span", {style: "flex:1;color:var(--ac)"}, "Añadir")));
+    out.push(h("div", {class: "sec"}, h("span", {class: "st"}, "Lo que se repite en la cuenta conjunta")), h("div", {class: "card", style: "padding:0 14px"}, filas)); }
+  return out;
+}
+// la fila de Proyección
+const filaPrev38 = (hg) => h("div", {class: "row", style: "min-height:62px", onclick: () => abrir({t: "viene36", hg: hg ? 1 : 0})},
+  h("div", {style: "flex:1;min-width:0"}, h("div", {style: "color:var(--ac)"}, "Previstos"), h("div", {class: "t2", style: "color:var(--te);font-size:14px;margin-top:1px"}, hg ? "De dónde sale la previsión, por persona" : "De dónde sale la previsión, por categoría")),
+  h("span", {class: "chev"}, "›"));
+if (R38.prev38) vViene36 = vPrev38;
+document.head.append(h("style", {}, `:root{--mn38:#C7C7CC}html.oscuro{--mn38:#48484A}
+.pv38{min-height:58px;gap:10px}.pv38 .t1{font-size:16px}.pv38v{flex:none;min-width:52px;text-align:right;font-weight:600;line-height:1.2}.pv38v .xs{font-weight:400}
+.mn38{flex:none;display:flex;align-items:flex-end;gap:2px;height:32px;width:86px}.mn38 span{position:relative;flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}
+.mn38 .b{display:block;width:100%;border-radius:1.5px}.mn38 .z{display:block;width:3px;height:3px;border-radius:2px;background:var(--mn38)}.mn38 .pt{position:absolute;top:0;width:4px;height:4px;border-radius:2px}
+.pv38h{font-size:13px;font-weight:600;color:var(--te);text-transform:uppercase;letter-spacing:.02em;margin-bottom:8px}
+.pv38k{flex:1;min-width:0}.pv38c{font-size:22px;font-weight:700;white-space:nowrap;margin-top:2px}
+.pv38l{display:inline-block;width:4px;height:12px;border-radius:1.5px;margin-right:5px;vertical-align:-1px}`));
+addEN36({"Al mes, previsto": "Per month, planned", "Lo que se repite": "What repeats", "Gasto habitual": "Usual spending", "al mes": "a month", "Igual que siempre": "Same as always", "Mes que cambia": "Month that changes",
+  "Se repite": "Repeats", "Puesto por ti": "Set by you", "Cambiado por ti": "Changed by you", "Añadido por ti": "Added by you", "Lo tuyo": "Yours", "Entera": "In full", "Solo sus totales": "Only their totals",
+  "Cuenta conjunta": "Joint account", "La otra persona del hogar": "The other person in the household", "Lo que se repite en la cuenta conjunta": "What repeats in the joint account",
+  "De dónde sale la previsión, por categoría": "Where the forecast comes from, by category", "De dónde sale la previsión, por persona": "Where the forecast comes from, by person",
+  "Lo que se repite cuenta tal cual. El resto, lo habitual de los últimos 6 meses. Toca algo para cambiarlo.": "What repeats counts as it is. The rest, the usual of the last 6 months. Tap anything to change it.",
+  "Lo tuyo, la cuenta conjunta entera y la otra persona del hogar, de quien solo hay totales.": "Yours, the whole joint account and the other person in the household, of whom there are only totals.",
+  "Ingreso al mes": "Income per month", "Gasto al mes": "Spending per month", "Puesto por ti: todo el gasto": "Set by you: all spending"});
+EN_RE.push([/^(\d+) cambios?$/, (m, n) => n + (n === "1" ? " change" : " changes")], [/^Se repite · (.+)$/, "Repeats · $1"], [/^Lo habitual de (\d+) meses$/, "Usual of $1 months"], [/^en (\w{3})$/, (m, x) => "in " + trad(x)]);
+migra38();
 //FIN-R7-JS
 if (ONB) BIENVENIDA.iniciar(); else { if (window.ONB_EVENTO) inicioBancoAj(); pintar(); }
 </script>
