@@ -1,0 +1,27 @@
+{
+ "version": "2026.12.23-2",
+ "fecha": "2026-12-23T08:15:17.948Z",
+ "lanzador_minimo": 1,
+ "archivos": {
+  "Gastos.js": {
+   "sha256": "0640c80ef627344a2f23f1db63cb3134395f84f5ed4f9a5e90c26e9f8144795e",
+   "caracteres": 31165
+  },
+  "Banco.js": {
+   "sha256": "f8190eb4abe38a0c9529e42030a3165a5c2eb6043e7e0ff8328cb10968596f0a",
+   "caracteres": 242702
+  },
+  "Presupuesto.js": {
+   "sha256": "20d99c649d9c3d3e34d5df159c986d68f4e85a79b93c7dce8db7dd6d38e3ac6b",
+   "caracteres": 39614
+  },
+  "app.html": {
+   "sha256": "9d3a4ff8f444ef17078fb7838824b05c1f7ec3ff7f118d25e68d53526d9b7ed9",
+   "caracteres": 1096716
+  },
+  "Lanzador.js": {
+   "sha256": "a7fd5f2889eebc5dbc14c874700f57c9990233e7a064cf86d8d56d3ed46b0c79",
+   "caracteres": 13965
+  }
+ }
+}

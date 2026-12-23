@@ -730,7 +730,16 @@ var R33 = {
   proy12m: true,      // 5 · Proyección: 12 meses por delante (con los 3 reales, 15 columnas), 12 a la vista y se desliza. Antes, con más de un año de datos, se quedaba en el mes en curso
   emoji33: true,      // 6 · nueva categoría: además de la selección, «Otro emoji» para escribir o pegar cualquier emoji (uno solo)
 };
-const VERSION = "Overa 2026.12.23-1";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
+var R34 = {
+  clasif34: true,     // A · clasificador nuevo: código de comercio del banco (MCC) y diccionario de comercios por palabra entera («Espacio» no es «Spa»); el tipo de comercio decide (un súper en un viaje es Súper); lo que cambias a mano manda
+  bienv34: true,      // B · bienvenida: «Continuar» en gris hasta elegir; «Por ejemplo, una cuenta conjunta.»; sin banco, «Conecta tu banco cuando quieras. Mientras, verás datos de ejemplo.»
+  proy34: true,       // C · Proyección: cifras y meses a 10 px como mínimo; sin la nota «Estamos preparando…»; abre con los 12 meses por delante (el de la frase se ve); la cifra de la última columna no se corta
+  reemb34: true,      // D · filtro «Te deben» → «Reembolsables»
+  ficha34: true,      // F7 · ficha del movimiento: Tipo y Categoría (la de su tipo) arriba; «Interno» en una línea; la gráfica «En …» con el color de su categoría
+  vista34: true,      // G · Yo u Hogar se mantiene al pasar de Evolución a Proyección y al revés (una sola vista para las dos)
+  mesCurso34: false,  // E · (en pausa: falta decidir la lógica de la proyección) — no hace nada
+};
+const VERSION = "Overa 2026.12.23-2";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
 // Orden dentro de un mismo día (el banco solo manda la fecha): 1) la hora, si la hay; 2) en Revolut, su identificador,
 // que crece con el tiempo (comprobado: nunca contradice las fechas); 3) cuándo apareció al actualizar («visto»):
 // si refrescas y salen 2 nuevos, esos van por encima de los que ya estaban.
@@ -1167,10 +1176,125 @@ function partesDev(m) { if (clas(m) !== "neteo") return null; const e = grupoRee
 // r12c: lo devuelto de un grupo, por gasto (uno o varios): para repartir por cuenta como la fila de Mes
 function partesGrupo(m) { if (clas(m) !== "neteo") return null; const pd = partesDev(m); if (pd) return pd; const b = baseGrupo(m); return b && b !== m ? [[b, coste(m)]] : null; }
 function partesCat(m) { const p = partesDev(m); if (p) return p.map(([g, v]) => [catGasto(g) || catDe(g), v]); const k = catGasto(m); return k ? [[k, coste(m)]] : []; }
+// ================= r34 · A · clasificador de comercios (el mismo que Banco.js) =================
+// r34 · CLASIF34: clasificador de comercios (gratis, sin servicios de fuera). Va igual en Banco.js y en app.html.
+// 1) código de comercio del banco (MCC), si lo manda; 2) diccionario de comercios y tipos de comercio de España y Reino Unido,
+// buscando PALABRAS ENTERAS (no trozos: «Espacio» no es «Spa», «Traspaso» no es «Spa», «Skin» no es «Ski»), en el nombre del comercio
+// ya limpio (sin «COMPRA TARJ.», números de tarjeta, pasarelas «Sq *»… ni la ciudad o el país del final). Si encajan varias, la más larga
+// («Uber Eats» antes que «Uber», «Hotel Chocolat» antes que «Hotel»). Grupo A: decide el tipo de comercio y va antes que las reglas de cada
+// persona (un súper en un viaje es Súper). Grupo C: palabras de viaje (hotel, villa, spa…) y otras dudosas: van después de las reglas de cada
+// persona. Viajes es solo transporte de larga distancia, alojamiento, agencias, alquiler de coches y forfait. Nada de esto marca «fijo».
+const MCC34 = [
+  [[3000, 3299], "Viajes"], [[3351, 3441], "Viajes"], [[3501, 3999], "Viajes"], [[4411, 4411], "Viajes"], [[4511, 4511], "Viajes"], [[4582, 4582], "Viajes"],
+  [[4722, 4723], "Viajes"], [[7011, 7012], "Viajes"], [[7032, 7033], "Viajes"], [[7512, 7512], "Viajes"], [[7519, 7519], "Viajes"], [[4112, 4112], "Viajes"],
+  [[4111, 4111], "Transporte"], [[4121, 4121], "Transporte"], [[4131, 4131], "Transporte"], [[4784, 4784], "Transporte"], [[4789, 4789], "Transporte"],
+  [[5172, 5172], "Transporte"], [[5541, 5542], "Transporte"], [[5552, 5552], "Transporte"], [[7511, 7511], "Transporte"], [[7523, 7523], "Transporte"],
+  [[7531, 7549], "Transporte"], [[5531, 5533], "Transporte"],
+  [[5300, 5300], "Supermercado"], [[5411, 5411], "Supermercado"], [[5422, 5422], "Supermercado"], [[5441, 5451], "Supermercado"], [[5499, 5499], "Supermercado"],
+  [[5462, 5462], "Restaurantes, bares y cafés"], [[5811, 5814], "Restaurantes, bares y cafés"],
+  [[5912, 5912], "Salud y cuidado personal"], [[5975, 5977], "Salud y cuidado personal"], [[7230, 7230], "Salud y cuidado personal"], [[7297, 7298], "Salud y cuidado personal"],
+  [[8011, 8099], "Salud y cuidado personal"], [[4119, 4119], "Salud y cuidado personal"], [[5122, 5122], "Salud y cuidado personal"],
+  [[5200, 5200], "Suministros y casa"], [[5211, 5261], "Suministros y casa"], [[5712, 5722], "Suministros y casa"], [[7210, 7217], "Suministros y casa"],
+  [[4812, 4816], "Suministros y casa"], [[4899, 4900], "Suministros y casa"], [[6300, 6300], "Suministros y casa"], [[5960, 5960], "Suministros y casa"],
+  [[5815, 5818], "Suscripciones y apps"],
+  [[5045, 5045], "Compras y ropa"], [[5094, 5094], "Compras y ropa"], [[5137, 5139], "Compras y ropa"],
+  [[5309, 5311], "Compras y ropa"], [[5331, 5331], "Compras y ropa"], [[5399, 5399], "Compras y ropa"], [[5611, 5699], "Compras y ropa"],
+  [[5732, 5735], "Compras y ropa"], [[5931, 5940], "Compras y ropa"], [[5944, 5950], "Compras y ropa"], [[5964, 5969], "Compras y ropa"], [[5970, 5974], "Compras y ropa"],
+  [[5978, 5999], "Compras y ropa"], [[5941, 5941], "Golf y deporte"], [[7941, 7941], "Golf y deporte"], [[7992, 7992], "Golf y deporte"], [[7997, 7997], "Golf y deporte"],
+  [[5942, 5943], "Educación"], [[8211, 8299], "Educación"], [[8351, 8351], "Educación"],
+  [[7832, 7841], "Ocio"], [[7911, 7933], "Ocio"], [[7991, 7991], "Ocio"], [[7994, 7996], "Ocio"], [[7998, 7999], "Ocio"],
+  [[6513, 6513], "Vivienda"],
+  [[5993, 5993], "Otros"], [[8398, 8398], "Otros"], [[9211, 9399], "Otros"], [[6010, 6011], "Otros"],
+];
+// «*» al final: la palabra empieza así («peluquer*» = peluquería, peluquero); «^» delante: al principio del nombre; «=» delante: el nombre entero
+const DIC34 = [
+  // ---------------- grupo A: el tipo de comercio decide ----------------
+  ["Supermercado", "A", "supermercado*|supermarket*|hipermercado*|minimercado*|minimarket|mercado|mercat|=dia|dia market|supermercados dia|mercadona|lidl|carrefour|aldi|alcampo|eroski|consum|caprabo|bonpreu|bon preu|condis|hipercor|supercor|ahorramas|gadis|froiz|el arbol|bm supermercados|coviran|masymas|mas y mas|family cash|lupa|hiperdino|dinosol|e leclerc|leclerc|sabeco|plusfresc|bonarea|bon area|ametller|veritas|spar|costco|makro|too good to go|toogoodtogo|tesco|tesco express|tesco metro|waitrose|sainsbury*|asda|morrisons|ocado|iceland|iceland foods|co op|coop|co op food|co op group food|whole foods|wholefoods|marks spencer|m s simply food|m s food|food hall|planet organic|budgens|nisa|nisa local|londis|costcutter|one stop|premier stores|bestway|booker|albert heijn|monoprix|franprix|intermarche|auchan|rewe|edeka|kaufland|esselunga|conad|pingo doce|continente|getir|gorillas|zapp|amazon fresh|alimentacion*|alimentos|ultramarinos|colmado|fruteria|fruta|frutas|fruitveg|fruit veg|fruit and veg|greengrocer*|verduleria|carniceria|charcuteria|pescaderia|butcher*|fishmonger|polleria|vinoteca|off licence|food centre|food cent*|food wine|food and wine|corner shop|convenience|express market|tiendas 7x24|panaderia|panificadora|horno|forn"],
+  ["Restaurantes, bares y cafés", "A", "restaurante*|restaurant*|resto|bar|bares|cafe|cafes|cafeteria|coffee|coffee shop|espresso|cervecer*|taberna|tasca|meson|asador|braseria|marisqueria|pizzeria|pizza|pizzas|trattoria|osteria|ristorante|taqueria|taco|tacos|burrito*|kebab*|shawarma|doner|falafel|sushi|ramen|tonkotsu|noodle*|dim sum|wok|poke|bistro|bistrot|brasserie|grill|grillhouse|steakhouse|diner|canteen|kitchen|eatery|deli|tapas|pintxos|vermuteria|chiringuito|gastrobar|cocteleria|cocktail*|wine bar|pub|pubs|inn|tavern|taverna|arms|brewery|brewdog|taproom|wetherspoon*|jd wetherspoon|fullers|greene king|nicholsons|youngs|royal oak|red lion|white hart|white horse|black horse|kings head|queens head|kings arms|the crown|the plough|the swan|the ship|the bell|the fox|the anchor|the george|the castle|the angel|prince albert|gelateria|gelato|heladeria|helados|ice cream|creperia|churreria|chocolateria|pasteleria|reposteria|bakery|patisserie|boulangerie|donut*|dunkin|krispy kreme|mc donalds|mcdonalds|mcdonald|burger*|burger king|hamburgues*|kfc|starbucks|five guys|pret|pret a manger|subway|dominos|domino s|telepizza|pizza hut|papa johns|popeyes|taco bell|wendys|tim hortons|costa coffee|caffe nero|cafe nero|greggs|itsu|wagamama|nandos|shake shack|wingstop|chipotle|goiko|100 montaditos|fosters hollywood|vips|ginos|rodilla|pans company|honest burgers|leon|le pain quotidien|gails|benugo|joe the juice|black sheep coffee|caffe concerto|blank street|grind|dishoom|franco manca|pizza express|pizzaexpress|zizzi|ask italian|bella italia|prezzo|carluccios|wahaca|chopstix|tossed|wasabi|yo sushi|sushi shop|udon|tgb|the good burger|la tagliatella|tagliatella|muerde la pasta|tommy mels|bacoa|alsur|federal cafe|santagloria|ole mi abuela|cafe de indias|just eat|glovo|deliveroo|uber eats|ubereats|selecta|vending|furancho|taperia|sidreria|pulperia|merendero|catering|comedor|cantina|food court|street food|kiosko"],
+  ["Transporte", "A", "tfl|transport for london|oyster|tfl travel*|tfl cycle hire|santander cycles|lime|bolt|=uber|uber trip|uber uk rides|uber rides|uber bv|uber boat|cabify|freenow|free now|mytaxi|taxi|taxis|radio taxi|cab|cabs|addison lee|gett|curb|bicing|bicimad|voi|dott|cooltra|acciona motosharing|zity|share now|sharenow|getaround|metro|metro de madrid|metro bilbao|tmb|emt|crtm|consorcio de transportes|abono transporte|tarjeta transporte|cercanias|rodalies|fgc|euskotren|tram|tranvia|autobus|autobuses|bus|buses|arriva|stagecoach|first bus|national rail|thameslink|southern railway|southeastern|south western railway|c2c|greater anglia|elizabeth line|london overground|dlr|trainline|gasolinera*|estacion de servicio|estaciones de servicio|est servicio|carburante*|petrol|petrol station|fuel|pfs|tesco pfs|sainsburys petrol|asda petrol|repsol|cepsa|moeve|galp|bp|shell|esso|texaco|totalenergies|total energies|petronor|ballenoil|plenoil|petroprix|easygas|campsa|q8|applegreen|euro garages|eg group|welcome break|roadchef|peaje*|autopista*|via t|viat|bip drive|telepeaje|dart charge|congestion charge|ulez|parking*|aparcamiento|telpark|empark|saba|indigo|apcoa|ncp|ringgo|justpark|paybyphone|paymeter|elparking|el parking|easypark|ser madrid|norauto|midas|feu vert|kwik fit|halfords autocentre|taller|neumaticos|lavado|car wash|itv|gridserve|pod point|ionity|chargepoint|bp pulse|supercharger|tesla supercharger|instavolt|osprey|zunder|wenea|iberdrola recarga|endesa x|electrolinera|recarga coche|thames clippers|autogrill"],
+  ["Viajes", "A", "airbnb|booking com|booking|bkg|expedia|edreams|lastminute|lastminute com|opodo|kayak|skyscanner|trip com|trivago|hotels com|agoda|hostelworld|vrbo|homeaway|holidu|rumbo|logitravel|destinia|atrapalo|centraldereservas|viajes el corte ingles|halcon viajes|viajes halcon|barcelo viajes|nautalia|tui|jet2|jet2holidays|on the beach|loveholidays|iberia|iberia express|iberojet|air europa|vueling|ryanair|easyjet|wizz|wizz air|wizzair|volotea|binter|air nostrum|british airways|ba com|virgin atlantic|lufthansa|air france|klm|tap air portugal|ita airways|aer lingus|norwegian|emirates|qatar airways|etihad|turkish airlines|united airlines|american airlines|aeromexico|latam|avianca|eurostar|sncf|ouigo|iryo|renfe|alvia|avlo|trenitalia|italo|db bahn|deutsche bahn|sbb|avanti|avanti west coast|avantiwestcoast|gwr|great western railway|lner|crosscountry|cross country|transpennine|east midlands railway|caledonian sleeper|lumo|grand central|hull trains|heathrow express|gatwick express|stansted express|national express|megabus|blablacar|bla bla car|flixbus|flix|alsa|avanza|omio|rail europe|railcard|interrail|eurail|flibco|terravision|aerobus|sixt|europcar|hertz|avis|enterprise rent|enterprise rent a car|budget rent|goldcar|record go|centauro|okmobility|ok mobility|firefly|thrifty|green motion|cartrawler|rentalcars|rental cars|doyouspain|do you spain|holiday autos|car hire|rent a car|alquiler barco|alquiler de barco|alquiler barcos|alquiler de barcos|alquiler de material|alquiler material|alquiler esquis|alquiler de esquis|alquiler kayak|alquiler de kayak|alquiler de coches|alquiler coches|clickandboat|click boat|samboat|balearia|trasmediterranea|fred olsen|naviera armas|brittany ferries|p o ferries|dfds|stena line|holafly|airalo|forfait|forfaits|ski pass|skipass|sierra nevada|grandvalira|formigal|parador|paradores|melia|nh hotels|nh hotel|barcelo|riu|iberostar|h10|eurostars|hotusa|catalonia hotels|ac hotels|marriott|hilton|hyatt|sheraton|westin|ibis|novotel|mercure|premier inn|travelodge|holiday inn|radisson|best western|motel one|citizenm|hostal|hostales|pension|albergue|hostel|guesthouse|guest house|bed and breakfast|camping|glamping|apartamentos turisticos|casa rural|airport parking|world duty free|duty free|dufry|avolta|immfly|swissport|gate gourmet|immigration|visa fee|evisa|travel insurance"],
+  ["Compras y ropa", "A", "amazon|amzn|amznmktplace|amzn mktp|amazon marketplace|ebay|aliexpress|temu|shein|vinted|wallapop|etsy|zalando|asos|mercado libre|mercadolibre|el corte ingles|el corte ingl*|corte ingles|zara|bershka|pull bear|pull and bear|stradivarius|massimo dutti|oysho|lefties|mango|primark|h m|uniqlo|arket|desigual|springfield|cortefiel|women secret|womensecret|tous|pandora|swarovski|parfois|sfera|kiabi|jd sports|foot locker|footlocker|nike|adidas|puma|new balance|vans|converse|clarks|schuh|office shoes|deichmann|zapatos|zapateria|calzados|john lewis|selfridges|harrods|harvey nichols|liberty london|fenwick|house of fraser|debenhams|tk maxx|tkmaxx|t k maxx|sports direct|river island|new look|topshop|whistles|reiss|ted baker|jigsaw|boden|white stuff|fatface|fat face|superdry|all saints|allsaints|ralph lauren|tommy hilfiger|calvin klein|levis|abercrombie|hollister|patagonia|the north face|north face|barbour|hackett|charles tyrwhitt|tm lewin|moss bros|apple store|media markt|mediamarkt|fnac|pc componentes|pccomponentes|worten|currys|argos|game stores|cex|back market|backmarket|samsung|xiaomi|whsmith|wh smith|ryman|waterstones|casa del libro|paperchase|smiggle|toys r us|toysrus|hamleys|imaginarium|juguettos|lego|the entertainer|claires|accessorize|lush|kiko|sephora|douglas|primor|druni|perfumeria*|perfumes|the body shop|rituals|space nk|jo malone|hotel chocolat|lindt|thorntons|godiva|papeleria*|stationery|regalos|regalo|gift shop|gifts|joyeria|relojeria|dhl|ups|correos|royal mail|post office|parcel|inpost|mrw|seur|nacex|gls|dpd|evri|hermes parcel|mail boxes|privalia|veepee|groupon"],
+  ["Suministros y casa", "A", "ikea|leroy merlin|leroymerlin|bricomart|brico depot|bricodepot|bauhaus|bricor|obramat|ferreter*|droguer*|bazar|clarel|zara home|h m home|maisons du monde|kave home|sklum|conforama|jysk|habitat|dunelm|the range|b q|wickes|homebase|screwfix|toolstation|robert dyas|wilko|poundland|pound shop|poundshop|home bargains|bm stores|the works|tiger stores|flying tiger|flyingtiger*|leyland|verdecora|viveros|garden centre|tintoreria|lavanderia|laundrette|dry cleaner*|dry cleaning|home needs|iberdrola|endesa|naturgy|holaluz|octopus|octopus energy|british gas|edf|edf energy|ovo|ovo energy|eon|e on|e on next|eon next|scottish power|sse|so energy|thames water|affinity water|severn trent|canal de isabel ii|aqualia|agbar|emasesa|movistar|vodafone|=orange|orange espagne|orange espana|orange spain|orange es|yoigo|masmovil|mas movil|digi|digi mobil|jazztel|pepephone|lowi|simyo|o2|ee|three mobile|giffgaff|lebara|lycamobile|tesco mobile|sky|sky uk|virgin media|bt|bt group|bt broadband|plusnet|talktalk|hyperoptic|community fibre|finetwork|adamo|avatel|euskaltel|telecable|tv licence|tv licensing|council tax|ibi|tasa basura|comunidad de propietarios|mapfre|mutua madrilena|linea directa|axa|allianz|generali|zurich seguros|reale seguros|ocaso|catalana occidente|verti|direct line|admiral|aviva|hastings direct|sanitas|adeslas|dkv|asisa|bupa|seguro|seguros|insurance|securitas direct|prosegur|verisure|recibo platinum|cuota tarjeta|cuota t visa|cuota visa|cuota mantenimiento|comision|comisiones|comision mantenimiento|comision mant|comision transferencia|comision emision|comisiones bancarias|retencion fiscal|plan fee|metal fee|premium fee|plus fee|ultra fee|account fee|monthly fee|overdraft fee|card fee|bank charge*"],
+  ["Educación", "A", "universidad|university|universitat|universite|college|colegio|colegio mayor|residencia universitaria|residencia de estudiantes|student accommodation|unite students|iq student|scape student|escuela|school|instituto|academia|academy|campus|matricula|matriculas|tuition|tasas universitarias|uned|ucm|uam|uc3m|upm|upv|uab|upf|ugr|ufv|urjc|ceu|cunef|esade|iese|ie university|deusto|lse|ucl|kcl|imperial college|copisteria|reprografia|fotocopias|libreria|librerias|bookshop|bookstore|udemy|coursera|edx|domestika|masterclass|babbel|busuu|preply|italki|cambridge assessment|british council|kumon|edu|moodle|guarderia|escuela infantil|nursery"],
+  ["Salud y cuidado personal", "A", "farmacia*|fcia|pharmacy|chemist|boots|superdrug|lloyds pharmacy|lloydspharmacy|well pharmacy|parafarmacia|clinica*|clinic|clinics|dental|dentist*|ortodonc*|medico*|medical|doctor|^dr|hospital|quiron|quironsalud|hm hospitales|vithas|nhs|nuffield|optica*|optician*|specsavers|vision express|vision direct|general optica|alain afflelou|afflelou|multiopticas|opticalia|fisio*|physio*|osteopat*|podolog*|psicolog*|psycholog*|therapy|terapia|laboratorio|analisis clinicos|peluquer*|barber*|barbershop|hair|hairdresser*|salon|nails|manicura|estetica|beauty|waxing|depilacion|masaje*|massage|tattoo|tatuaje*|cosmetic*|skin clinic|dermatolog*|veterinari*|vet|vets"],
+  ["Golf y deporte", "A", "golf|golf club|club de golf|pro shop|padel|tennis|tenis|squash|club deportivo|polideportivo|piscina|gimnasio*|gym|gyms|puregym|pure gym|the gym group|basic fit|basicfit|david lloyd|anytime fitness|mcfit|holmes place|fitness|fitness first|virgin active|nuffield health|third space|f45|barrys|psycle|1rebel|crossfit|yoga|pilates|dreamfit|altafit|vivagym|go fit|gofit|forus|decathlon|sprinter|forum sport|deportes|running|boxing|climbing|escalada|rocodromo|surf|ski rental|playtomic|matchi|clubspark|everyone active|parkrun"],
+  ["Ocio", "A", "event tickets|entradas|entrada|tickets|ticket|vivaticket|fourvenues|resident advisor|kinepolis|taquilla|ticketmaster|eventbrite|dice|see tickets|atg tickets|todaytix|cinema|cine|cines|odeon|vue|cineworld|picturehouse|curzon|everyman|yelmo|cinesa|ocine|museo|museum|musee|musei|galeria|gallery|exposicion|exhibition|teatro|theatre|theater|zoo|acuario|aquarium|oceanografic|faunia|parque warner|port aventura|portaventura|wildlife park|safari park|theme park|parque de atracciones|bolera|bowling|escape room|karting|karts|paintball|concierto|concert|festival|wizink center|discoteca|nightclub|boat trip|river cruise|waterbus|london eye|madame tussauds|kew gardens|national trust|english heritage|historic royal palaces|tower of london|sagrada familia|alhambra|monasterio|catedral|palacio real|patrimonio nacional|visita guiada|free tour|guided tour|tours|tour|trips|steam|playstation|psn|xbox|nintendo|epic games|g2a|riot games|lottery|loteria|loterias|national lottery|bet365|betfair|sportium|codere|casino"],
+  ["Suscripciones y apps", "A", "netflix|spotify|disney|disney plus|disneyplus|hbo|hbo max|prime video|amazon prime|primevideo|apple com bill|apple bill|itunes|icloud|apple icloud|apple music|apple one|apple tv|=apple|google storage|google one|google play|youtube premium|dazn|filmin|movistar plus|atresplayer|skyshowtime|now tv|britbox|paramount|crunchyroll|audible|kindle|kindle unlimited|storytel|scribd|deezer|tidal|openai|chatgpt|anthropic|claude|claude ai|midjourney|perplexity|github|notion|canva|lovable|dropbox|microsoft|microsoft 365|office 365|adobe|figma|zoom|slack|1password|lastpass|nordvpn|expressvpn|surfshark|duolingo|headspace|strava|whoop|tinder|bumble|hinge|linkedin|medium|substack|patreon|the times|the economist|financial times|el pais|la vanguardia|new york times|unidad editorial|uber one|glovo prime|deliveroo plus"],
+  ["Vivienda", "A", "alquiler|alquileres|hipoteca|mortgage|lettings|letting agent|estate agent|inmobiliaria|rightmove|zoopla|openrent|spareroom|purplebricks|foxtons|savills|knight frank|hamptons|rent payment"],
+  ["Otros", "A", "estanco|estancos|tabac*|expendeduria|le vap|vuse|iqos|vape*|dgt|multa|multas|sancion*|agencia tributaria|aeat|hmrc|registro civil|notaria|notario|gestoria|cajero|atm|cash withdrawal|retirada de efectivo|reintegro|donacion|donativo|cruz roja|unicef|caritas|cancer research|oxfam|charity"],
+  // ---------------- grupo C: después de las reglas de cada persona ----------------
+  ["Viajes", "C", "hotel|hotels|resort|resorts|villa|villas|lodge|chalet|chalets|spa|ski|apartments|apartamentos|suites|aparthotel|refugio|heathrow|gatwick|stansted|barajas|airport|airport bus|aeropuerto|aerolineas|airlines|airways|helicopter|diving|divers|fast boat|ferry|ferries|crucero|cruise|cruises"],
+  ["Golf y deporte", "C", "leisure|club|sports"],
+  ["Compras y ropa", "C", "tienda|shop|store"],
+];
+const sinAcentos34 = (x) => String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const limpia34 = (x) => sinAcentos34(x).replace(/['’´`]/g, "").replace(/[^a-z0-9*^=]+/g, " ").replace(/\s+/g, " ").trim();
+// índice: palabra sola exacta → entradas; el resto (varias palabras, «*», «^», «=») se mira una a una
+const IDX34 = (() => { const exactas = new Map(), otras = []; let ord = 0;
+  for (const [cat, grupo, lista] of DIC34) for (const raw of lista.split("|")) { const e = limpia34(raw); if (!e) continue;
+    const ini = e.startsWith("^"), ent = e.startsWith("="), pre = e.endsWith("*"), w = e.replace(/^[\^=]/, "").replace(/\*$/, "").trim(); if (!w) continue;
+    const it = {cat, grupo, w, ini, ent, pre, len: w.length, ord: ord++};
+    if (!ini && !ent && !pre && !w.includes(" ")) { if (!exactas.has(w)) exactas.set(w, []); exactas.get(w).push(it); } else otras.push(it); }
+  return {exactas, otras}; })();
+const CIUDADES34 = new Set(["london", "londres", "madrid", "barcelona", "valencia", "sevilla", "malaga", "bilbao", "zaragoza", "paris", "roma", "rome", "milano", "lisboa", "dublin",
+  "gb", "gbr", "uk", "es", "esp", "espana", "spain", "fr", "fra", "it", "ita", "ie", "irl", "pt", "prt", "de", "deu", "nl", "us", "usa", "eu", "lu", "lux", "be", "ch"]);
+const CODIGOS_OK34 = new Set(["o2", "h10", "q8", "f45", "c2c", "uc3m", "7x24", "1rebel", "1password", "jet2", "jet2holidays", "g2a", "100"]);
+// el nombre del comercio, limpio, tal como se busca (el que se ve en la app no cambia: regla 43)
+function norm34(texto, sinCiudad = true) {
+  const segs = String(texto || "").split("|").map((x) => x.trim()).filter((x) => x && !/^\/?txt\/?[a-z]?\/?$/i.test(x));
+  let t = sinAcentos34(segs[0] || "");
+  if (segs.length > 1 && /^(?:compra(?: tarj(?:eta)?\.?)?|pago(?: con tarjeta)?|card payment|transaccion|cargo)$/.test(t.trim())) t = sinAcentos34(segs[1]);
+  t = t.replace(/^\s*\/?txt\/[a-z]\/?\s*/, "")
+    .replace(/^\s*bizum purchase at:?\s*/, "")
+    .replace(/^\s*(?:compra (?:con )?tarj(?:eta)?\.?(?: (?:de )?(?:debito|credito))?|compra tarj|compra en|compra|pago (?:con )?(?:tarjeta |movil |bizum )?en|pago con tarjeta|pago tarjeta|cargo (?:por )?compra|card payment(?: to)?|pos purchase|contactless(?: payment)?|apple pay|google pay)(?![a-z])[\s:.\-]*/, "")
+    .replace(/\b(?:\d{4}[\s*x]{1,3}){1,3}\d{4}\b|\bx{2,}\d{2,4}\b|\btarj(?:eta)?\.?\s*\d+/g, " ")
+    .replace(/^\s*(?:sq|sumup|zettle|izettle|iz|paypal|pp|crv|pmt|tst|fh|sp|ccl|wl|vp|cnv|dnh|lsp)\s*[*_\-]+\s*/, "")
+    .replace(/^\s*(?:ls|www)[\s.]+(?=\S)/, "")
+    .replace(/^\s*e\.?\s?s\.?\s+(?=\S)/, "estacion de servicio ");
+  t = limpia34(t.replace(/[*^=]/g, " "));
+  // códigos que el banco pega al nombre («Easyjet000kdl1x7k» → «easyjet»; «Dgdhf1bp2» fuera) y números largos fuera
+  const ws = t.split(" ").map((w) => CODIGOS_OK34.has(w) || !(/\d/.test(w) && /[a-z]/.test(w) && w.length > 3) ? w : (/^[a-z]{4,}/.exec(w) || [""])[0])
+    .filter((w) => w && (CODIGOS_OK34.has(w) || !/^\d{3,}$/.test(w)));
+  while (sinCiudad && ws.length > 1 && CIUDADES34.has(ws[ws.length - 1])) ws.pop();
+  return ws.join(" ");
+}
+// ¿parece un pago a una persona? (Bizum, transferencias): eso lo deciden las reglas de personas, no el diccionario
+const PERSONA34 = /bizum(?! purchase at)|(?:^|\|\s*)(?:to|from|transfer to|transfer from|payment to|payment from)\s|transferencia|traspaso|\bswift\b/i;
+// la mejor entrada del diccionario para un texto: {cat, grupo} o null
+// en un pago a una persona solo cuenta lo que se escribe en el concepto («Padel indoor», «Cena»), no su nombre
+function dic34(texto) {
+  if (PERSONA34.test(texto || "")) { let b = null;
+    for (const x of String(texto || "").split("|").slice(1)) { if (PERSONA34.test(x) || /^\s*(?:to|from)\b/i.test(x)) continue; const r = dic34(x); if (r && (!b || r.grupo < b.grupo)) b = r; }
+    return b; }
+  let best = null;
+  const toma = (it) => { if (!best || it.grupo < best.grupo || (it.grupo === best.grupo && (it.len > best.len || (it.len === best.len && it.ord < best.ord)))) best = it; };
+  // con la ciudad o el país del final y sin ellos («Transport for London» y «DIA MADRID» → «dia»)
+  for (const t of new Set([norm34(texto, false), norm34(texto, true)])) { if (!t) continue;
+    const pad = " " + t + " ";
+    for (const w of t.split(" ")) for (const it of IDX34.exactas.get(w) || []) toma(it);
+    for (const it of IDX34.otras) {
+      if (it.ent) { if (it.pre ? t.startsWith(it.w) : t === it.w) toma(it); continue; }
+      if (it.ini) { if (it.pre ? t.startsWith(it.w) : (t === it.w || t.startsWith(it.w + " "))) toma(it); continue; }
+      if (it.pre) { if (pad.includes(" " + it.w)) toma(it); continue; }
+      if (pad.includes(" " + it.w + " ")) toma(it);
+    } }
+  return best ? {cat: best.cat, grupo: best.grupo} : null;
+}
+function mcc34(mcc) {
+  const n = parseInt(String(mcc == null ? "" : mcc).replace(/\D/g, ""), 10); if (!(n > 0)) return null;
+  for (const [[a, b], c] of MCC34) if (n >= a && n <= b) return c;
+  return null;
+}
+
+// en la app: el MCC y el grupo A deciden; el grupo C solo para lo que el banco dejó en «Otros». Los pagos a personas, por su concepto
+function cat34(m) { const t = m.concepto || "";
+  const k = !PERSONA34.test(t) && mcc34(m.mcc); if (k && CATS.includes(k)) return k;
+  const d = dic34(t); if (!d || !CATS.includes(d.cat)) return null;
+  return d.grupo === "A" || !m.categoria || m.categoria === "Otros" ? d.cat : null; }
 function catDe(m) { const c = fusionaCat(catDe0(m)); return CATS.includes(c) ? c : "Otros"; }   // siempre una de las 13
 function catDe0(m) { const b = baseGrupo(m); if (b && b !== m && m.signo === "C") return catDe0(b);   // r12 · RV-1: los otros gastos del grupo conservan la suya
   if (!AJ.categoria[m.id] && /\bdgt\b|sanci[oó]n|multa/i.test(m.concepto || "")) return "Otros";   // multas → Otros (opción A)
-  return AJ.categoria[m.id] || catConcepto(m) || AJ.cat_comercio[comercio(m)] || (R33.cadenas33 && m.signo === "D" && cadena33(m)) || (m.categoria && m.categoria !== "Otros" ? m.categoria : m.signo === "D" && aprendida(m)) || m.categoria || "Otros"; }
+  return AJ.categoria[m.id] || catConcepto(m) || AJ.cat_comercio[comercio(m)] || (R34.clasif34 ? m.signo === "D" && cat34(m) : R33.cadenas33 && m.signo === "D" && cadena33(m)) || (m.categoria && m.categoria !== "Otros" ? m.categoria : m.signo === "D" && aprendida(m)) || m.categoria || "Otros"; }
 const catCorta = (c) => CORTO_CAT[fusionaCat(c)] || fusionaCat(c);   // una clave vieja se ve con el nombre de su destino
 // Instalaciones nuevas (config.json › reglas_genericas, que pone la bienvenida; en las de antes no existe y nada de esto corre):
 // los recibos conocidos (suscripciones, teléfono, luz, gimnasio…) y el alquiler o la hipoteca que se repite cada mes con un
@@ -2262,7 +2386,7 @@ const EN = {
   "Reservar antes y comparar precios entre webs. Ahorro estimado: un 15 %.": "Book earlier and compare prices across sites. Estimated saving: 15%.",
   "Conjunta · tu ½": "Joint · your ½", "Retención Fiscal": "Tax withholding", "1 vez": "once", "Idioma": "Language", "Español": "Español", "English": "English",
   "Variable": "Variable", "Info": "Info", "Moneda principal": "Main currency", "Euro (€)": "Euro (€)", "Libra (£)": "Pound (£)", "Como en Revolut: cada movimiento se pasa a tu moneda principal con el cambio de su día. Lo que pagaste en esa moneda se queda tal cual. Tus presupuestos se pasan con el cambio de hoy.": "Like Revolut: each transaction is converted to your main currency at that day's rate. What you paid in that currency stays as is. Your budgets are converted at today's rate.", "Matrícula": "Tuition", "Vuelos": "Flights", "Hoteles y alojamientos": "Hotels and stays", "Restaurantes y cafés": "Restaurants and cafés", "Bolt, Uber y taxis": "Bolt, Uber and taxis",
-  "Te deben": "Owed to you", "Todos": "All", "Internos": "Internal", "No cuentan": "Don't count", "Te devuelven": "Paid back to you",
+  "Te deben": "Owed to you", "Reembolsables": "Reimbursable", "Todos": "All", "Internos": "Internal", "No cuentan": "Don't count", "Te devuelven": "Paid back to you",
   "Sin agrupar": "Ungrouped", "Agrupar": "Group", "Cerrar": "Close", "Abrir de nuevo": "Reopen", "Grupo cerrado": "Group closed", "Grupo abierto": "Group reopened",
   "No queda nada sin agrupar este mes.": "Nothing left ungrouped this month.", "Grupo de reembolso": "Reimbursement group", "te queda a ti": "you keep", "de más": "overpaid",
   "Movimientos internos": "Internal transactions", "Fecha y hora": "Date and time", "Nada este mes.": "Nothing this month.", "Nada este mes": "Nothing this month",
@@ -3592,8 +3716,9 @@ function dMovimiento(id) {
   // Interno (no cuenta) arriba; si no es interno, el tipo según el signo: cargo → Variable · Fijo (y aparte, Reembolsable),
   // abono → Ingreso · Devolución. Nunca se ofrece algo que cambie el signo.
   const ponClas = (t) => { if (!valeTipo(m, t)) return; if (t === clasAuto(m)) delete AJ.cambios[m.id]; else AJ.cambios[m.id] = t; };
+  const n34 = cl.length;   // r34 · F7: aquí van Tipo y Categoría (se mueven al final de la sección, abajo)
   const interno = c === "fuera";
-  cl.push(h("div", {class: "frow"}, h("span", {class: "fl", style: "flex:1"}, "Interno", h("div", {class: "xs mu", style: "font-size:12px"}, R27.internos ? "Entre tus cuentas, a la conjunta, ahorro, divisa…" : "Traspasos, cambio de divisa…")),
+  cl.push(h("div", {class: "frow"}, h("span", {class: "fl", style: "flex:1"}, "Interno", h("div", {class: "xs mu", style: "font-size:12px"}, R34.ficha34 ? "Entre tus cuentas o al ahorro" : R27.internos ? "Entre tus cuentas, a la conjunta, ahorro, divisa…" : "Traspasos, cambio de divisa…")),
     interruptor(interno, () => { if (interno) { ponClas(esAbono(m) ? (valeTipo(m, m.auto) && m.auto !== "fuera" ? m.auto : "ingreso") : (clasAuto(m) !== "fuera" ? clasAuto(m) : "gasto")); }
       else { ponClas("fuera"); delete AJ.marca[m.id]; } }, "var(--ac)")));
   // Empresa: con «Separar gastos de empresa» activado, una opción más del selector de tipo (mismo formato que las demás)
@@ -3602,9 +3727,11 @@ function dMovimiento(id) {
   if (!interno && credito) {
     cl.push(h("div", {class: "frow"}, h("span", {class: "fl", style: "flex:1"}, "Tipo"),
       segm([["ingreso", "Ingreso"], ["neteo", "Devolución"], ...(verEmp ? [["empresa", "Empresa"]] : [])], c, tipoEmp)));
+    if (R34.ficha34) cl.tipo34 = cl[cl.length - 1];
   }
   if (!interno && !credito) {
     cl.push(h("div", {class: "frow"}, h("span", {class: "fl", style: "flex:1"}, "Tipo"), segm([["gasto", "Variable"], ["fijo", "Fijo"], ...(verEmp ? [["empresa", "Empresa"]] : [])], c, tipoEmp)));
+    if (R34.ficha34) cl.tipo34 = cl[cl.length - 1];
     // aparte del tipo: si te lo van a devolver (entero o una parte). Sigue contando como gasto; lo que vuelva lo compensa.
     // Lo de empresa no lleva esta fila: ya va aparte, en Reembolsos › Empresa
     if (!deEmp) cl.push(h("div", {class: "frow"}, h("span", {class: "fl", style: "flex:1"}, "Reembolsable", h("div", {class: "xs mu", style: "font-size:12px"}, "Te lo van a devolver, todo o una parte")),
@@ -3625,6 +3752,11 @@ function dMovimiento(id) {
   const nTodos = MOVS.filter((x) => comercio(x) === k).length;
   if (c !== "ingreso" && AJ.categoria[m.id] && nTodos > 1) cl.push(h("button", {class: "frow link", style: "width:100%;border-left:0;border-right:0;border-bottom:0;background:none;color:var(--ac);font-size:15px", onclick: () => {
     AJ.cat_comercio[k] = cat; for (const x of MOVS) if (comercio(x) === k) delete AJ.categoria[x.id]; guardar(); pintar(); }}, `Usar «${catCorta(cat)}» en los ${nTodos} de ${nombreMov(m)}`));
+  // r34 · F7: orden Tipo → Categoría (la de su tipo: un ingreso, las de ingresos; una devolución o un gasto, las de gastos) → «Usar en los N» → lo demás
+  if (R34.ficha34) { const iCat = cl.findIndex((x) => x && x.tagName === "LABEL" && /^Categor/.test((x.firstChild || {}).textContent || ""));
+    const fin = cl[iCat + 1] && cl[iCat + 1].tagName === "BUTTON" ? iCat + 2 : iCat + 1;
+    const arriba = [cl.tipo34, ...cl.slice(iCat, fin)].filter(Boolean), resto = [...cl.slice(n34, iCat), ...cl.slice(fin)].filter((x) => x !== cl.tipo34);
+    if (iCat >= 0) cl.splice(n34, cl.length - n34, ...arriba, ...resto); }
   cl.push(menu("Cuenta en el mes", nomMes(mesDe(m)) + (mesDe(m).slice(0, 4) !== MES_HOY.slice(0, 4) ? " " + mesDe(m).slice(0, 4) : ""),
     mesesAlrededor(m.mes).map((x) => [x, nomMes(x) + " " + x.slice(0, 4) + (x === m.mes ? " (el del banco)" : "")]), mesDe(m),
     (v) => { if (v === m.mes) delete AJ.mes_mov[m.id]; else AJ.mes_mov[m.id] = v; }));
@@ -3658,7 +3790,7 @@ function dMovimiento(id) {
   const val = (x) => credito ? Math.abs(x.eur) : coste(x);
   const porMes = meses.map((mm) => mismos.filter((x) => mesDe(x) === mm).reduce((a, x) => a + val(x), 0));
   const conDatos = porMes.filter((v) => v > 0), media = conDatos.length ? conDatos.reduce((a, b) => a + b, 0) / conDatos.length : 0, top = Math.max(...porMes, media, 1);
-  const n6 = mismos.filter((x) => meses.includes(mesDe(x))).length, col = credito ? "var(--per)" : "#FF9500";
+  const n6 = mismos.filter((x) => meses.includes(mesDe(x))).length, col = R34.ficha34 ? (credito && c !== "neteo" ? "var(--per)" : colCat27(cat)) : credito ? "var(--per)" : "#FF9500";   // r34 · F7: el color de su categoría (regla 16)
   // como en Salud: tocas o deslizas por las barras y arriba ves el mes elegido; las demás se atenúan
   const cuentaMes = meses.map((mm) => mismos.filter((x) => mesDe(x) === mm).length);
   const etq = h("div", {class: "sm", style: "color:var(--te)"}), cifra = h("div", {style: "font-size:22px;font-weight:700;letter-spacing:-.4px"}), veces = h("div", {class: "sm", style: "color:var(--te)"});
@@ -3882,7 +4014,7 @@ const cent = (x) => Math.sign(x) * Math.round(+(Math.abs(x) * 100).toFixed(6));
 const valTot = (m) => { const c = clas(m); return c === "fuera" || c === "empresa" ? (m.signo === "C" ? 1 : -1) * m.eur : c === "ingreso" ? eurNeto(m) : -costeV(m); };   // para los totales de las listas   // con signo: gastos en negativo, ingresos en positivo
 const numF = (x) => { if (x === "" || x == null) return null; const v = +(enIngles() ? String(x).replace(/,/g, "") : String(x).replace(",", ".")).replace(/[−-]/g, ""); return isNaN(v) ? null : Math.abs(v); };
 // tipos rápidos: los mismos que usa la app para contar (un ingreso puede ser una devolución, y un gasto puede tener parte que te deben)
-const TIPOS_R = [["todos", "Todos"], ["gastos", "Gastos"], ["deben", "Te deben"], ["devuelven", "Te devuelven"], ["ingresos", "Ingresos"], ["internos", "Internos"]];
+const TIPOS_R = [["todos", "Todos"], ["gastos", "Gastos"], ["deben", R34.reemb34 ? "Reembolsables" : "Te deben"], ["devuelven", "Te devuelven"], ["ingresos", "Ingresos"], ["internos", "Internos"]];
 const pasaTipo = (m) => { const c = clas(m);
   switch (F.tipoS) { case "gastos": return c === "gasto" || c === "fijo"; case "devuelven": return c === "neteo"; case "ingresos": return c === "ingreso";
     case "internos": return c === "fuera"; case "deben": return !!AJ.marca[m.id] || !!(AJ.reparto[m.id] && AJ.reparto[m.id].deudas.length); default: return true; } };
@@ -4628,12 +4760,14 @@ function grafProy(V, filas, ini, ya, hg) {
     // alternas (cada cifra tiene el sitio de dos columnas); con pocos, encima de su barra
     // r12 · D7-6: la cifra encima de su barra, a 11 px. Con más de 6 meses, redondeada a miles con una decimal («7,8k», «−1,2k»);
     // por debajo de 1.000, entera («920»). La cifra exacta sigue en «Ver todos los meses»
-    const esc = 320 / Math.min(440, Math.max(260, innerWidth - 60)), abajo = false, fsB = 10 * esc, grisB = temaOscuro() ? "#AEAEB2" : "#8E8E93",   /* r13 · PY-2: cifras a 10 px; en oscuro, gris más claro */ yMes = H + (mn < 0 ? 25 : 15);
+    const esc = 320 / Math.min(440, Math.max(260, innerWidth - 60)), abajo = false, fsB = (R34.proy34 ? 10.2 : 10) * esc, grisB = temaOscuro() ? "#AEAEB2" : "#8E8E93",   /* r13 · PY-2: cifras a 10 px; en oscuro, gris más claro */ yMes = H + (mn < 0 ? 25 : 15);
     const cifraB = (v) => D.length <= 6 || Math.abs(v) < 999.5 ? miles(v) : (v < 0 ? "−" : "") + (Math.abs(v) / 1000).toFixed(1).replace(".", enIngles() ? "." : ",") + "k";
     D.forEach((x, i) => { const y0 = vals[i], hh = Math.max(2, Math.abs(y0) / span * H), y = y0 >= 0 ? z - hh : z, on = i === selProy, c = y0 < 0 ? cNeg : cPos;
       // r11a · H-6: en oscuro, «Estimado» con más luz (el color mezclado con blanco) en vez de transparente sobre el fondo oscuro
       sv += x.real || !temaOscuro() ? barraSvg(i * st + (st - bw) / 2, y, bw, hh, c, 5, y0 < 0, `opacity="${x.real ? 1 : .4}"`) : barraSvg(i * st + (st - bw) / 2, y, bw, hh, estOsc(c), 5, y0 < 0, "");
-      if (Math.abs(y0) >= 0.5 && !abajo) sv += `<text x="${i * st + st / 2}" y="${y0 >= 0 ? y - 3 : y + hh + fsB}" font-size="${fsB}" font-weight="600" text-anchor="middle" fill="${on ? "#1C1C1E" : grisB}">${cifraB(y0)}</text>`;
+      // r34 · C: la cifra de la primera y la última columna no se sale del borde (se alinea hacia dentro)
+      const tx34 = cifraB(y0), an34 = tx34.length * fsB * .6, x34 = i * st + st / 2, fin34 = R34.proy34 && x34 + an34 / 2 > W - .5, ini34 = R34.proy34 && x34 - an34 / 2 < .5;
+      if (Math.abs(y0) >= 0.5 && !abajo) sv += `<text x="${fin34 ? W - .5 : ini34 ? .5 : x34}" y="${y0 >= 0 ? y - 3 : y + hh + fsB}" font-size="${fsB}" font-weight="600" text-anchor="${fin34 ? "end" : ini34 ? "start" : "middle"}" fill="${on ? "#1C1C1E" : grisB}">${tx34}</text>`;
       if (abajo) sv += `<text x="${i * st + st / 2}" y="${yMes + (i % 2 ? 2.6 : 1.4) * fsB}" font-size="${fsB}" font-weight="${on ? 700 : 600}" text-anchor="middle" fill="${on ? "#1C1C1E" : temaOscuro() ? "rgba(235,235,245,.8)" : "#3A3A3C"}">${cifraB(y0)}</text>`;
       sv += `<text x="${i * st + st / 2}" y="${H + (mn < 0 ? 25 : 15)}" font-size="${R27.letra10 ? fsB : 10}" text-anchor="middle" fill="${on ? "#000" : grisB}" font-weight="${on ? 700 : 400}">${corto(x.mm)}</text>`; });
     sv += `<line x1="0" x2="${W}" y1="${z + .5}" y2="${z + .5}" stroke="#D1D1D6"/>`;
@@ -4653,7 +4787,11 @@ function grafProy(V, filas, ini, ya, hg) {
     const zona = h("div", {class: desl ? "rtw" : null, "data-noswipe": "1", style: "overscroll-behavior-x:contain;padding-top:12px;margin-top:-12px"}, lienzo);
     const elige = (cx) => { const r = lienzo.getBoundingClientRect(), i = Math.max(0, Math.min(D.length - 1, Math.floor((cx - r.left) / r.width * D.length))); if (i !== selProy) { selProy = i; PROY_SC = zona.scrollLeft; const n = tarjeta(); traduce(n); caja.replaceWith(n); } };
     lienzo.addEventListener("click", (e) => elige(e.clientX));
-    if (desl) { requestAnimationFrame(() => { zona.scrollLeft = PROY_SC != null ? PROY_SC : Math.max(0, (iHoy - 2) / D.length * zona.scrollWidth); });
+    // r34 · C: ninguna letra por debajo de 10 px en pantalla (se mide al pintar)
+    if (R34.proy34) requestAnimationFrame(() => { const svg = lienzo.querySelector("svg"); if (!svg) return; const kk = svg.getBoundingClientRect().width / W; if (!(kk > 0)) return;
+      for (const t of svg.querySelectorAll("text")) if (+t.getAttribute("font-size") * kk < 10) t.setAttribute("font-size", (10.05 / kk).toFixed(3)); });
+    // r34 · C: abre con los 12 meses por delante (el mes en curso a la izquierda): el mes de la frase de arriba siempre se ve
+    if (desl) { requestAnimationFrame(() => { zona.scrollLeft = PROY_SC != null ? PROY_SC : R34.proy34 ? Math.max(0, (D.length - VIS) / D.length * zona.scrollWidth) : Math.max(0, (iHoy - 2) / D.length * zona.scrollWidth); });
       zona.addEventListener("scroll", () => { PROY_SC = zona.scrollLeft; }, {passive: true}); }
     // cifras clave debajo
     const futuras = D.filter((x) => !x.real), sum = (f) => futuras.reduce((a, x) => a + f(x), 0);
@@ -4779,9 +4917,9 @@ function vProyeccion(modo) {
     h("div", {class: "card", style: "padding:0 14px;margin-top:14px"}, boton("Ver todos los meses", () => abrir(hgP ? {t: "proytabla", hogar: 1} : {t: "proytabla"})),
       boton("Tus cifras", () => abrir({t: "proyaj"}))),
     ...(hgP ? hgP.notas : []),
-    // lo que aún está a medias, como una nota al pie
-    h("div", {class: "sm mu", style: "margin:22px 8px 0;line-height:1.45"}, "Estamos preparando más cosas para la próxima versión. ",
-      h("span", {style: "color:var(--ac);cursor:pointer", onclick: () => abrir({t: "extras"})}, "Echar un vistazo ›"))];
+    // lo que aún está a medias, como una nota al pie (r34 · C: ya no)
+    R34.proy34 ? null : h("div", {class: "sm mu", style: "margin:22px 8px 0;line-height:1.45"}, "Estamos preparando más cosas para la próxima versión. ",
+      h("span", {style: "color:var(--ac);cursor:pointer", onclick: () => abrir({t: "extras"})}, "Echar un vistazo ›"))].filter(Boolean);
   return out;
 }
 // ================= navegación =================
@@ -5600,7 +5738,8 @@ const S = {
   "2.eur": ["Euro (€)", "Euro (€)"], "2.gbp": ["Libra (£)", "Pound (£)"],
   // 3 · cuenta conjunta
   "3.titulo": ["¿Compartes una cuenta?", "Do you share an account?"],
-  "3.sub": ["Por ejemplo, una cuenta conjunta con tu pareja.", "For example, a joint account with your partner."],
+  "3.sub": R34.bienv34 ? ["Por ejemplo, una cuenta conjunta.", "For example, a joint account."] : ["Por ejemplo, una cuenta conjunta con tu pareja.", "For example, a joint account with your partner."],
+  "10.sub0": ["Conecta tu banco cuando quieras. Mientras, verás datos de ejemplo.", "Connect your bank whenever you like. Meanwhile, you'll see sample data."],
   "3.no": ["Solo yo", "Just me"], "3.si": ["Con otra persona", "With someone else"],
   "2.yo": ["¿Cómo te llamas?", "What's your name?"], "2.yoej": ["Opcional", "Optional"], "2.yonota": ["Tu inicial sale arriba a la derecha; tócala para abrir Ajustes.", "Your initial shows at the top right; tap it to open Settings."],
   "3.nombre": ["Nombre", "Name"], "3.falta": ["Escribe su nombre", "Type their name"], "3.ej": ["Marta", "Sarah"],
@@ -5947,7 +6086,7 @@ P["10"] = () => {
   filas.push(fila("", t("10.ppto"), `<span class="mu" style="font-size:15px">${esc(txP)}</span>`, "ppto"));
   return `${nav(0)}<div class="cu" style="padding-top:40px">   <!-- r23 · C-1: «Todo listo» también tiene ‹ (y se puede volver deslizando) -->
   <div style="width:92px;height:92px;border-radius:46px;background:var(--verde);margin:0 auto 22px;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 24px rgba(40,167,69,.3)">${visto("#fff", 46)}</div>
-  ${cab("", t("10.titulo"), t("10.sub"))}
+  ${cab("", t("10.titulo"), t(R34.bienv34 && !bs ? "10.sub0" : "10.sub"))}
   ${tarjeta(filas)}
   <div class="nota2" style="text-align:center">${t("10.nota")}</div></div>${pie(t("10.btn"), "", false, "empezar")}`;
 };
@@ -6379,6 +6518,8 @@ function filasApariencia() {
 .flota .btnp,#gz .gzsig{box-shadow:0 6px 18px color-mix(in srgb,var(--ac) 32%,transparent)!important}
 .chp.on{background:color-mix(in srgb,var(--ac) 12%,var(--card));border-color:color-mix(in srgb,var(--ac) 45%,transparent)}
 #onb .bp{background:var(--acB)!important}
+html.bienv34 #onb .bp.dis{background:rgba(120,120,128,.16)!important;color:rgba(60,60,67,.3)}
+html.bienv34.oscuro #onb .bp.dis{background:rgba(120,120,128,.32)!important;color:rgba(235,235,245,.3)}
 .btnp:not(.ok),.rv.s,html.oscuro .rv.s,.rd.on,#gz .gzsig{background:var(--acB)}
 .seg.segp button{white-space:nowrap}
 /* ---- miniaturas de tema y muestras de fondo ---- */
@@ -9719,6 +9860,12 @@ const SUPER33 = /\b(?:mercadona|lidl|carrefour|aldi|alcampo|eroski|consum|caprab
 const COMIDA33 = /\b(?:mc ?donald'?s?|burger king|kfc|starbucks|five guys|pret(?: a manger)?|subway|domino'?s|telepizza|pizza hut|papa john'?s|popeyes|taco bell|wendy'?s|tim hortons|costa coffee|caff[eè] nero|greggs|itsu|wagamama|nando'?s|shake shack|wingstop|chipotle|goiko|100 montaditos|foster'?s hollywood|vips|rodilla|pans ?& ?company|dunkin'?|krispy kreme|honest burgers|leon restaurants?)\b/i;
 function cadena33(m) { const t = (m.concepto || "").split(" | ")[0] + " " + nombreMov(m);
   return SUPER33.test(t) ? "Supermercado" : COMIDA33.test(t) ? "Restaurantes, bares y cafés" : null; }
+// ================= r34 =================
+// G · una sola vista (Yo u Hogar) para Evolución y Proyección: al elegirla en una, la otra también
+if (R34.vista34) { const p0 = ponModo20; ponModo20 = function (t, v) { p0("evolucion", v); p0("proyeccion", v); };
+  if (AJ.modo && typeof AJ.modo === "object" && AJ.modo.evolucion !== AJ.modo.proyeccion) AJ.modo = Object.assign({}, AJ.modo, {proyeccion: AJ.modo.evolucion === "hogar" ? "hogar" : "yo", evolucion: AJ.modo.evolucion === "hogar" ? "hogar" : "yo"}); }
+// B · el gris de «Continuar» sin elegir (iOS)
+if (R34.bienv34) document.documentElement.classList.add("bienv34");
 // 6 · «Otro emoji»: cualquier emoji desde el teclado de emojis de iOS (escrito o pegado); solo uno
 const SEG33 = typeof Intl !== "undefined" && Intl.Segmenter ? new Intl.Segmenter(undefined, {granularity: "grapheme"}) : null;
 function emojiUnico33(t) { t = String(t || "").trim(); if (!t) return null;
