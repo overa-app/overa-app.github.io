@@ -770,9 +770,14 @@ var R38b = {
   sinSalto: true,     // 1 · ningún salto: la tarjeta de cada gráfica mide lo mismo en todas sus sub-pestañas y no cambia de alto al actualizar; lo que se coloca después de pintar se coloca antes; una actualización de datos repinta sin mover nada (las barras cambian con una transición suave)
   media38b: true,     // 2 · Proyección: «Media» en la leyenda, con la misma raya que en la gráfica (Gastos e Ingresos, Yo y Hogar)
 };
+var R39 = {
+  prev39: true,       // 1 · «Previstos» simple (Q2b): Ingresos y Gastos; lo principal (lo grande que se repite, y la meta) editable mes a mes; el resto en una línea «Otros»; se puede añadir o quitar de principales
+  hogarMes39: true,   // 2 · Mes: en «Tu presupuesto», una línea más, «Hogar» (gasto variable de todo el hogar, solo totales, frente a su media) con el mismo formato (Q3a)
+  objGraf39: true,    // 3 · Proyección: el objetivo dentro de su gráfica (Q1a: raya discontinua del objetivo de cada mes con su cifra) y arriba a la derecha la pastilla del widget con «límite X» (resumen 1)
+};
 var YA38b = [];   // lo que antes se hacía en el siguiente fotograma (colocar barras, desplazar al mes en curso): se hace antes de pintar
 function ya38b() { const L = YA38b.splice(0); for (const f of L) { try { f(); } catch (e) { console.error(e); } } }
-const VERSION = "Overa 2026.12.24-2";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
+const VERSION = "Overa 2026.12.24-3";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
 // Orden dentro de un mismo día (el banco solo manda la fecha): 1) la hora, si la hay; 2) en Revolut, su identificador,
 // que crece con el tiempo (comprobado: nunca contradice las fechas); 3) cuándo apareció al actualizar («visto»):
 // si refrescas y salen 2 nuevos, esos van por encima de los que ya estaban.
@@ -4777,7 +4782,7 @@ function grafProy(V, filas, ini, ya, hg) {
     // gráfico
     const M28 = metProy === "saldo" ? metaObj28(D, iHoy) : null;
     const PV29 = R29.proy12 ? 12 : 6, W = R28.proyScroll && D.length > PV29 ? 320 * D.length / PV29 : 320, H = 150, vals = D.map(val), comun = R33.escalas33 && metProy !== "saldo" ? D.flatMap((x) => [x.e, x.s, x.e - x.s]) : metProy === "ingresos" || metProy === "gastos" ? D.flatMap((x) => [x.e, x.s]) : vals,   // ingresos y gastos, misma escala
-      mx = Math.max(0, ...comun, md || 0, M28 ? M28.meta : 0) * 1.24, mn = Math.min(0, ...vals),   // r8: margen ×1,24
+      mx = Math.max(0, ...comun, md || 0, M28 ? M28.meta : 0, ...(R39.objGraf39 && metProy !== "saldo" ? valsObj39(!!hg) : [])) * 1.24, mn = Math.min(0, ...vals),   // r8: margen ×1,24
       // r33 · 1: en Ahorro con meses negativos, la misma escala que Ingresos y Gastos; el cero sube lo justo para lo negativo y su cifra (14 px);
       // solo si así no cabe, se encoge Ahorro (como en Evolución)
       ESC33 = R33.escalas33 && metProy === "ahorro" && mn < -0.5 ? (() => { const neg = -mn, pos = Math.max(0, ...vals), lab = 14; let k = H / (mx || 1);
@@ -4814,6 +4819,7 @@ function grafProy(V, filas, ini, ya, hg) {
       const yt = libre(y - 14, y - 1) ? y - 4 : libre(y + 1, y + 13) ? y + 10 : Math.min(y, ...ocup.map(([t]) => t)) - 3;
       const o29 = R29.mediaOscuro8 && temaOscuro();   // r29 · punto 8: en oscuro, blanca (se ve sobre el fondo y sobre las barras)
       sv += `<line x1="0" x2="${W}" y1="${y}" y2="${y}" stroke="${o29 ? "#FFFFFF" : "#1C1C1E"}" stroke-width="${o29 ? 1.3 : 1}" stroke-dasharray="4 3" opacity="${o29 ? .9 : .55}"/><text x="${W - 2}" y="${yt}" font-size="${fsB}" text-anchor="end" fill="${o29 ? "#FFFFFF" : "#1C1C1E"}" opacity="${o29 ? .85 : .65}">media</text>`; }
+    const G39 = objGraf39(metProy, !!hg); if (G39) sv += rayaObj39(G39, D, st, z, span, H, fsB);   // r39 · Q1a
     const VIS = R28.proyScroll ? Math.min(D.length, PV29) : D.length, desl = R28.proyScroll && D.length > PV29;   // r28 · regla 63: se desliza como Evolución
     // hueco arriba para los números (no se cortan) y, en pantallas anchas, tamaño de iPhone centrado
     const lienzo = h("div", {style: "cursor:pointer;" + (desl ? `width:${W / 320 * 100}%` : "max-width:440px;margin:0 auto"), html: `<svg viewBox="0 -20 ${W} ${H + (mn < 0 || R38b.sinSalto ? 50 : 40) + (abajo ? 2.4 * fsB : 0)}" width="100%" style="display:block;overflow:visible">${sv}</svg>`});
@@ -4846,10 +4852,12 @@ function grafProy(V, filas, ini, ya, hg) {
       zona, h("div", {class: "leyenda", style: "margin-bottom:6px" + (R38b.sinSalto ? ";flex-wrap:nowrap;white-space:nowrap;overflow:hidden;height:17px" : "")},   // leyenda: Real · Estimado
         h("span", {style: "display:inline-flex;align-items:center;gap:5px"}, metProy === "saldo" ? muestraLE4(D.some((x) => x.real && x.q < 0) ? [cPos, cNeg] : [cPos]) : h("i", {style: `width:10px;height:10px;border-radius:3px;background:${v < 0 ? cNeg : cPos}`}), "Real"),
         h("span", {style: "display:inline-flex;align-items:center;gap:5px"}, metProy === "saldo" ? muestraLE4(D.some((x) => !x.real && x.q < 0) ? [estCol(cPos), estCol(cNeg)] : [estCol(cPos)]) : h("i", {style: `width:10px;height:10px;border-radius:3px;${temaOscuro() ? "background:" + estOsc(v < 0 ? cNeg : cPos) : "background:" + (v < 0 ? cNeg : cPos) + ";opacity:.4"}`}), "Estimado"),
-        R38b.media38b && md != null ? h("span", {style: "display:inline-flex;align-items:center;gap:5px"}, h("span", {class: "lm38b", html: lineaMedia38b()}), "Media") : null),   // r12 · LE-4
+        R38b.media38b && md != null ? h("span", {style: "display:inline-flex;align-items:center;gap:5px"}, h("span", {class: "lm38b", html: lineaMedia38b()}), "Media") : null,
+        G39 ? h("span", {style: "display:inline-flex;align-items:center;gap:5px"}, h("span", {class: "lm38b", html: muestraObj39()}), "Objetivo") : null),   // r12 · LE-4
       h("div", {style: "margin:0 -14px;border-top:.5px solid var(--li)"}, pie.map((x) => { x.style.padding = "0 14px"; return x; }),
         // r38b: tantas filas como la sub-pestaña que más tiene (las que faltan, en blanco): la tarjeta mide lo mismo en todas
         ...(R38b.sinSalto ? Array.from({length: Math.max(0, Math.max(2, 1 + (R37.split37 && !hg ? 2 : 0)) - pie.length)}, () => { const f = fl("·", ""); f.style.padding = "0 14px"; f.style.visibility = "hidden"; f.setAttribute("aria-hidden", "true"); return f; }) : [])));
+    if (G39) { const nb = caja.children[2]; nb.style.position = "relative"; nb.append(resumenObj39(G39)); }   // r39 · resumen 1
     if (M28) { const n = notaObj28(M28); if (n) { n.style.margin = "0 0 10px"; caja.insertBefore(n, caja.lastChild); } }   // r28 · 51: la nota del objetivo, dentro de la tarjeta, sobre las cifras
     return caja;
   };
@@ -9148,6 +9156,7 @@ function cabMes27(mm, p) {
   const lado = estilo !== "barras" && cs.length > 1, sep = () => h("div", {style: "width:1px;align-self:stretch;background:var(--li);margin:0 12px"});
   const card = h("div", {class: "card" + (estilo === "barras" ? "" : " cab27"), style: estilo === "barras" ? "" : "padding:16px;display:flex;align-items:flex-start"});
   cs.forEach((a, i) => { if (i && lado) card.append(sep()); card.append(bloque27(estilo, a)); });
+  { const hg39 = cuentaHg39(mm); if (hg39) { if (lado) card.append(sep()); card.append(bloqueHg39(estilo, hg39)); } if (R39.hogarMes39) card.classList.add('r39pb'); }   // r39 · Q3a (y las tres líneas, de la misma altura, con o sin la marca de hoy)
   return [sec, card];
 }
 Object.assign(EN, {"A la cuenta conjunta": "To the joint account", "Ahorro e inversión": "Savings and investment", "Cambio de divisa": "Currency exchange", "Sin revisar": EN["Sin revisar"] || "To review", "Entre tus cuentas, a la conjunta, ahorro, divisa…": "Between your accounts, joint, savings, currency…", "Tu presupuesto": "Your budget", "sin límite": "no limit", "hoy": "today", "Ideas para ahorrar": "Ideas to save"});
@@ -10528,7 +10537,7 @@ function hojaViene37(x, hg) {
       h("div", {class: "hcat28b"}, h("button", {class: "link", onclick: cerrar}, "Cancelar"), h("b", {style: "max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"}, nuevo ? "Añadir" : st.nombre),
         h("button", {class: "link", style: "font-weight:600", onclick: ok}, "OK")),
       x ? h("div", {class: "hv37h"}, icoViene36(x), h("div", {class: "tx"}, h("div", {class: "t1", style: "font-weight:600"}, x.nombre), h("div", {class: "t2", style: "color:var(--te)"},
-        (x.tipo === "ingreso" ? "Ingreso" : "Gasto") + " · " + (String(x.id || "").startsWith("auto:") ? "detectado en tus movimientos" : R38.prev38 && String(x.id || "").startsWith("var:") ? "lo habitual de esta categoría" : "añadido por ti")))) : null,
+        (x.tipo === "ingreso" ? "Ingreso" : "Gasto") + " · " + (String(x.id || "").startsWith("auto:") ? "detectado en tus movimientos" : R38.prev38 && String(x.id || "").startsWith("var:") ? "lo habitual de esta categoría" : String(x.id || "").startsWith("meta:") ? "va en sus propias cuentas" : "añadido por ti")))) : null,
       nuevo ? h("div", {class: "hcat28c"}, nm) : null,
       nuevo ? h("div", {class: "hcat28c", style: "margin-top:12px"}, h("div", {class: "frow", style: "border-top:0"}, h("span", {class: "fl", style: "flex:1"}, "Es"),
         h("div", {class: "seg segp"}, [["gasto", "Gasto"], ["ingreso", "Ingreso"]].map(([k, t]) => h("button", {class: st.tipo === k ? "on" : "", onclick: () => { st.nombre = nm.value; st.tipo = k; pinta(); }}, t))))) : null,
@@ -10540,7 +10549,8 @@ function hojaViene37(x, hg) {
       h("div", {class: "hcat35e", style: "margin-top:2px"}, st.err || "Toca un mes o desliza el dedo por varios para elegirlos."),
       !nuevo ? h("div", {class: "hcat28c", style: "margin-top:12px"}, h("div", {class: "frow", style: "border-top:0"}, h("span", {class: "fl", style: "flex:1"}, "No tenerlo en cuenta"),
         h("button", {class: "sw" + (st.off ? " on" : ""), role: "switch", "aria-checked": st.off ? "true" : "false", onclick: () => { st.off = !st.off; pinta(); }}))) : null,
-      x && !String(x.id || "").startsWith("auto:") ? h("div", {class: "hcat28c hcat28del", onclick: () => { AJ.viene = (AJ.viene || []).filter((v) => v.id !== x.id); EST35 = {}; cerrar(); guardar(); pintar(); }}, "Eliminar") : null,
+      R39.prev39 && x && x.__princ39 ? h("div", {class: "hcat28c hcat28del", onclick: () => { princ39(x.id, false); cerrar(); pintar(); }}, "Quitar de principales") : null,
+      x && !String(x.id || "").startsWith("auto:") && !String(x.id || "").startsWith("meta:") ? h("div", {class: "hcat28c hcat28del", onclick: () => { AJ.viene = (AJ.viene || []).filter((v) => v.id !== x.id); EST35 = {}; cerrar(); guardar(); pintar(); }}, "Eliminar") : null,
       x && String(x.id || "").startsWith("auto:") && (AJ.viene || []).some((v) => v.id === x.id) ? h("div", {class: "hcat28c hcat28del", style: "color:var(--ac)", onclick: () => { AJ.viene = (AJ.viene || []).filter((v) => v.id !== x.id); EST35 = {}; cerrar(); guardar(); pintar(); }}, "Volver a lo detectado") : null].filter(Boolean));
     // elegir meses: un toque elige uno; deslizar elige los de en medio
     let ini = null; const idx = (cx) => { const r = barras.getBoundingClientRect(); return Math.max(0, Math.min(ms.length - 1, Math.floor((cx - r.left) / r.width * ms.length))); };
@@ -11131,6 +11141,165 @@ function flip38b(f) {
     return r; }; }
 document.head.append(h("style", {}, `.lm38b{display:inline-flex;align-items:center}`));
 addEN36({"Media": "Average"});
+
+// ================= r39 =================
+// ================= r39 · 1 · «Previstos» simple (Q2b) =================
+// Dos bloques, Ingresos y Gastos. En cada uno, lo principal (lo grande que se repite: nómina, alquiler, universidad…), cada cosa en su fila y
+// editable mes a mes (K3b, con «Quitar de principales»); el resto, en UNA línea «Otros ingresos» / «Otros gastos», que no se edita.
+// Lo principal se decide solo (lo que en algún mes de los próximos 12 llega a 250 € —300 € en ingresos— o al 8 % del total) y se puede
+// añadir o quitar (AJ.princ39 = {si: {id: 1}, no: {id: 1}}); lo añadido a mano siempre es principal. La meta (p. ej. la carrera, que va en
+// sus propias cuentas) sale como un gasto principal más, porque la proyección la cuenta. Las cifras cuadran al euro con la proyección
+// (estima35 + la meta) del mes que viene. En Hogar: Ingresos y Gastos por persona (solo totales) y lo principal de la cuenta conjunta.
+const P39 = () => { const p = AJ.princ39 && typeof AJ.princ39 === "object" ? AJ.princ39 : (AJ.princ39 = {}); p.si = p.si || {}; p.no = p.no || {}; return p; };
+function princ39(id, si) { const p = P39(); if (si) { p.si[id] = 1; delete p.no[id]; } else { p.no[id] = 1; delete p.si[id]; } guardar(); }
+const metaDe39 = (mm) => { const p = (AJ.proy || {}); return (p.uax || []).filter((t) => mm >= t.desde && mm <= t.hasta).reduce((a, t) => a + (+t.importe || 0), 0); };
+const metaItem39 = () => !((AJ.proy || {}).uax || []).length ? null : {id: "meta:uax", nombre: META ? META.fila || META.nombre || "Meta" : "Meta", tipo: "gasto", cat: "Educación",
+  tramos: ((AJ.proy || {}).uax || []).map((t) => ({importe: +t.importe || 0, freq: "mes", desde: t.desde || null, hasta: t.hasta || null}))};
+// lo que se guarda desde la hoja mes a mes para la meta vuelve a sus tramos de siempre (AJ.proy.uax)
+{ const p0 = pintar; pintar = function () {
+    if (R39.prev39 && Array.isArray(AJ.viene) && AJ.viene.some((v) => v.id === "meta:uax")) { const v = AJ.viene.find((x) => x.id === "meta:uax");
+      AJ.viene = AJ.viene.filter((x) => x.id !== "meta:uax");
+      if (AJ.proy) AJ.proy.uax = v.off ? [] : (v.tramos || []).filter((t) => +t.importe > 0).map((t) => ({desde: t.desde || MES_HOY, hasta: t.hasta || mesMas(MES_HOY, 35), importe: +t.importe}));
+      EST35 = {}; setTimeout(() => guardar(), 0); }
+    return p0.apply(this, arguments); }; }
+function subPrinc39(x) {
+  if (x.off) return "No se tiene en cuenta";
+  const ms = meses37(), vs = ms.map((mm) => Math.round(valorMes37(x, mm)));
+  if (vs.every((v) => v === vs[0]) && vs[0] > 0) return "Cada mes";
+  const ts = tramosDe36(x); if (ts.length === 1 && ts[0].freq === "año") return "Cada año · " + (ts[0].mes ? nomMes("2000-" + String(ts[0].mes).slice(-2)).toLowerCase().slice(0, 3) : "");
+  return resumen37(ms, vs);
+}
+function modeloPrev39(hg) {
+  const ms = meses37(), m1 = mesMas(MES_HOY, 1);
+  if (hg) {
+    const P = proyeccionHogar20(), E = estima35("yo"), EC = estima35("conj"), f1 = P.filas.find((x) => x.mm === m1) || P.filas[P.filas.length - 1];
+    const tu = E.mes(m1), co = EC.mes(m1), pe = f1.vida.e - tu.e - co.e, ps = f1.vida.s - tu.s - co.s;
+    const ing = [{k: "tu", nombre: "Tú", sub: "Lo tuyo", m1: tu.e, per: "yo"}, {k: "par", nombre: "Otra persona", sub: "Solo sus totales", m1: pe, per: "par"}];
+    const gas = [{k: "tu", nombre: "Tú", sub: "Lo tuyo", m1: tu.s, per: "yo"}, {k: "con", nombre: "Cuenta conjunta", sub: "Entera", m1: co.s, per: "con"}, {k: "par", nombre: "Otra persona", sub: "Solo sus totales", m1: ps, per: "par"}];
+    const mx = (x) => Math.max(0, ...ms.map((mm) => valorMes37(Object.assign({}, x, {off: false}), mm) * factor36(x, true)));
+    const conj = EC.lista.filter((x) => x.tipo !== "ingreso" && !esVar38(x) && !P39().no[x.id] && (P39().si[x.id] || String(x.id).startsWith("man:") || mx(x) >= 250))
+      .map((x) => ({k: x.id, nombre: x.nombre, item: x, off: !!x.off, sub: subPrinc39(x), m1: valorMes37(x, m1) * factor36(x, true), ed: 1})).sort((a, b) => b.m1 - a.m1);
+    return {hg, m1, tot: {e: f1.vida.e, s: f1.vida.s}, sec: [["Ingresos", ing], ["Gastos", gas]], conj};
+  }
+  const E = estima35("yo"), L = E.lista.filter((x) => !esVar38(x)), t1 = E.mes(m1), meta1 = metaDe39(m1), tot = {e: t1.e, s: t1.s + meta1};
+  const P = P39(), mx = (x) => Math.max(0, ...ms.map((mm) => valorMes37(Object.assign({}, x, {off: false}), mm)));
+  const umbral = (tipo) => Math.max(tipo === "ingreso" ? 300 : 250, 0.08 * (tipo === "ingreso" ? tot.e : tot.s));
+  const esP = (x) => !P.no[x.id] && (!!P.si[x.id] || String(x.id).startsWith("man:") || mx(x) >= umbral(x.tipo));
+  const fila = (x) => ({k: x.id, nombre: x.nombre, item: x, off: !!x.off, ing: x.tipo === "ingreso", sub: subPrinc39(x), m1: valorMes37(x, m1), ed: 1});
+  const T = L.find((x) => x.todo && !x.off);
+  const ingP = L.filter((x) => x.tipo === "ingreso" && esP(x)).map(fila).sort((a, b) => b.m1 - a.m1);
+  let gasP = T ? [fila(T)] : L.filter((x) => x.tipo !== "ingreso" && esP(x)).map(fila);
+  const mi = metaItem39(); if (mi && mi.tramos.length && !P.no[mi.id]) gasP.push(Object.assign(fila(mi), {m1: meta1, sub: subPrinc39(mi)}));
+  gasP.sort((a, b) => b.m1 - a.m1);
+  const oI = tot.e - ingP.reduce((a, r) => a + r.m1, 0), oG = tot.s - gasP.reduce((a, r) => a + r.m1, 0);
+  const ing = ingP.concat(Math.abs(oI) >= 0.5 || !ingP.length ? [{k: "otrosI", nombre: "Otros ingresos", sub: "Lo pequeño que se repite", m1: oI, ing: true, otros: 1}] : []);
+  const gas = gasP.concat([{k: "otrosG", nombre: "Otros gastos", sub: "Lo habitual y lo pequeño", m1: oG, otros: 1}]);
+  const cand = L.filter((x) => !esP(x) && mx(x) >= 0.5).concat(mi && mi.tramos.length && P.no[mi.id] ? [mi] : []).sort((a, b) => mx(b) - mx(a));
+  return {hg, m1, tot, sec: [["Ingresos", ing], ["Gastos", gas]], cand};
+}
+function filaPrev39(r, cifra, onclick) {
+  const ico = r.per ? h("span", {class: "ic", style: `background:${COL20()[r.per]}`}, r.per === "con" ? "🏠" : "👤")
+    : r.otros ? h("span", {class: "ic", style: "font-weight:700;letter-spacing:1px;color:var(--te)"}, "•••")
+    : r.ing ? h("span", {class: "ic", style: "background:#E4F4EA"}, "💼") : icoViene36(r.item || {tipo: "gasto"});
+  return h("div", {class: "row pv39", style: r.off ? "opacity:.45" : "", onclick: onclick || null}, ico,
+    h("div", {class: "tx", style: "flex:1;min-width:0"}, h("div", {class: "t1", style: "white-space:nowrap;overflow:hidden;text-overflow:ellipsis"}, r.nombre),
+      h("div", {class: "t2", style: "color:var(--te);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"}, r.sub)),
+    h("div", {class: "v pv39v", style: (r.ing && !r.off && !r.otros ? "color:var(--verde)" : "") + (r.otros ? ";color:var(--te);font-weight:500" : "")}, r.off ? "—" : (r.ing ? "+" : "") + miles(cifra)),
+    h("span", {class: "chev", style: onclick ? "" : "visibility:hidden"}, "›"));
+}
+function hojaAnadir39(M) {
+  const velo = h("div", {class: "velaj", style: "z-index:60"}), hoja = h("div", {class: "hcat28 hv36"}), cerrar = () => { velo.remove(); hoja.remove(); };
+  velo.onclick = cerrar; const m1 = mesMas(MES_HOY, 1);
+  const filas = M.cand.map((x) => h("div", {class: "row pv39", onclick: () => { princ39(x.id, true); cerrar(); pintar(); }}, x.tipo === "ingreso" ? h("span", {class: "ic", style: "background:#E4F4EA"}, "💼") : icoViene36(x),
+    h("div", {class: "tx", style: "flex:1;min-width:0"}, h("div", {class: "t1", style: "white-space:nowrap;overflow:hidden;text-overflow:ellipsis"}, x.nombre), h("div", {class: "t2", style: "color:var(--te)"}, x.tipo === "ingreso" ? "Ingreso" : "Gasto")),
+    h("div", {class: "v pv39v"}, miles(Math.round(Math.max(...meses37().map((mm) => valorMes37(Object.assign({}, x, {off: false}), mm)))))), h("span", {style: "color:var(--ac);font-size:22px;font-weight:400;margin-left:6px"}, "+")));
+  hoja.replaceChildren(h("div", {class: "hcat28b"}, h("button", {class: "link", onclick: cerrar}, "Cancelar"), h("b", {}, "Añadir a principales"), h("span", {style: "width:60px"})),
+    h("div", {class: "card", style: "padding:0 14px;margin:0 16px"}, h("div", {class: "row pv39", onclick: () => { cerrar(); hojaViene36(null, false); }}, h("span", {class: "ic", style: "color:var(--ac);font-size:22px"}, "+"),
+      h("div", {class: "tx", style: "flex:1"}, h("div", {class: "t1", style: "color:var(--ac)"}, "Nuevo previsto"), h("div", {class: "t2", style: "color:var(--te)"}, "Un gasto o un ingreso que aún no ha pasado"))), ...filas));
+  traduce(hoja); document.body.append(velo, hoja);
+}
+function vPrev39(v) {
+  const hg = !!v.hg, M = modeloPrev39(hg), e = Math.round(M.tot.e), s = Math.round(M.tot.s), a = e - s;
+  const caja = (t, val, col) => h("div", {class: "pv38k"}, h("div", {class: "xs mu"}, t), h("div", {class: "pv38c", style: col ? "color:" + col : ""}, val));
+  const out = [h("div", {class: "card", style: "padding:14px 16px"}, h("div", {class: "pv38h"}, "Al mes, previsto"),
+    h("div", {style: "display:flex;gap:8px"}, caja("Ingresos", miles(e) + " " + MS, "var(--verde)"), caja("Gastos", miles(s) + " " + MS), caja("Ahorro", (a > 0 ? "+" : "") + miles(a) + " " + MS, a < 0 ? "var(--rojo)" : a > 0 ? "var(--verde)" : "")),
+    h("div", {class: "sm mu", style: "margin-top:10px;line-height:1.4"}, hg ? "Lo tuyo, la cuenta conjunta entera y la otra persona del hogar, de quien solo hay totales." : "Lo principal lo puedes cambiar. El resto es lo habitual de los últimos 6 meses."))];
+  M.sec.forEach(([t, L], i) => {
+    const tot = i === 0 ? M.tot.e : M.tot.s, c = reparto38(L.map((r) => r.off ? 0 : r.m1), tot);
+    const filas = L.map((r, j) => filaPrev39(r, c[j], r.ed ? () => hojaViene36(Object.assign({}, r.item, {__princ39: 1}), hg) : null));
+    if (!hg && t === "Gastos") filas.push(h("div", {class: "row", style: "min-height:52px", onclick: () => hojaAnadir39(M)}, h("span", {style: "flex:1;color:var(--ac)"}, "Añadir a principales")));
+    out.push(h("div", {class: "sec"}, h("span", {class: "st"}, t), i === 0 ? h("span", {class: "mu", style: "font-weight:400;font-size:15px"}, "al mes") : null), h("div", {class: "card", style: "padding:0 14px"}, filas));
+  });
+  if (hg && M.conj.length) out.push(h("div", {class: "sec"}, h("span", {class: "st"}, "Lo principal de la cuenta conjunta")),
+    h("div", {class: "card", style: "padding:0 14px"}, M.conj.map((r) => filaPrev39(r, Math.round(r.m1), () => hojaViene36(Object.assign({}, r.item, {__princ39: 1}), true)))));
+  return out;
+}
+if (R39.prev39) vViene36 = vPrev39;
+document.head.append(h("style", {}, `.pv39{min-height:58px;gap:12px}.pv39 .t1{font-size:16px}.pv39v{flex:none;text-align:right;font-weight:600}`));
+addEN36({"Otros ingresos": "Other income", "Otros gastos": "Other spending", "Lo pequeño que se repite": "Small things that repeat", "Lo habitual y lo pequeño": "The usual and small things",
+  "Cada mes": "Every month", "Añadir a principales": "Add to main items", "Quitar de principales": "Remove from main items", "Nuevo previsto": "New planned item", "Un gasto o un ingreso que aún no ha pasado": "An expense or income that hasn't happened yet",
+  "Lo principal lo puedes cambiar. El resto es lo habitual de los últimos 6 meses.": "You can change the main items. The rest is the usual of the last 6 months.", "Lo principal de la cuenta conjunta": "Main items of the joint account"});
+EN_RE.push([/^Cada año · (.+)$/, (m, x) => "Every year · " + trad(x)]);
+
+// ================= r39 · 2 · «Hogar» en Mes (Q3a) =================
+// En la tarjeta «Tu presupuesto», una línea más, «Hogar», con el mismo formato y separación que Personal y Conjunta: el gasto variable de
+// todo el hogar este mes (lo tuyo, la cuenta conjunta entera y la otra persona del hogar; solo totales), al día, frente a su media de los 3
+// meses anteriores (no hay límite: «media X €» en vez de «límite»). Regla 33: Hogar también está aquí, solo como esta línea.
+function cuentaHg39(mm) {
+  if (!R39.hogarMes39 || !HOGAR20) return null;
+  const W = opcW7(), total = W.mide === "total", vista = total ? "global" : "variables", S = gastosHogar20(vista).series, k = total ? "gastos" : "variables";
+  const suma = (m) => S.reduce((a, s) => a + (s.vals[m] || 0), 0), ok = (m) => parVal20(m, k) != null;
+  const pr = previos3(mm).filter(ok), media = pr.length ? pr.reduce((a, m) => a + suma(m), 0) / pr.length : 0;
+  const dias = diasMes(mm), cerrado = mm !== MES_HOY, dia = cerrado ? dias : hoy.getDate();
+  return {n: "Hogar", g: suma(mm), t: media, dia, dias, cerrado, mm, total, grp: () => false, hg39: 1};
+}
+function bloqueHg39(estilo, a) {
+  const est = !a.t ? "gris" : colorPct(a.g, a.t, a.cerrado ? null : ritmoDe(a.g, a.t, a.mm));
+  const pil = h("span", {class: "pil " + est}, miles(Math.max(0, a.g) / Math.max(1, a.dia)) + (" " + MS + "/día") + (a.cerrado ? " de media" : ""));
+  const lim = h("span", {class: "lim", style: "font-size:12px;color:var(--te);white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis;flex-shrink:1"}, a.t ? "media " + miles(a.t) + (" " + MS) : "sin media");
+  const ir = () => { ponModo20("evolucion", "hogar"); tab = "evolucion"; pila = []; R8.tipo = "gastos"; AJ.evo_tipo = "gastos"; guardar(); anim = "funde"; pintar(); scrollTo(0, 0); };
+  if (estilo !== "barras") { const b = bloque27(estilo, Object.assign({}, a, {t: 0})); b.onclick = ir; return b; }
+  const bar = a.t ? (() => { const b = h("div", {class: "pb2"}, h("div", {style: `width:${Math.min(100, Math.max(0, a.g) / a.t * 100)}%;background:var(--${est})`}));
+    const m = !a.cerrado && a.g < a.t && (!R29.marca9 || a.g / Math.max(1, a.dia) > a.t / a.dias) ? h("div", {class: "tri", style: `left:calc(${(a.dia / a.dias * 100).toFixed(1)}% - 5px)`}) : null;
+    return h("div", {class: "pbw" + (m ? " con" : "")}, m, b); })() : null;
+  return h("div", {class: "pr2", style: "cursor:pointer", onclick: ir},
+    h("div", {class: "pr2c"}, h("span", {class: "nm"}, "Hogar"), pil, lim, h("span", {class: "gs2", style: "flex:none"}, h("b", {}, miles(a.g) + (enIngles() ? " " + MS : "")), enIngles() ? null : h("span", {}, " " + MS))), bar);
+}
+document.head.append(h("style", {}, `.r39pb .pbw{margin-top:13px}`));
+addEN36({"Hogar": "Household"}); EN_RE.push([/^media (.+)$/, "average $1"]);
+
+// ================= r39 · 3 · El objetivo dentro de su gráfica (Q1a + resumen 1) =================
+// En Proyección, el objetivo de ahorro va en Ahorro, el de gasto total en Gastos y el de ingresos en Ingresos (en Hogar, los del hogar):
+// una raya discontinua en lo que toca cada mes (el objetivo ÷ sus meses), solo en sus meses, con su cifra; y arriba a la derecha, la pastilla
+// del widget con lo que llevas camino de hacer al mes y debajo «límite X» (o «objetivo X»). Sin objetivo, nada. La raya se pinta en
+// rayaObj39(), aparte, para poder cambiar su estilo sin tocar nada más.
+function objGraf39(met, hg) {
+  if (!R39.objGraf39 || met === "saldo") return null;
+  const tipo = met === "gastos" ? "gasto" : met === "ingresos" ? "ingresos" : "ahorro";
+  try {
+    if (hg) { const e = hayHg38() ? listaHg38().find((x) => x.activo && x.activo.tipo === tipo && x.activo.hasta >= MES_HOY) : null; if (!e) return null;
+      const d = e.activo, n = mesesHasta(d.desde, d.hasta).length, c = calcHg38(d); return {o: d, c, n, mes: d.importe / n, ini: d.desde, fin: d.hasta}; }
+    const o = objetivos35().find((x) => x.tipo === tipo && periodoObj36(x).fin >= MES_HOY); if (!o) return null;
+    const c = calcObj36(o), n = Math.max(1, c.n || 1); return {o, c, n, mes: o.importe / n, ini: c.P.ini, fin: c.P.fin};
+  } catch (e) { console.error(e); return null; }
+}
+// las cifras de los objetivos de las tres gráficas (para que la escala común las tenga en cuenta)
+const valsObj39 = (hg) => ["gastos", "ingresos", "ahorro"].map((m) => objGraf39(m, hg)).filter(Boolean).map((g) => g.mes);
+function rayaObj39(G, D, st, z, span, H, fs) {
+  const idx = D.map((x, i) => x.mm >= G.ini && x.mm <= G.fin ? i : -1).filter((i) => i >= 0); if (!idx.length) return "";
+  const x0 = idx[0] * st, x1 = (idx[idx.length - 1] + 1) * st, y = z - G.mes / span * H, c = VIOLETA28();
+  return `<line x1="${x0.toFixed(1)}" x2="${x1.toFixed(1)}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${c}" stroke-width="1.4" stroke-dasharray="5 3"/>`
+    + `<text x="${(x0 + 2).toFixed(1)}" y="${(y - 4).toFixed(1)}" font-size="${fs}" font-weight="600" fill="${c}" stroke="${temaOscuro() ? "#1C1C1E" : "#FFFFFF"}" stroke-width="3" paint-order="stroke" stroke-linejoin="round">${enIngles() ? "goal" : "objetivo"} ${miles(G.mes)}</text>`;
+}
+const muestraObj39 = () => `<svg width="18" height="10" viewBox="0 0 18 10" style="display:block"><line x1="0" x2="18" y1="5" y2="5" stroke="${VIOLETA28()}" stroke-width="1.4" stroke-dasharray="5 3"/></svg>`;
+function resumenObj39(G) {
+  const max = G.o.modo === "max", rit = G.c.prev / G.n, bien = max ? G.c.prev <= G.o.importe + 0.5 : G.c.prev >= G.o.importe - 0.5;
+  return h("div", {class: "ob39r"}, h("span", {class: "pil " + (bien ? "verde" : "ambar")}, miles(rit) + " " + MS + "/mes"),
+    h("div", {class: "ob39l"}, (max ? "límite " : "objetivo ") + miles(G.mes) + " " + MS));
+}
+document.head.append(h("style", {}, `.ob39r{position:absolute;right:0;top:3px;text-align:right;line-height:1;font-weight:400;letter-spacing:0}.ob39r .pil{display:inline-block;font-size:13px;padding:3px 8px}
+.ob39l{font-size:12px;color:var(--te);margin-top:4px;white-space:nowrap}`));
+addEN36({"Objetivo": "Goal"}); EN_RE.push([/^límite (.+)$/, "limit $1"], [/^objetivo ([\d.,]+ .)$/, "goal $1"], [/^(.+) €\/mes$/, "$1 €/month"]);
 //FIN-R7-JS
 if (ONB) BIENVENIDA.iniciar(); else { if (window.ONB_EVENTO) inicioBancoAj(); pintar(); }
 </script>
