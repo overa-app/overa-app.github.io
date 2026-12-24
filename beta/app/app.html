@@ -786,9 +786,16 @@ var R40 = {
   p10: true,          // 8 · P10: «Fijar un objetivo» con su línea gris (filas iguales); «Añadir a principales» a 58; «Fijar»/«Proponer» en gris con 0 €
   q7: true,           // 9 · Q7: en los datos de ejemplo, una propuesta de objetivo del hogar ya hecha, para aprobarla
 };
+var R41 = {
+  t1: true,           // 1 · T1: sin «hecho / objetivo» en la fila del título de cada objetivo
+  p7: true,           // 2 · P7: lo que llega de una persona (Bizum, RevTag, transferencias) es ingreso por defecto, igual en Revisión, Mes y Previstos; se cambia a devolución en la ficha (y «todos de esta persona»)
+  curso41: true,      // 4 · Evolución: la medida que se hace 1,2 s después de abrir (con medidas guardadas) ya no devuelve la gráfica al primer mes: el mes en curso sigue a la derecha
+  gris41: true,       // 5 · la cuenta conjunta en gris (iOS systemGray2) en vez de lila, en todas las barras, leyendas y piezas del hogar
+  p9: true,           // 3 · P9: todo en tu moneda; en la hoja de un previsto pagado en otra moneda, también el importe en esa moneda
+};
 var YA38b = [];   // lo que antes se hacía en el siguiente fotograma (colocar barras, desplazar al mes en curso): se hace antes de pintar
 function ya38b() { const L = YA38b.splice(0); for (const f of L) { try { f(); } catch (e) { console.error(e); } } }
-const VERSION = "Overa 2026.12.24-4";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
+const VERSION = "Overa 2026.12.24-5";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
 // Orden dentro de un mismo día (el banco solo manda la fecha): 1) la hora, si la hay; 2) en Revolut, su identificador,
 // que crece con el tiempo (comprobado: nunca contradice las fechas); 3) cuándo apareció al actualizar («visto»):
 // si refrescas y salen 2 nuevos, esos van por encima de los que ya estaban.
@@ -1019,7 +1026,7 @@ const clas = (m) => { const c = AJ.cambios[m.id]; return c && valeTipo(m, c) && 
 // encendió: lo ya descargado no cambia nunca, tampoco si se vuelven a bajar meses antiguos) y, en las instalaciones nuevas, a todo.
 // Segura = el banco dice que es la devolución de una compra, o la devuelve el mismo comercio de un gasto de los 90 días anteriores por no
 // más de lo que costó. Lo demás que parecía devolución queda como ingreso hasta que se acepta la sugerencia
-const dvAplica27 = (m) => R27.dv1 && m.signo === "C" && (CFG.propuestas || (AJ.dv1_desde && m.fecha >= AJ.dv1_desde));
+const dvAplica27 = (m) => R27.dv1 && m.signo === "C" && (CFG.propuestas || (AJ.dv1_desde && m.fecha >= AJ.dv1_desde) || (R41.p7 && esDePersona(m)));
 let _dvGasto27 = null;
 function dvSegura27(m) {
   if (/devoluci[oó]n de una compra/i.test(m.motivo || "")) return true;
@@ -1028,6 +1035,7 @@ function dvSegura27(m) {
   return (_dvGasto27[k] || []).some((g) => g.fecha <= m.fecha && (new Date(m.fecha) - new Date(g.fecha)) / 864e5 <= 90 && m.eur <= g.eur + 0.01);
 }
 function dv1Auto27(m, c) {
+  if (R41.p7 && m.signo === "C" && esDePersona(m)) { if ((AJ.dev_persona41 || {})[comercio(m)] && valeTipo(m, "neteo") && c !== "fuera") return "neteo"; if (c === "neteo" && baseGrupo(m)) return c; }
   if (!dvAplica27(m)) return c;
   if (c === "neteo" && !dvSegura27(m)) return "ingreso";
   if (c === "ingreso" && m.sug === "neteo" && valeTipo(m, "neteo") && dvSegura27(m)) return "neteo";
@@ -3764,7 +3772,7 @@ function dMovimiento(id) {
   const cl = [];
   // Interno (no cuenta) arriba; si no es interno, el tipo según el signo: cargo → Variable · Fijo (y aparte, Reembolsable),
   // abono → Ingreso · Devolución. Nunca se ofrece algo que cambie el signo.
-  const ponClas = (t) => { if (!valeTipo(m, t)) return; if (t === clasAuto(m)) delete AJ.cambios[m.id]; else AJ.cambios[m.id] = t; };
+  const ponClas = (t) => { if (!valeTipo(m, t)) return; if (t === (R41.p7 ? dv1Auto27(m, clasAuto(m)) : clasAuto(m))) delete AJ.cambios[m.id]; else AJ.cambios[m.id] = t; };
   const n34 = cl.length;   // r34 · F7: aquí van Tipo y Categoría (se mueven al final de la sección, abajo)
   const interno = c === "fuera";
   cl.push(h("div", {class: "frow"}, h("span", {class: "fl", style: "flex:1"}, "Interno", h("div", {class: "xs mu", style: "font-size:12px"}, R34.ficha34 ? "Entre tus cuentas o al ahorro" : R27.internos ? "Entre tus cuentas, a la conjunta, ahorro, divisa…" : "Traspasos, cambio de divisa…")),
@@ -3777,6 +3785,10 @@ function dMovimiento(id) {
     cl.push(h("div", {class: "frow"}, h("span", {class: "fl", style: "flex:1"}, "Tipo"),
       segm([["ingreso", "Ingreso"], ["neteo", "Devolución"], ...(verEmp ? [["empresa", "Empresa"]] : [])], c, tipoEmp)));
     if (R34.ficha34) cl.tipo34 = cl[cl.length - 1];
+    if (R41.p7 && esDePersona(m) && (c === "neteo" || (AJ.dev_persona41 || {})[k])) cl.push(h("div", {class: "frow"},
+      h("span", {class: "fl", style: "flex:1"}, "Siempre devolución", h("div", {class: "xs mu", style: "font-size:12px"}, "Todos los de " + nombreMov(m))),
+      interruptor(!!(AJ.dev_persona41 || {})[k], () => { const D41 = AJ.dev_persona41 = AJ.dev_persona41 || {}; if (D41[k]) delete D41[k];
+        else { D41[k] = 1; for (const x of MOVS) if (comercio(x) === k && AJ.cambios[x.id] === "neteo") delete AJ.cambios[x.id]; } }, "var(--ac)")));
   }
   if (!interno && !credito) {
     cl.push(h("div", {class: "frow"}, h("span", {class: "fl", style: "flex:1"}, "Tipo"), segm([["gasto", "Variable"], ["fijo", "Fijo"], ...(verEmp ? [["empresa", "Empresa"]] : [])], c, tipoEmp)));
@@ -4013,7 +4025,7 @@ function vIngresos() {
       h("button", {class: "circ " + (c === "empresa" ? "em" : c === "neteo" ? "d" : "i"), "aria-label": c === "empresa" ? "Te lo paga tu empresa" : c === "neteo" ? "Te lo devuelven" : "Ingreso real",
         html: c === "empresa" ? MALETIN : c === "neteo" ? FLECHA_DEV(15) : (MS), onclick: () => {
         const n = c === "ingreso" ? "neteo" : c === "neteo" && empOn() ? "empresa" : "ingreso";
-        if (n === "empresa") ponEmpresa(m, true); else if (n === clasAuto(m) && !(p && tipoProp(m))) delete AJ.cambios[m.id]; else AJ.cambios[m.id] = n;   // r12 · I-4: si quitas la propuesta, queda como lo elegiste
+        if (n === "empresa") ponEmpresa(m, true); else if (n === (R41.p7 ? dv1Auto27(m, clasAuto(m)) : clasAuto(m)) && !(p && tipoProp(m))) delete AJ.cambios[m.id]; else AJ.cambios[m.id] = n;   // r12 · I-4: si quitas la propuesta, queda como lo elegiste
         const y = scrollY; guardar(n === "neteo" ? "Te lo devuelven: resta del gasto" : n === "empresa" ? "De empresa: no cuenta" : "Ingreso real: no resta"); pintar(); scrollTo(0, y); }}));
   };
   // primero lo que falta por revisar, separado; debajo lo ya revisado. Cuando todo está revisado, solo queda la parte de abajo
@@ -10552,7 +10564,7 @@ function hojaViene37(x, hg) {
       h("div", {class: "hcat28b"}, h("button", {class: "link", onclick: cerrar}, "Cancelar"), h("b", {style: "max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"}, nuevo ? "Añadir" : st.nombre),
         h("button", {class: "link", style: "font-weight:600", onclick: ok}, "OK")),
       x ? h("div", {class: "hv37h"}, icoViene36(x), h("div", {class: "tx"}, h("div", {class: "t1", style: "font-weight:600"}, x.nombre), h("div", {class: "t2", style: "color:var(--te)"},
-        (x.tipo === "ingreso" ? "Ingreso" : "Gasto") + " · " + (String(x.id || "").startsWith("auto:") ? "detectado en tus movimientos" : R38.prev38 && String(x.id || "").startsWith("var:") ? "lo habitual de esta categoría" : String(x.id || "").startsWith("meta:") ? "va en sus propias cuentas" : "añadido por ti")))) : null,
+        (R41.p9 ? monedaOrig41(x) : "") + (x.tipo === "ingreso" ? "Ingreso" : "Gasto") + " · " + (String(x.id || "").startsWith("auto:") ? "detectado en tus movimientos" : R38.prev38 && String(x.id || "").startsWith("var:") ? "lo habitual de esta categoría" : String(x.id || "").startsWith("meta:") ? "va en sus propias cuentas" : "añadido por ti")))) : null,
       nuevo ? h("div", {class: "hcat28c"}, nm) : null,
       nuevo ? h("div", {class: "hcat28c", style: "margin-top:12px"}, h("div", {class: "frow", style: "border-top:0"}, h("span", {class: "fl", style: "flex:1"}, "Es"),
         h("div", {class: "seg segp"}, [["gasto", "Gasto"], ["ingreso", "Ingreso"]].map(([k, t]) => h("button", {class: st.tipo === k ? "on" : "", onclick: () => { st.nombre = nm.value; st.tipo = k; pinta(); }}, t))))) : null,
@@ -10757,7 +10769,7 @@ function linea38(o, c, pl) {
   if (max) return bien ? (pl ? "Podéis " : "Puedes ") + verbo + " hasta " + pm : "Para llegar, " + verbo.slice(0, -1) + (pl ? "d" : "") + " como mucho " + pm;
   return bien ? (pl ? "Os basta con " : "Te basta con ") + verbo + " " + pm : (pl ? "Necesitáis " : "Necesitas ") + verbo + " " + pm;
 }
-const icoHg38 = () => h("span", {class: "ic", style: "background:" + (temaOscuro() ? "#3A3550" : "#ECE8F8")}, "🏠");
+let icoHg38 = () => h("span", {class: "ic", style: "background:" + (temaOscuro() ? "#3A3550" : "#ECE8F8")}, "🏠");
 const nomHg38 = (d) => ({ahorro: "Ahorro del hogar", gasto: "Gasto del hogar", ingresos: "Ingresos del hogar"})[d.tipo] || "Del hogar";
 // la barrita (J2a): lo hecho macizo (en el hogar, un trozo por persona con su color), lo previsto en contorno, hoy y el objetivo
 function barra38(o, c, hg, mini) {
@@ -10773,7 +10785,7 @@ function barra38(o, c, hg, mini) {
 const cifra38 = (c, o) => h("span", {class: "ob38n"}, h("b", {}, miles(Math.round(c.hecho))), " / " + miles(o.importe) + " " + MS);
 function tarjeta38(o, c, x) {   // x: {hg, onclick, extra}
   return h("div", {class: "ob36", onclick: x.onclick},
-    h("div", {class: "ob36h"}, x.hg ? icoHg38() : icoObj36(o), h("div", {class: "tx", style: "flex:1;min-width:0"}, h("div", {class: "t1", style: "font-weight:600"}, tituloObj36(o)), h("div", {class: "t2", style: "color:var(--te)"}, c.P.txt)), cifra38(c, o)),
+    h("div", {class: "ob36h"}, x.hg ? icoHg38() : icoObj36(o), h("div", {class: "tx", style: "flex:1;min-width:0"}, h("div", {class: "t1", style: "font-weight:600"}, tituloObj36(o)), h("div", {class: "t2", style: "color:var(--te)"}, c.P.txt)), R41.t1 ? null : cifra38(c, o)),
     barra38(o, c, x.hg), h("div", {class: "ob36t"}, linea38(o, c, x.hg)), x.extra ? h("div", {class: "ob36t ob38x"}, x.extra) : null);
 }
 // pendiente, en tu móvil: gris, «Pendiente» y «Esperando a la otra persona del hogar»
@@ -11198,7 +11210,7 @@ function modeloPrev39(hg) {
   }
   const E = estima35("yo"), L = E.lista.filter((x) => !esVar38(x)), t1 = E.mes(m1), meta1 = metaDe39(m1), tot = {e: t1.e, s: t1.s + meta1};
   const P = P39(), mx = (x) => Math.max(0, ...ms.map((mm) => valorMes37(Object.assign({}, x, {off: false}), mm)));
-  const umbral = (tipo) => Math.max(tipo === "ingreso" ? 300 : 250, 0.08 * (tipo === "ingreso" ? tot.e : tot.s));
+  const umbral = (tipo) => R41.p7 && tipo === "ingreso" ? Math.max(50, Math.min(300, 0.15 * tot.e)) : Math.max(tipo === "ingreso" ? 300 : 250, 0.08 * (tipo === "ingreso" ? tot.e : tot.s));
   const esP = (x) => !P.no[x.id] && (!!P.si[x.id] || String(x.id).startsWith("man:") || mx(x) >= umbral(x.tipo));
   const fila = (x) => ({k: x.id, nombre: x.nombre, item: x, off: !!x.off, ing: x.tipo === "ingreso", sub: subPrinc39(x), m1: valorMes37(x, m1), ed: 1});
   const T = L.find((x) => x.todo && !x.off);
@@ -11406,6 +11418,30 @@ function ajustaTit40(el) {
 function txtHab40() { const C = cerrados35(); const r = C.length > 1 ? corto(C[0]) + " a " + corto(C[C.length - 1]) : C.length ? corto(C[0]) : ""; return "Lo principal lo puedes cambiar. El resto es lo habitual de " + r + "."; }
 EN_RE.push([/^Lo principal lo puedes cambiar\. El resto es lo habitual de (\w+) a (\w+)\.$/, (m, a, b) => "You can change the main items. The rest is the usual from " + trad(a) + " to " + trad(b) + "."]);
 addEN36({"Están elegidos los 12 meses. Toca uno o desliza el dedo para elegir otros.": "All 12 months are selected. Tap one or slide your finger to choose others."});
+
+// ================= r41 =================
+// 5 · la conjunta, gris neutro de iOS (systemGray2 en claro; systemGray3 oscuro en oscuro): distinto del gris azulado de «Fijos» y del gris
+// muy claro de los ingresos detrás del ahorro. Un solo color para todo (LAV27 es de donde lo toman todas las piezas)
+if (R41.gris41) { LAV27 = function () { return temaOscuro() ? "#7C7C80" : "#AEAEB2"; }; COLOR_CONJ_G[0] = "#AEAEB2"; COLOR_CONJ_G[1] = "#7C7C80";
+  icoHg38 = () => h("span", {class: "ic", style: "background:" + (temaOscuro() ? "#3A3A3C" : "#EDEDF0")}, "🏠"); }
+// 4 · al medir las vistas de Evolución, cada tarjeta se saca y se vuelve a poner en su sitio; al volver a ponerla, el navegador la deja
+// desplazada al principio (el primer mes). Ahora se guarda dónde estaba cada gráfica y se deja igual
+if (R41.curso41) { const m0 = mideG7_27; mideG7_27 = function () {
+    const L = [...document.querySelectorAll("#vista .g7sc, #vista .rtw, #vista .g35w")].map((e) => [e, e.scrollLeft]);
+    try { return m0.apply(this, arguments); }
+    finally { for (const [e, x] of L) if (e.isConnected && Math.abs(e.scrollLeft - x) > 0.5) e.scrollLeft = x; } }; }
+// P9: si lo que se repite se paga en otra moneda, la hoja lo dice: «400 € · pagado en libras: 342 £» (el último pago)
+const NOM_MON41 = {EUR: ["euros", "euros"], GBP: ["libras", "pounds"], USD: ["dólares", "dollars"], CHF: ["francos suizos", "Swiss francs"]};
+const SIM_MON41 = {EUR: "€", GBP: "£", USD: "$", CHF: "CHF"};
+function monedaOrig41(x) {
+  if (!x || !x.k) return ""; const k = x.k.split("|").slice(1).join("|"), tipo = x.tipo;
+  const L = MOVS.filter((m) => comercio(m) === k && (tipo === "ingreso" ? m.signo === "C" : m.signo !== "C")).sort((a, b) => a.fecha < b.fecha ? 1 : -1); const m = L[0];
+  if (!m || !m.divisa || m.divisa === MON) return "";
+  const n = NOM_MON41[m.divisa], fmt = (v, d) => { const t = miles(v); return enIngles() ? (SIM_MON41[d] || d) + t : t + " " + (SIM_MON41[d] || d); };
+  return fmt(Math.abs(m.eur), MON) + " · " + (enIngles() ? "paid in " + (n ? n[1] : m.divisa) : "pagado en " + (n ? n[0] : m.divisa)) + ": " + fmt(Math.abs(m.importe), m.divisa) + " · ";
+}
+addEN36({"Siempre devolución": "Always a refund"});
+EN_RE.push([/^Todos los de (.+)$/, "All from $1"]);
 //FIN-R7-JS
 if (ONB) BIENVENIDA.iniciar(); else { if (window.ONB_EVENTO) inicioBancoAj(); pintar(); }
 </script>
