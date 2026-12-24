@@ -805,9 +805,13 @@ var R43 = {
   obj43: true,        // 3 · los objetivos, solo en su gráfica; «Fijar un objetivo» abre una lista para crearlos, cambiarlos, quitarlos y aprobarlos
   fijosRev43: true,   // 4 · Revisión: los gastos fijos nuevos también se revisan, en su bloque «Fijos»
 };
+var R44 = {
+  lim44: true,        // 1 · Mes › Hogar: cada fila con su límite (el personal de la otra persona viaja por Hogar, solo el número); Total frente a la suma de los tres
+  suave44: true,      // 2 · al actualizar, las filas nuevas entran suaves (250 ms) y no mueven lo que estás viendo
+};
 var YA38b = [];   // lo que antes se hacía en el siguiente fotograma (colocar barras, desplazar al mes en curso): se hace antes de pintar
 function ya38b() { const L = YA38b.splice(0); for (const f of L) { try { f(); } catch (e) { console.error(e); } } }
-const VERSION = "Overa 2026.12.24-8";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
+const VERSION = "Overa 2026.12.25-1";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
 // Orden dentro de un mismo día (el banco solo manda la fecha): 1) la hora, si la hay; 2) en Revolut, su identificador,
 // que crece con el tiempo (comprobado: nunca contradice las fechas); 3) cuándo apareció al actualizar («visto»):
 // si refrescas y salen 2 nuevos, esos van por encima de los que ya estaban.
@@ -8661,7 +8665,7 @@ function totalesMios24() {
   const G = yo(gastosHogar20("global").series), V = yo(gastosHogar20("variables").series), F = yo(gastosHogar20("fijos").series);
   const I = yo(ingresosHogar20().series), S = yo(saldosHogar20().series);
   for (const mm of ms) meses[mm] = {gastos: G[mm] || 0, variables: V[mm] || 0, fijos: F[mm] || 0, ingresos: I[mm] || 0, ...(mm in S ? {saldo: S[mm]} : {})};
-  return {nombre: nomYo20() || "", moneda: MON, meses, ...(R42b.hv42b ? {hv: 42} : {}), ...(R38.hogar38 && (!R42b.hv42b || parEntiende42b(38)) ? pubHg38() : {}), ...(R42.pc42 && (!R42b.hv42b || parEntiende42b(42)) ? pubPC42() : {}), ...(R27.co1 && marcasCo127().length ? {marcas: marcasCo127()} : {}), ...(R27.pk1 ? (R30.colores30 ? {color: colores30(HOGAR_EST24 && HOGAR_EST24.rol === "B" ? "B" : "A").yo, color_fijo: COLS_HG27.includes(AJ.color_hogar), color_ts: COLS_HG27.includes(AJ.color_hogar) ? +AJ.color_hogar_ts || 1 : 0}
+  return {nombre: nomYo20() || "", moneda: MON, meses, ...(R42b.hv42b ? {hv: R44.lim44 ? 44 : 42} : {}), ...(R44.lim44 && parEntiende42b(42) ? pubLim44() : {}), ...(R38.hogar38 && (!R42b.hv42b || parEntiende42b(38)) ? pubHg38() : {}), ...(R42.pc42 && (!R42b.hv42b || parEntiende42b(42)) ? pubPC42() : {}), ...(R27.co1 && marcasCo127().length ? {marcas: marcasCo127()} : {}), ...(R27.pk1 ? (R30.colores30 ? {color: colores30(HOGAR_EST24 && HOGAR_EST24.rol === "B" ? "B" : "A").yo, color_fijo: COLS_HG27.includes(AJ.color_hogar), color_ts: COLS_HG27.includes(AJ.color_hogar) ? +AJ.color_hogar_ts || 1 : 0}
       : {color: COLS_HG27.includes(AJ.color_hogar) ? AJ.color_hogar : DEF_HG27[HOGAR_EST24 && HOGAR_EST24.rol === "B" ? "B" : "A"]}) : {})};
 }
 let SUBIDO24 = "", T_SUB24 = null;
@@ -11606,6 +11610,51 @@ EN_RE.push([/^(\d+) objetivos · se ven en su gráfica$/, "$1 goals · shown in 
 // ---- 4 · Revisión: también los fijos nuevos (desde el mes en que se enciende), en su propio bloque «Fijos»
 if (R43.fijosRev43 && MODO === "app" && !AJ.fijos43_desde) { AJ.fijos43_desde = MES_HOY + "-01"; setTimeout(() => guardar(), 0); }
 const fijoRev43 = (m) => R43.fijosRev43 && clas(m) === "fijo" && !esAbono(m) && m.fecha >= (AJ.fijos43_desde || MES_HOY + "-01");
+// ================= r44 =================
+// ---- 1 · Mes › Hogar con los límites de los tres: el personal de la otra persona viaja por Hogar (solo el número, por mes)
+function pubLim44() { if (!R44.lim44) return {}; const o = {}; for (const mm of [mesMas(MES_HOY, -2), mesMas(MES_HOY, -1), MES_HOY]) { const p = presupuestos(mm); if (p && p.personal > 0) o[mm] = Math.round(p.personal); }
+  return Object.keys(o).length ? {lim44: o} : {}; }
+const limPar44 = (mm) => { try { const L = HOGAR20 && HOGAR20.lim44; const v = L && typeof L === "object" ? L[mm] : null; return typeof v === "number" && v > 0 ? v : null; } catch (e) { return null; } };
+function vMesHg44() {
+  const mm = mes, cs = cuentas27(mm), total = opcW7().mide === "total";
+  const quedan = diasMes(mm) - hoy.getDate(), gris = (total ? "gasto total" : "gasto variable") + " · " + (mm !== MES_HOY ? "mes cerrado" : quedan === 0 ? "último día" : quedan === 1 ? "queda 1 día" : "quedan " + quedan + " días");
+  const sec = h("div", {class: "sec", style: "align-items:flex-end"}, h("span", {style: "display:flex;flex-direction:column;min-width:0"}, h("span", {}, "Presupuesto del hogar"),
+    h("span", {class: "te", style: "font-size:13px;font-weight:400;margin-top:1px"}, gris)));
+  const per = cs.find((a) => a.n === "Personal"), con = cs.find((a) => a.n !== "Personal"), card = h("div", {class: "card r39pb hg43"});
+  const base = per || con; let lims = 0, faltan = false;
+  if (per) { const b = bloque27("barras", per), n = b.querySelector(".nm"); if (n) n.textContent = "Tú"; card.append(b); if (per.t > 0) lims += per.t; else faltan = true; }
+  if (con) { card.append(bloque27("barras", Object.assign({}, con, {n: "Conjunta", g: con.g * 2, t: con.t * 2}))); if (con.t > 0) lims += con.t * 2; else faltan = true; }
+  const T = cuentaHg39(mm), pv = parVal20(mm, total ? "gastos" : "variables"), lp = limPar44(mm);
+  if (lp && base) { const a = Object.assign({}, base, {n: nomPar20(), g: pv == null ? 0 : pv, t: lp + (total ? parVal20(mm, "fijos") || 0 : 0), grp: () => false});
+    const b = bloque27("barras", a); b.onclick = null; b.style.cursor = "default"; card.append(b); lims += a.t; }
+  else { card.append(filaPar43({n: nomPar20(), g: pv == null ? null : Math.round(pv)}, T ? T.g : 0)); faltan = true; }
+  if (T && base) { let t;
+    if (!faltan && lims > 0) { t = bloque27("barras", Object.assign({}, base, {n: "Total", g: T.g, t: lims, grp: () => false})); t.onclick = null; t.style.cursor = "default"; }
+    else { t = bloqueHg39("barras", Object.assign({}, T, {n: "Total"})); const l = t.querySelector(".lim"); if (l) l.textContent = "sin el límite de " + nomPar20(); }
+    t.classList.add("tot43"); const n = t.querySelector(".nm"); if (n) n.textContent = "Total"; card.append(t); }
+  return [capsulaRevision(mes), sec, card, h("div", {class: "xs mu", style: "margin:8px 16px 0;line-height:1.4"}, "Tú, la cuenta conjunta entera y el total de la otra persona del hogar. De lo personal de cada uno, solo el total y su límite. El límite total es la suma de los tres.")].filter(Boolean);
+}
+if (R44.lim44 && R43.mesHg43) vMesHg43 = vMesHg44;
+addEN36({"Tú, la cuenta conjunta entera y el total de la otra persona del hogar. De lo personal de cada uno, solo el total y su límite. El límite total es la suma de los tres.": "You, the whole joint account and the other person's total. Of each person's own spending, only the total and their limit. The total limit is the sum of the three."});
+EN_RE.push([/^sin el límite de (.+)$/, "without $1's limit"]);
+// ---- 2 · filas nuevas al actualizar: entran suaves (0 → su alto en 250 ms); si quedan por encima de lo que ves, no te mueven la pantalla
+const firma44 = (e) => (e.textContent || "").replace(/\s+/g, " ").slice(0, 90);
+function filas44() { const m = new Map(); document.querySelectorAll("#vista .card .row").forEach((e) => { const k = firma44(e); m.set(k, (m.get(k) || 0) + 1); }); return m; }
+{ const p0 = pintar; pintar = function () {
+    if (!R44.suave44) return p0.apply(this, arguments);
+    const datos = sinAnim, clave = [tab, mes, pila.length, modo20 ? modo20() : ""].join("|"), antes = datos ? filas44() : null, k0 = pintar.k44;
+    const r = p0.apply(this, arguments); pintar.k44 = clave;
+    try { if (antes && k0 === clave) { const vistos = new Map(antes), nuevas = [];
+        document.querySelectorAll("#vista .card .row").forEach((e) => { const k = firma44(e), n = vistos.get(k) || 0; if (n > 0) vistos.set(k, n - 1); else nuevas.push(e); });
+        if (nuevas.length && nuevas.length <= 6) { const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
+          for (const e of nuevas) { const rc = e.getBoundingClientRect(), hh = e.offsetHeight;
+            if (rc.bottom <= 0) continue;   // por encima: se compensa abajo (después de que la app deje el scroll donde estaba)
+            if (quieto || rc.top > innerHeight) continue;
+            e.style.overflow = "hidden"; e.style.height = "0px"; e.style.minHeight = "0px"; void e.offsetHeight;
+            e.style.transition = "height .25s cubic-bezier(.32,.72,0,1)"; e.style.height = hh + "px";
+            setTimeout(() => { e.style.transition = ""; e.style.height = ""; e.style.minHeight = ""; e.style.overflow = ""; }, 300); }
+          const arriba = nuevas.filter((e) => e.getBoundingClientRect().bottom <= 0).reduce((a, e) => a + e.offsetHeight, 0); if (arriba) { const y0 = scrollY; queueMicrotask(() => scrollTo(0, Math.max(scrollY, y0) + arriba)); } } } } catch (e) { console.error(e); }
+    return r; }; }
 //FIN-R7-JS
 if (ONB) BIENVENIDA.iniciar(); else { if (window.ONB_EVENTO) inicioBancoAj(); pintar(); }
 </script>
