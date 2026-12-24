@@ -809,9 +809,14 @@ var R44 = {
   lim44: true,        // 1 · Mes › Hogar: cada fila con su límite (el personal de la otra persona viaja por Hogar, solo el número); Total frente a la suma de los tres
   suave44: true,      // 2 · al actualizar, las filas nuevas entran suaves (250 ms) y no mueven lo que estás viendo
 };
+var R44b = {
+  i3: true,           // 1 · I3: Proyección sin «X € variables · Y € fijos» ni el previsto del periodo en dos filas
+  i4: true,           // 2 · I4: en la ficha de un gasto fijo, «Próximos meses · Previsto» abre su hoja mes a mes
+  i9: true,           // 3 · I9: en Ajustes, «Cuentas» (Bancos y Hogar) lo primero
+};
 var YA38b = [];   // lo que antes se hacía en el siguiente fotograma (colocar barras, desplazar al mes en curso): se hace antes de pintar
 function ya38b() { const L = YA38b.splice(0); for (const f of L) { try { f(); } catch (e) { console.error(e); } } }
-const VERSION = "Overa 2026.12.25-1";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
+const VERSION = "Overa 2026.12.25-2";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
 // Orden dentro de un mismo día (el banco solo manda la fecha): 1) la hora, si la hay; 2) en Revolut, su identificador,
 // que crece con el tiempo (comprobado: nunca contradice las fechas); 3) cuándo apareció al actualizar («visto»):
 // si refrescas y salen 2 nuevos, esos van por encima de los que ya estaban.
@@ -2988,7 +2993,7 @@ function vAjustes() {
   const filaMoneda = h("div", {class: "row", onclick: () => abrir({t: "ajmoneda"})}, h("span", {style: "flex:1"}, "Moneda principal"),
     h("span", {class: "mu", style: "margin-right:8px"}, MONEDAS[MON]), h("span", {class: "chev"}, "›"));
   const filaBancos = DEMO ? null : h("div", {class: "row", onclick: () => { BANCOS_AJ = null; abrir({t: "ajbancos"}); }}, h("span", {style: "flex:1"}, "Bancos"), h("span", {class: "chev"}, "›"));
-  return [h("div", {class: "sec"}, h("span", {}, "General")), h("div", {class: "card", style: "padding:0 14px"}, filaNombre, filaIdioma, filaMoneda, R28.cats8 ? filaCats28() : null, filaBancos, filaHogar24()),   /* r24 · Hogar */
+  return [...(R44b.i9 && (filaBancos || filaHogar24()) ? [h("div", {class: "sec"}, h("span", {}, "Cuentas")), h("div", {class: "card", style: "padding:0 14px"}, filaBancos, filaHogar24())] : []), h("div", {class: "sec"}, h("span", {}, "General")), h("div", {class: "card", style: "padding:0 14px"}, filaNombre, filaIdioma, filaMoneda, R28.cats8 ? filaCats28() : null, ...(R44b.i9 ? [] : [filaBancos, filaHogar24()])),   /* r24 · Hogar */
     h("div", {class: "sec"}, h("span", {}, "Apariencia")), h("div", {class: "card", style: "padding:0 14px"}, ...filasApariencia(), filaWidget),
     ...(R27.gl3 ? filasRevisarDesde27() : []),
     h("div", {class: "sec"}, h("span", {}, "Reembolsos")),
@@ -3846,6 +3851,7 @@ function dMovimiento(id) {
     oninput: (e) => { e.target.style.height = "auto"; e.target.style.height = e.target.scrollHeight + "px"; },
     onchange: (e) => { const v = e.target.value.trim(); if (v) AJ.notas[m.id] = v; else delete AJ.notas[m.id]; guardar(); }}, AJ.notas[m.id] || "")));
   out.push(sec("Clasificación"), h("div", {class: "card", style: "padding:0"}, cl));
+  if (R44b.i4) out.push(...proximos44(m));
 
   // --- grupo de reembolso al que pertenece (si lo hay): tocarlo lleva a ese grupo en Reembolsos
   const gEnt = Object.entries(gruposReemb()).find(([, g]) => g.ids.includes(m.id));
@@ -4888,13 +4894,13 @@ function grafProy(V, filas, ini, ya, hg) {
     const finTxt = " " + corto(D[iHoy].mm) + "–" + mesAno(FIN);   // mismo periodo y mismo total que «Todos los meses»
     const pie = metProy === "saldo" ? [fl("Saldo hoy", eur(ini[V]))]   // r11a · H-5: sin «Al final (…)», que repetía la frase de arriba
       : metProy === "ingresos" ? [fl("Previsto" + finTxt, "+" + eur(sum((x) => x.e)), "var(--verde)")]
-      : metProy === "gastos" ? [fl("Previsto" + finTxt, eur(sum((x) => x.s))), ...(R37.split37 && !hg ? filasSplit37(futuras.map((x) => x.mm)) : [])]   // r9 H-5: una sola media (la de arriba y la de Tus cifras) · r37 · K2a: variables y fijos
+      : metProy === "gastos" ? [fl("Previsto" + finTxt, eur(sum((x) => x.s))), ...(R37.split37 && !R44b.i3 && !hg ? filasSplit37(futuras.map((x) => x.mm)) : [])]   // r9 H-5: una sola media (la de arriba y la de Tus cifras) · r37 · K2a: variables y fijos
       : [fl("Ahorro previsto" + finTxt, (sum((x) => x.e - x.s) < 0 ? "−" : "+") + eur(Math.abs(sum((x) => x.e - x.s))), sum((x) => x.e - x.s) < 0 ? "var(--rojo)" : "var(--verde)"),
          fl("Meses en negativo", futuras.filter((x) => x.e - x.s < 0).length + " de " + futuras.length)];
     const caja = h("div", {class: "card", style: "padding:12px 14px 0"}, seg,
       h("div", {class: "xs mu", style: "font-weight:600;letter-spacing:.2px"}, tx(k)),
       h("div", {style: "font-size:30px;font-weight:700;letter-spacing:-.6px;color:" + (v < 0 ? "var(--rojo)" : "var(--tx)")}, (v < 0 ? "−" : "") + (enIngles() ? MS : "") + miles(Math.abs(v)), enIngles() ? null : h("span", {class: "mu", style: "font-size:16px;font-weight:600"}, (" " + MS))),
-      h("div", {class: "sm mu", style: "margin-bottom:10px;min-height:20px;line-height:20px" + (temaOscuro() ? ";color:#AEAEB2" : "")}, R37.split37 && !hg && metProy === "gastos" ? lineaSplit37(d.mm) : tx(sub)),
+      h("div", {class: "sm mu", style: "margin-bottom:10px;min-height:20px;line-height:20px" + (temaOscuro() ? ";color:#AEAEB2" : "")}, R37.split37 && !R44b.i3 && !hg && metProy === "gastos" ? lineaSplit37(d.mm) : tx(sub)),
       zona, h("div", {class: "leyenda", style: "margin-bottom:6px" + (R38b.sinSalto ? ";flex-wrap:nowrap;white-space:nowrap;overflow:hidden;height:17px" : "")},   // leyenda: Real · Estimado
         h("span", {style: "display:inline-flex;align-items:center;gap:5px"}, metProy === "saldo" ? muestraLE4(D.some((x) => x.real && x.q < 0) ? [cPos, cNeg] : [cPos]) : h("i", {style: `width:10px;height:10px;border-radius:3px;background:${v < 0 ? cNeg : cPos}`}), "Real"),
         h("span", {style: "display:inline-flex;align-items:center;gap:5px"}, metProy === "saldo" ? muestraLE4(D.some((x) => !x.real && x.q < 0) ? [estCol(cPos), estCol(cNeg)] : [estCol(cPos)]) : h("i", {style: `width:10px;height:10px;border-radius:3px;${temaOscuro() ? "background:" + estOsc(v < 0 ? cNeg : cPos) : "background:" + (v < 0 ? cNeg : cPos) + ";opacity:.4"}`}), "Estimado"),
@@ -4902,7 +4908,7 @@ function grafProy(V, filas, ini, ya, hg) {
         G39 ? h("span", {style: "display:inline-flex;align-items:center;gap:5px"}, h("span", {class: "lm38b", html: muestraObj39()}), R40.r1a ? leyObj40(G39) : "Objetivo") : null),   // r12 · LE-4
       h("div", {style: "margin:0 -14px;border-top:.5px solid var(--li)"}, pie.map((x) => { x.style.padding = "0 14px"; return x; }),
         // r38b: tantas filas como la sub-pestaña que más tiene (las que faltan, en blanco): la tarjeta mide lo mismo en todas
-        ...(R38b.sinSalto ? Array.from({length: Math.max(0, Math.max(2, 1 + (R37.split37 && !hg ? 2 : 0)) - pie.length)}, () => { const f = fl("·", ""); f.style.padding = "0 14px"; f.style.visibility = "hidden"; f.setAttribute("aria-hidden", "true"); return f; }) : [])));
+        ...(R38b.sinSalto ? Array.from({length: Math.max(0, Math.max(2, 1 + (R37.split37 && !R44b.i3 && !hg ? 2 : 0)) - pie.length)}, () => { const f = fl("·", ""); f.style.padding = "0 14px"; f.style.visibility = "hidden"; f.setAttribute("aria-hidden", "true"); return f; }) : [])));
     if (G39) { const nb = caja.children[2]; nb.style.position = "relative"; nb.append(resumenObj39(G39)); if (R40.p2) YA38b.push(() => ajustaRes40(nb)); }   // r39 · resumen 1
     if (R40.p2) { const tt = caja.children[1]; YA38b.push(() => ajustaTit40(tt)); }
     if (M28) { const n = notaObj28(M28); if (n) { n.style.margin = "0 0 10px"; caja.insertBefore(n, caja.lastChild); } }   // r28 · 51: la nota del objetivo, dentro de la tarjeta, sobre las cifras
@@ -11638,7 +11644,7 @@ if (R44.lim44 && R43.mesHg43) vMesHg43 = vMesHg44;
 addEN36({"Tú, la cuenta conjunta entera y el total de la otra persona del hogar. De lo personal de cada uno, solo el total y su límite. El límite total es la suma de los tres.": "You, the whole joint account and the other person's total. Of each person's own spending, only the total and their limit. The total limit is the sum of the three."});
 EN_RE.push([/^sin el límite de (.+)$/, "without $1's limit"]);
 // ---- 2 · filas nuevas al actualizar: entran suaves (0 → su alto en 250 ms); si quedan por encima de lo que ves, no te mueven la pantalla
-const firma44 = (e) => (e.textContent || "").replace(/\s+/g, " ").slice(0, 90);
+let firma44 = (e) => (e.textContent || "").replace(/\s+/g, " ").slice(0, 90);
 function filas44() { const m = new Map(); document.querySelectorAll("#vista .card .row").forEach((e) => { const k = firma44(e); m.set(k, (m.get(k) || 0) + 1); }); return m; }
 { const p0 = pintar; pintar = function () {
     if (!R44.suave44) return p0.apply(this, arguments);
@@ -11654,6 +11660,31 @@ function filas44() { const m = new Map(); document.querySelectorAll("#vista .car
             e.style.transition = "height .25s cubic-bezier(.32,.72,0,1)"; e.style.height = hh + "px";
             setTimeout(() => { e.style.transition = ""; e.style.height = ""; e.style.minHeight = ""; e.style.overflow = ""; }, 300); }
           const arriba = nuevas.filter((e) => e.getBoundingClientRect().bottom <= 0).reduce((a, e) => a + e.offsetHeight, 0); if (arriba) { const y0 = scrollY; queueMicrotask(() => scrollTo(0, Math.max(scrollY, y0) + arriba)); } } } } catch (e) { console.error(e); }
+    return r; }; }
+// ================= r44b =================
+// I4: en la ficha de un gasto fijo (o que se repite), «Próximos meses · Previsto», que abre la hoja mes a mes de Previstos (crea el previsto si no existe)
+
+function proximos44(m) {
+  if (m.signo === "C") return []; const k = "gasto|" + comercio(m), L = estima35("yo").lista, x = L.find((i) => i.k === k || i.id === "auto:" + k || i.id === "man:fijo44:" + comercio(m));
+  if (!x && clas(m) !== "fijo") return [];
+  const item = x || {id: "man:fijo44:" + comercio(m), nombre: nombreMov(m), tipo: "gasto", cat: catDe(m), tramos: [{importe: Math.round(coste(m) * 100) / 100, freq: "mes", desde: mesMas(MES_HOY, 1), hasta: null}]};
+  const v = x ? valorMes37(x, mesMas(MES_HOY, 1)) : 0;
+  const sub = x ? (v > 0 ? miles(v) + " " + MS + " cada mes · cámbialo desde un mes" : "Nada previsto · cámbialo desde un mes") : "Aún no está previsto · añádelo";
+  return [h("div", {class: "sec"}, h("span", {}, "Próximos meses")), h("div", {class: "card", style: "padding:0 14px"},
+    h("div", {class: "row", style: "min-height:58px", onclick: () => { if (x) princ39(x.id, true); hojaViene36(Object.assign({}, item, {__princ39: 1}), false); }},
+      h("div", {style: "flex:1;min-width:0"}, h("div", {}, "Previsto"), h("div", {class: "t2", style: "color:var(--te);font-size:14px;margin-top:1px"}, sub)), h("span", {class: "chev"}, "›")))];
+}
+addEN36({"Próximos meses": "Coming months", "Previsto": "Planned", "Aún no está previsto · añádelo": "Not planned yet · add it", "Cuentas": "Accounts"});
+EN_RE.push([/^(.+) cada mes · cámbialo desde un mes$/, "$1 a month · change it from a month"], [/^Nada previsto · cámbialo desde un mes$/, "Nothing planned · change it from a month"]);
+// al actualizar, lo que estás viendo se queda donde está: la primera fila visible hace de ancla (se reconoce sin las cifras, que pueden
+// cambiar); y las filas nuevas se reconocen igual, sin cifras (si no, en Mes cambiaban casi todas por un total que sube 3 €)
+if (R44.suave44) { firma44 = (e) => (e.textContent || "").replace(/[\d.,−+\-€£$%]/g, "").replace(/\s+/g, " ").slice(0, 90);
+  const anc = () => { const L = [...document.querySelectorAll("#vista .card .row, #vista .sec")]; const seen = new Map();
+    for (const e of L) { const k = firma44(e), n = (seen.get(k) || 0) + 1; seen.set(k, n); const t = e.getBoundingClientRect().top; if (t >= 0 && t < innerHeight) return {k, n, t}; } return null; };
+  const busca = (a) => { let n = 0; for (const e of document.querySelectorAll("#vista .card .row, #vista .sec")) if (firma44(e) === a.k && ++n === a.n) return e; return null; };
+  const p0 = pintar; pintar = function () {
+    const a = sinAnim && scrollY > 0 ? anc() : null; const r = p0.apply(this, arguments);
+    if (a) queueMicrotask(() => { const e = busca(a); if (e) { const d = e.getBoundingClientRect().top - a.t; if (Math.abs(d) > 0.5) scrollBy(0, d); } });
     return r; }; }
 //FIN-R7-JS
 if (ONB) BIENVENIDA.iniciar(); else { if (window.ONB_EVENTO) inicioBancoAj(); pintar(); }
