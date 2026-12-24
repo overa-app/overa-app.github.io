@@ -2404,13 +2404,17 @@ function objValidos38(l) {
     .map((x) => ({id: x.id, p: def(x.p), pt: ts(x.pt), pr: x.pr === "B" ? "B" : "A", ok: ts(x.ok), v: def(x.v), vt: ts(x.vt)}));
   return ok.length ? {objetivos: ok} : {};
 }
+// r42 · el presupuesto de la cuenta conjunta, compartido (propuesta y aprobación); solo números
+const PC42B = true;
+function pcValido42(x) { if (!PC42B || !x || typeof x !== "object") return {}; const n = (v) => typeof v === "number" && isFinite(v) && v >= 0 && v < 1e13 ? Math.round(v) : 0;
+  return {pc42: {desde: n(x.desde), base: n(x.base), p: n(x.p), pt: n(x.pt), pr: x.pr === "B" ? "B" : "A", ok: n(x.ok), v: n(x.v), vt: n(x.vt)}}; }
 function hogarPaquete(p) {
   const meses = {}; for (const mm of Object.keys((p && p.meses) || {}).filter((k) => /^\d{4}-\d\d$/.test(k)).sort()) { const x = p.meses[mm] || {}, o = {};
     for (const k of ["gastos", "variables", "fijos", "ingresos", "saldo"]) if (typeof x[k] === "number" && isFinite(x[k])) o[k] = Math.round(x[k]);
     meses[mm] = o; }
   // r27 C · PK-1 (regla 17): el color que cada uno elige para Hogar viaja con sus totales (un móvil de antes no lo manda ni lo lee)
   const color = p && ["azul", "rosa", "turquesa"].includes(p.color) ? {color: p.color, ...(COLOR30 && typeof p.color_fijo === "boolean" ? {color_fijo: p.color_fijo, color_ts: +p.color_ts || 0} : {})} : {};
-  return {v: 1, compartir: true, nombre: String((p && p.nombre) || "").slice(0, 40), moneda: (p && p.moneda) || "EUR", meses, ...color, ...marcasValidas(p && p.marcas), ...objValidos38(p && p.objetivos)};
+  return {v: 1, compartir: true, nombre: String((p && p.nombre) || "").slice(0, 40), moneda: (p && p.moneda) || "EUR", meses, ...color, ...marcasValidas(p && p.marcas), ...objValidos38(p && p.objetivos), ...pcValido42(p && p.pc42)};
 }
 const huella = (o) => hex(sha256(utf8(JSON.stringify(o)))).slice(0, 32);
 async function hogarPut(H, ll, obj) {
@@ -2479,7 +2483,7 @@ async function hogarLeer(fs, H, seg) {
   yo.pareja_estado = "ok"; fs.escribir(HOGAR_R.yo, yo);
   if (ll.compartir === false) return Object.assign({estado: "pausa_mia"}, pon(null));
   const x = {nombre: p.nombre || "", moneda: p.moneda || "EUR", meses: p.meses || {}, ts: d.ts || null, leido: Date.now(),
-    ...(["azul", "rosa", "turquesa"].includes(p.color) ? {color: p.color, ...colorFijo30(p)} : {}), ...marcasValidas(p.marcas), ...objValidos38(p.objetivos)};   // r27 C · PK-1: el color de la pareja (si lo manda)
+    ...(["azul", "rosa", "turquesa"].includes(p.color) ? {color: p.color, ...colorFijo30(p)} : {}), ...marcasValidas(p.marcas), ...objValidos38(p.objetivos), ...pcValido42(p.pc42)};   // r27 C · PK-1: el color de la pareja (si lo manda)
   fs.escribir(HOGAR_R.pareja, x);
   const sinL = (o) => o ? JSON.stringify(Object.assign({}, o, {leido: 0})) : "";
   return {estado: "ok", hogar: x, cambio: sinL(antes) !== sinL(x)};
@@ -2611,4 +2615,4 @@ module.exports = {dic34, norm34, mcc34, cadena33, canalDe32: () => canal32(), fi
   entornoScriptable, actualizarDesdeIphone, escribirSiCambia, bajarLoQueFalta, guardarMovs, conHora, textoTiempos, OTRO_EQUIPO, discoScriptable,
   modoInicio, limpiaAlta29, generarDemo, movimientosDemo, textoDiagnostico, incompletos, descargaCuenta, httpSimulado, entornoMemoria, simBancos, simClave, simCuentas, simFallo, uidDe, UUID_RE, atender, modoDe, rutasDatos, guardarWidgetFs, descargarSimulado,
   INST, RUTA, URL_PUENTE, leerVuelta, motivoEB, llamarEB, cuentasDeSesion, misBancos,
-  hogarCifrar, hogarDescifrar, hogarDerivar, hogarCodigoNuevo, hogarValido, hogarNormal, hogarHost, hogarEstado, hogarCrear, hogarUnir, hogarSubir, hogarLeer, hogarCompartir, hogarDesvincular, hogarMesBanco, hogarWidget, hogarOrden, hogarPaquete, objValidos38, pbkdf2, hmac, gcm, HOGAR_URL, HOGAR_R};
+  hogarCifrar, hogarDescifrar, hogarDerivar, hogarCodigoNuevo, hogarValido, hogarNormal, hogarHost, hogarEstado, hogarCrear, hogarUnir, hogarSubir, hogarLeer, hogarCompartir, hogarDesvincular, hogarMesBanco, hogarWidget, hogarOrden, hogarPaquete, objValidos38, pcValido42, pbkdf2, hmac, gcm, HOGAR_URL, HOGAR_R};
