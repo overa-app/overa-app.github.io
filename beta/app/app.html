@@ -796,9 +796,12 @@ var R41 = {
 var R42 = {
   pc42: true,         // 1 · el presupuesto de la cuenta conjunta, uno para los dos móviles del hogar, con propuesta y aprobación (el de partida, el del móvil que se actualizó después)
 };
+var R42b = {
+  hv42b: true,        // 1 · Hogar: lo nuevo (objetivos del hogar, presupuesto compartido) solo viaja si el otro móvil dice que lo entiende («hv»); a un móvil de antes, solo lo de siempre
+};
 var YA38b = [];   // lo que antes se hacía en el siguiente fotograma (colocar barras, desplazar al mes en curso): se hace antes de pintar
 function ya38b() { const L = YA38b.splice(0); for (const f of L) { try { f(); } catch (e) { console.error(e); } } }
-const VERSION = "Overa 2026.12.24-6";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
+const VERSION = "Overa 2026.12.24-7";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
 // Orden dentro de un mismo día (el banco solo manda la fecha): 1) la hora, si la hay; 2) en Revolut, su identificador,
 // que crece con el tiempo (comprobado: nunca contradice las fechas); 3) cuándo apareció al actualizar («visto»):
 // si refrescas y salen 2 nuevos, esos van por encima de los que ya estaban.
@@ -8650,7 +8653,7 @@ function totalesMios24() {
   const G = yo(gastosHogar20("global").series), V = yo(gastosHogar20("variables").series), F = yo(gastosHogar20("fijos").series);
   const I = yo(ingresosHogar20().series), S = yo(saldosHogar20().series);
   for (const mm of ms) meses[mm] = {gastos: G[mm] || 0, variables: V[mm] || 0, fijos: F[mm] || 0, ingresos: I[mm] || 0, ...(mm in S ? {saldo: S[mm]} : {})};
-  return {nombre: nomYo20() || "", moneda: MON, meses, ...(R38.hogar38 ? pubHg38() : {}), ...(R42.pc42 ? pubPC42() : {}), ...(R27.co1 && marcasCo127().length ? {marcas: marcasCo127()} : {}), ...(R27.pk1 ? (R30.colores30 ? {color: colores30(HOGAR_EST24 && HOGAR_EST24.rol === "B" ? "B" : "A").yo, color_fijo: COLS_HG27.includes(AJ.color_hogar), color_ts: COLS_HG27.includes(AJ.color_hogar) ? +AJ.color_hogar_ts || 1 : 0}
+  return {nombre: nomYo20() || "", moneda: MON, meses, ...(R42b.hv42b ? {hv: 42} : {}), ...(R38.hogar38 && (!R42b.hv42b || parEntiende42b(38)) ? pubHg38() : {}), ...(R42.pc42 && (!R42b.hv42b || parEntiende42b(42)) ? pubPC42() : {}), ...(R27.co1 && marcasCo127().length ? {marcas: marcasCo127()} : {}), ...(R27.pk1 ? (R30.colores30 ? {color: colores30(HOGAR_EST24 && HOGAR_EST24.rol === "B" ? "B" : "A").yo, color_fijo: COLS_HG27.includes(AJ.color_hogar), color_ts: COLS_HG27.includes(AJ.color_hogar) ? +AJ.color_hogar_ts || 1 : 0}
       : {color: COLS_HG27.includes(AJ.color_hogar) ? AJ.color_hogar : DEF_HG27[HOGAR_EST24 && HOGAR_EST24.rol === "B" ? "B" : "A"]}) : {})};
 }
 let SUBIDO24 = "", T_SUB24 = null;
@@ -11508,6 +11511,13 @@ var ULT42 = null;
 addEN36({"Esperando a la otra persona del hogar; mientras, sigue el de": "Waiting for the other person in the household; meanwhile the current one stays"});
 EN_RE.push([/^Presupuesto de la conjunta: (.+) al mes(.*)$/, (m, a, b) => "Joint account budget: " + a + " a month" + (b ? " · pending. Waiting for the other person in the household." : "")],
   [/^Ahora: (.+) · tu mitad, (.+)$/, "Now: $1 · your half, $2"], [/^Compartido con la otra persona del hogar\. Si lo cambias, tendrá que aprobarlo\.$/, "Shared with the other person in the household. If you change it, they'll need to approve it."]);
+
+// ================= r42b =================
+// el otro móvil entiende lo nuevo si su paquete trae «hv» (o ya trae objetivos o el presupuesto compartido)
+function parEntiende42b(n) { try { const x = HOGAR20; if (!x) return false; if (typeof x.hv === "number") return x.hv >= n;
+  return n <= 38 ? Array.isArray(x.objetivos) || !!x.pc42 : !!x.pc42; } catch (e) { return false; } }
+// cuando el otro móvil se actualiza y empieza a decir «hv», se vuelve a subir enseguida con lo nuevo
+{ const h0 = hogarNuevo24; hogarNuevo24 = function (x) { const antes = parEntiende42b(42); const r = h0.apply(this, arguments); try { if (R42b.hv42b && !antes && parEntiende42b(42)) subirHogar24(true); } catch (e) {} return r; }; window.hogarNuevo24 = hogarNuevo24; }
 //FIN-R7-JS
 if (ONB) BIENVENIDA.iniciar(); else { if (window.ONB_EVENTO) inicioBancoAj(); pintar(); }
 </script>
