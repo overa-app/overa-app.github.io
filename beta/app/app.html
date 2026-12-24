@@ -766,7 +766,13 @@ var R38 = {
   hogar38: true,      // 1 · Objetivos del hogar (L3): «Del hogar» con los totales del hogar; propuesta y aprobación por el relevo cifrado de Hogar; barra con lo de cada uno; en Yo, un resumen
   prev38: true,       // 2 · «Previstos» como desglose (M1-0 + M1d + N1a): una sola fila en Proyección; la página con «Al mes, previsto» y la lista por categorías con 12 barritas; «Tus cifras» pasa a AJ.viene
 };
-const VERSION = "Overa 2026.12.24-1";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
+var R38b = {
+  sinSalto: true,     // 1 · ningún salto: la tarjeta de cada gráfica mide lo mismo en todas sus sub-pestañas y no cambia de alto al actualizar; lo que se coloca después de pintar se coloca antes; una actualización de datos repinta sin mover nada (las barras cambian con una transición suave)
+  media38b: true,     // 2 · Proyección: «Media» en la leyenda, con la misma raya que en la gráfica (Gastos e Ingresos, Yo y Hogar)
+};
+var YA38b = [];   // lo que antes se hacía en el siguiente fotograma (colocar barras, desplazar al mes en curso): se hace antes de pintar
+function ya38b() { const L = YA38b.splice(0); for (const f of L) { try { f(); } catch (e) { console.error(e); } } }
+const VERSION = "Overa 2026.12.24-2";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
 // Orden dentro de un mismo día (el banco solo manda la fecha): 1) la hora, si la hay; 2) en Revolut, su identificador,
 // que crece con el tiempo (comprobado: nunca contradice las fechas); 3) cuándo apareció al actualizar («visto»):
 // si refrescas y salen 2 nuevos, esos van por encima de los que ya estaban.
@@ -4762,7 +4768,7 @@ function grafProy(V, filas, ini, ya, hg) {
   const tarjeta = () => {
     const [nom, val, cPos, cNeg] = MET[metProy], d = D[selProy], v = val(d);
     const md = metProy === "ingresos" || metProy === "gastos" ? mediaDe(val) : null;
-    const seg = h("div", {class: "seg", style: "margin-bottom:12px"}, Object.entries(MET).map(([k, x]) => h("button", {class: metProy === k ? "on" : "", onclick: () => { metProy = k; if (R37b.curso37b) PROY_SC = null; const n = tarjeta(); traduce(n); caja.replaceWith(n); }}, x[0])));
+    const seg = h("div", {class: "seg", style: "margin-bottom:12px"}, Object.entries(MET).map(([k, x]) => h("button", {class: metProy === k ? "on" : "", onclick: () => { metProy = k; if (R37b.curso37b) PROY_SC = null; const n = tarjeta(); traduce(n); caja.replaceWith(n); if (R38b.sinSalto) ya38b(); }}, x[0])));
     const k = (metProy === "saldo" ? "SALDO · FINAL DE " : String(nom || "").toUpperCase() + " · ") + String(nomL(d.mm) || "").toUpperCase() + (d.real ? "" : d.mm === MES_HOY ? " · EN CURSO" : " · ESTIMADO");
     let sub = "";
     if (metProy === "saldo") { const c0 = D.find((x) => !x.real && x.q < 0), pre = R35.metodo35 ? "Previsto: " : "Con tu media de 3 meses: "; sub = c0 ? pre + "0\u00a0" + MS + " en " + nomL(c0.mm).toLowerCase() : pre + miles(D[D.length - 1].q) + "\u00a0" + MS + " en " + nomL(FIN).toLowerCase(); }   // r13 · PY-2: frase corta, en una línea   // r12 · RI-1: «ritmo» queda solo para Ideas
@@ -4810,14 +4816,17 @@ function grafProy(V, filas, ini, ya, hg) {
       sv += `<line x1="0" x2="${W}" y1="${y}" y2="${y}" stroke="${o29 ? "#FFFFFF" : "#1C1C1E"}" stroke-width="${o29 ? 1.3 : 1}" stroke-dasharray="4 3" opacity="${o29 ? .9 : .55}"/><text x="${W - 2}" y="${yt}" font-size="${fsB}" text-anchor="end" fill="${o29 ? "#FFFFFF" : "#1C1C1E"}" opacity="${o29 ? .85 : .65}">media</text>`; }
     const VIS = R28.proyScroll ? Math.min(D.length, PV29) : D.length, desl = R28.proyScroll && D.length > PV29;   // r28 · regla 63: se desliza como Evolución
     // hueco arriba para los números (no se cortan) y, en pantallas anchas, tamaño de iPhone centrado
-    const lienzo = h("div", {style: "cursor:pointer;" + (desl ? `width:${W / 320 * 100}%` : "max-width:440px;margin:0 auto"), html: `<svg viewBox="0 -20 ${W} ${H + (mn < 0 ? 50 : 40) + (abajo ? 2.4 * fsB : 0)}" width="100%" style="display:block;overflow:visible">${sv}</svg>`});
+    const lienzo = h("div", {style: "cursor:pointer;" + (desl ? `width:${W / 320 * 100}%` : "max-width:440px;margin:0 auto"), html: `<svg viewBox="0 -20 ${W} ${H + (mn < 0 || R38b.sinSalto ? 50 : 40) + (abajo ? 2.4 * fsB : 0)}" width="100%" style="display:block;overflow:visible">${sv}</svg>`});
     const zona = h("div", {class: desl ? "rtw" : null, "data-noswipe": "1", style: "overscroll-behavior-x:contain;padding-top:12px;margin-top:-12px"}, lienzo);
-    const elige = (cx) => { const r = lienzo.getBoundingClientRect(), i = Math.max(0, Math.min(D.length - 1, Math.floor((cx - r.left) / r.width * D.length))); if (i !== selProy) { selProy = i; PROY_SC = zona.scrollLeft; const n = tarjeta(); traduce(n); caja.replaceWith(n); } };
+    const elige = (cx) => { const r = lienzo.getBoundingClientRect(), i = Math.max(0, Math.min(D.length - 1, Math.floor((cx - r.left) / r.width * D.length))); if (i !== selProy) { selProy = i; PROY_SC = zona.scrollLeft; const n = tarjeta(); traduce(n); caja.replaceWith(n); if (R38b.sinSalto) ya38b(); } };
     lienzo.addEventListener("click", (e) => elige(e.clientX));
     // r34 · C: ninguna letra por debajo de 10 px en pantalla (se mide al pintar)
+    if (R38b.sinSalto && R34.proy34) YA38b.push(() => { const svg = lienzo.querySelector("svg"); if (!svg || !svg.isConnected) return; const kk = svg.getBoundingClientRect().width / W; if (!(kk > 0)) return;
+      for (const t of svg.querySelectorAll("text")) if (+t.getAttribute("font-size") * kk < 10) t.setAttribute("font-size", (10.05 / kk).toFixed(3)); });
     if (R34.proy34) requestAnimationFrame(() => { const svg = lienzo.querySelector("svg"); if (!svg) return; const kk = svg.getBoundingClientRect().width / W; if (!(kk > 0)) return;
       for (const t of svg.querySelectorAll("text")) if (+t.getAttribute("font-size") * kk < 10) t.setAttribute("font-size", (10.05 / kk).toFixed(3)); });
     // r34 · C: abre con los 12 meses por delante (el mes en curso a la izquierda): el mes de la frase de arriba siempre se ve
+    if (desl && R38b.sinSalto) YA38b.push(() => { if (zona.isConnected) zona.scrollLeft = PROY_SC != null ? PROY_SC : Math.max(0, (D.length - VIS) / D.length * zona.scrollWidth); });
     if (desl) { requestAnimationFrame(() => { zona.scrollLeft = PROY_SC != null ? PROY_SC : R34.proy34 ? Math.max(0, (D.length - VIS) / D.length * zona.scrollWidth) : Math.max(0, (iHoy - 2) / D.length * zona.scrollWidth); });
       zona.addEventListener("scroll", () => { PROY_SC = zona.scrollLeft; }, {passive: true});
       if (R37b.curso37b) sigue37b(zona, () => { zona.scrollLeft = PROY_SC != null && zona.dataset.toque ? PROY_SC : Math.max(0, (D.length - VIS) / D.length * zona.scrollWidth); }); }
@@ -4834,10 +4843,13 @@ function grafProy(V, filas, ini, ya, hg) {
       h("div", {class: "xs mu", style: "font-weight:600;letter-spacing:.2px"}, tx(k)),
       h("div", {style: "font-size:30px;font-weight:700;letter-spacing:-.6px;color:" + (v < 0 ? "var(--rojo)" : "var(--tx)")}, (v < 0 ? "−" : "") + (enIngles() ? MS : "") + miles(Math.abs(v)), enIngles() ? null : h("span", {class: "mu", style: "font-size:16px;font-weight:600"}, (" " + MS))),
       h("div", {class: "sm mu", style: "margin-bottom:10px;min-height:20px;line-height:20px" + (temaOscuro() ? ";color:#AEAEB2" : "")}, R37.split37 && !hg && metProy === "gastos" ? lineaSplit37(d.mm) : tx(sub)),
-      zona, h("div", {class: "leyenda", style: "margin-bottom:6px"},   // leyenda: Real · Estimado
+      zona, h("div", {class: "leyenda", style: "margin-bottom:6px" + (R38b.sinSalto ? ";flex-wrap:nowrap;white-space:nowrap;overflow:hidden;height:17px" : "")},   // leyenda: Real · Estimado
         h("span", {style: "display:inline-flex;align-items:center;gap:5px"}, metProy === "saldo" ? muestraLE4(D.some((x) => x.real && x.q < 0) ? [cPos, cNeg] : [cPos]) : h("i", {style: `width:10px;height:10px;border-radius:3px;background:${v < 0 ? cNeg : cPos}`}), "Real"),
-        h("span", {style: "display:inline-flex;align-items:center;gap:5px"}, metProy === "saldo" ? muestraLE4(D.some((x) => !x.real && x.q < 0) ? [estCol(cPos), estCol(cNeg)] : [estCol(cPos)]) : h("i", {style: `width:10px;height:10px;border-radius:3px;${temaOscuro() ? "background:" + estOsc(v < 0 ? cNeg : cPos) : "background:" + (v < 0 ? cNeg : cPos) + ";opacity:.4"}`}), "Estimado")),   // r12 · LE-4
-      h("div", {style: "margin:0 -14px;border-top:.5px solid var(--li)"}, pie.map((x) => { x.style.padding = "0 14px"; return x; })));
+        h("span", {style: "display:inline-flex;align-items:center;gap:5px"}, metProy === "saldo" ? muestraLE4(D.some((x) => !x.real && x.q < 0) ? [estCol(cPos), estCol(cNeg)] : [estCol(cPos)]) : h("i", {style: `width:10px;height:10px;border-radius:3px;${temaOscuro() ? "background:" + estOsc(v < 0 ? cNeg : cPos) : "background:" + (v < 0 ? cNeg : cPos) + ";opacity:.4"}`}), "Estimado"),
+        R38b.media38b && md != null ? h("span", {style: "display:inline-flex;align-items:center;gap:5px"}, h("span", {class: "lm38b", html: lineaMedia38b()}), "Media") : null),   // r12 · LE-4
+      h("div", {style: "margin:0 -14px;border-top:.5px solid var(--li)"}, pie.map((x) => { x.style.padding = "0 14px"; return x; }),
+        // r38b: tantas filas como la sub-pestaña que más tiene (las que faltan, en blanco): la tarjeta mide lo mismo en todas
+        ...(R38b.sinSalto ? Array.from({length: Math.max(0, Math.max(2, 1 + (R37.split37 && !hg ? 2 : 0)) - pie.length)}, () => { const f = fl("·", ""); f.style.padding = "0 14px"; f.style.visibility = "hidden"; f.setAttribute("aria-hidden", "true"); return f; }) : [])));
     if (M28) { const n = notaObj28(M28); if (n) { n.style.margin = "0 0 10px"; caja.insertBefore(n, caja.lastChild); } }   // r28 · 51: la nota del objetivo, dentro de la tarjeta, sobre las cifras
     return caja;
   };
@@ -7181,7 +7193,7 @@ function grafR7(cfg) {
     if (k && cfg.alAislar && cfg.alAislar(k.dataset.k)) return;   // r9 B-2: en «Variable / fijo», la leyenda cambia a Variables / Fijos (raya y «Ver por» incluidos)
     if (k) { G7.aislar[id] = G7.aislar[id] === k.dataset.k ? null : k.dataset.k; G7.desg = null; pintarG7(); }
   });
-  requestAnimationFrame(() => { sc.scrollLeft = ini * colW(); reescala(false); });
+  requestAnimationFrame(() => { sc.scrollLeft = ini * colW(); reescala(false); }); if (R38b.sinSalto) YA38b.push(() => { if (sc.isConnected) { sc.scrollLeft = ini * colW(); reescala(false); } });
   if (R37b.curso37b) sigue37b(sc, () => { sc.scrollLeft = ini * colW(); reescala(false); });
   setTimeout(() => { sc.scrollLeft = ini * colW(); reescala(false); }, 60);
   return card;
@@ -7496,7 +7508,7 @@ function grafSigno8(meses, vals, sub, esc25, ings, pcts) {   // r25 · esc25: "y
   const pw = card.querySelector(".g35w"), sigue35 = () => { if (!pw) return; const pp = pw.firstElementChild, gc = card.querySelector(".g8cols"); pp.style.width = gc.getBoundingClientRect().width + "px"; pp.style.transform = `translateX(${gc.getBoundingClientRect().left - pw.getBoundingClientRect().left}px)`; };
   if (pw) { sc.addEventListener("scroll", sigue35, {passive: true}); new MutationObserver(() => { if (card.firstElementChild !== pw) card.prepend(pw); }).observe(card, {childList: true}); }
   let t0; sc.addEventListener("scroll", () => { clearTimeout(t0); t0 = setTimeout(() => reescala(true), 110); }, {passive: true});
-  requestAnimationFrame(() => { sc.scrollLeft = ini * colW(); reescala(false); }); setTimeout(() => { sc.scrollLeft = ini * colW(); reescala(false); }, 60);
+  requestAnimationFrame(() => { sc.scrollLeft = ini * colW(); reescala(false); }); if (R38b.sinSalto) YA38b.push(() => { if (sc.isConnected) { sc.scrollLeft = ini * colW(); reescala(false); } }); setTimeout(() => { sc.scrollLeft = ini * colW(); reescala(false); }, 60);
   if (R37b.curso37b) sigue37b(sc, () => { sc.scrollLeft = ini * colW(); reescala(false); });
   return card;
 }
@@ -9024,7 +9036,7 @@ function mideG7_27() {
     if (cabe && (!mejor || G7_H > mejor.G)) mejor = {G: G7_H, E, B};
     ultimo = {G: sig, E, B}; if (sig === G7_H || (mejor && sig <= mejor.G)) break; G7_H = sig; }
   } finally { if (R27.nombres12) { const f = mejor || ultimo; if (f) { E = f.E; B = f.B; G7_H = f.G; } else G7_H = G0; } vista.replaceChildren(...antes); scrollTo(0, y0); R8.tipo = sv.tipo; vistaEvo = sv.vistaEvo; R7.ver = sv.ver; AJ.evo_ver_v = sv.evv; R8.verI = sv.verI; R8.verS = sv.verS; G7.sc = sv.sc; G7.desg = sv.desg; G7.aislar = sv.ais; }
-  AJ_G7_27["e" + k] = E;
+  AJ_G7_27["e" + k] = E; if (R38b.sinSalto) AJ_G7_27["b" + k] = B;
   const h0 = R27.nombres12 ? G7_H : libre - E - B; if (R27.nombres12) G7_H = G0;
   if (innerHeight < 600) { AJ_G7_27[k] = G7_H; return; }   // (horizontal: no cabe; la tarjeta se ve al deslizar, con la altura de siempre)
   const nuevo = Math.min(R28.altFija && !R30.altC2 ? altoBase28() : 1e9, Math.max(150, Math.min(560, Math.floor(h0))));
@@ -9867,7 +9879,7 @@ if (R30.rapido30 && MODO === "app") {
     // el eje ha cambiado pero la altura no (m0 solo repinta si cambia la altura): se repinta para recolocar los huecos
     if (eAnt != null && e != null && Math.abs(eAnt - e) > 0.5 && Math.abs((AJ_G7_27[k] || G7_H) - G7_H) <= 1) { const y = scrollY; sinAnim = true; anim = null; R8.eje = null; R8.ejeHg = null; pintar(); scrollTo(0, y); }
     guardaG7_30(); return r; };
-  setTimeout(() => { INI30 = false; if (tab === "evolucion" && !pila.length) { try { mideG7_27(); } catch (e) {} } }, 1200);
+  setTimeout(() => { INI30 = false; if (tab === "evolucion" && !pila.length) { try { if (R38b.sinSalto) mideDiferido38b(); else mideG7_27(); } catch (e) {} } }, 1200);
 }
 function guardaG7_30() {
   const v = {}; for (const [k, x] of Object.entries(AJ_G7_27)) if (!/^m/.test(k) && typeof x === "number") v[k] = x;
@@ -11076,6 +11088,49 @@ addEN36({"Al mes, previsto": "Per month, planned", "Lo que se repite": "What rep
   "Ingreso al mes": "Income per month", "Gasto al mes": "Spending per month", "Puesto por ti: todo el gasto": "Set by you: all spending"});
 EN_RE.push([/^(\d+) cambios?$/, (m, n) => n + (n === "1" ? " change" : " changes")], [/^Se repite · (.+)$/, "Repeats · $1"], [/^Lo habitual de (\d+) meses$/, "Usual of $1 months"], [/^en (\w{3})$/, (m, x) => "in " + trad(x)]);
 migra38();
+// ================= r38b · ningún salto =================
+// · Lo que se colocaba en el fotograma siguiente (barras a escala, cifras, desplazamiento al mes en curso, letra mínima de Proyección) se
+//   coloca en cuanto la tarjeta está puesta, antes de que se vea (YA38b).
+// · Evolución: además del eje (igual en todas las vistas), lo de debajo (leyendas, «Ver desglose»…) se mide en todas y la tarjeta lleva el alto
+//   de la más alta. La medida que se hacía 1,2 s después de abrir ya no repinta: se guarda para la próxima vez.
+// · Proyección: la misma altura en sus cuatro sub-pestañas (mismo lienzo, leyenda de una línea, tantas filas debajo como la que más tiene).
+// · Al actualizar los bancos: se repinta sin mover nada; si cambia la escala, las barras pasan a su nueva altura con una transición suave.
+function lineaMedia38b() { const o = R29.mediaOscuro8 && temaOscuro(), c = o ? "#FFFFFF" : "#1C1C1E";
+  return `<svg width="18" height="10" viewBox="0 0 18 10" style="display:block"><line x1="0" x2="18" y1="5" y2="5" stroke="${c}" stroke-width="${o ? 1.3 : 1.2}" stroke-dasharray="4 3" opacity="${o ? .9 : .55}"/></svg>`; }
+function mideDiferido38b() {
+  const antes = Object.assign({}, AJ_G7_27), G0 = G7_H, p = pintar; pintar = function () {};
+  try { mideG7_27(); } finally { pintar = p; }
+  for (const k of Object.keys(AJ_G7_27)) if (!/^m/.test(k)) { if (k in antes) AJ_G7_27[k] = antes[k]; else delete AJ_G7_27[k]; }
+  G7_H = G0;
+}
+const MAX38b = {};
+function altoEvo38b() {
+  if (tab !== "evolucion" || pila.length) return;
+  const c = document.querySelector("#vista .card.g7"), k = claveG7_27(), e = AJ_G7_27["e" + k], b = AJ_G7_27["b" + k];
+  if (!c || e == null || b == null || innerHeight < 600) return;
+  // (mientras la app sigue abierta, nunca más baja: si unos datos nuevos la acortan, se queda como estaba)
+  const t = Math.max(MAX38b[k] || 0, Math.ceil(e + G7_H + b)); MAX38b[k] = t;
+  c.style.boxSizing = "border-box"; c.style.minHeight = t + "px";
+}
+const SEL38b = "#vista .card.g7 .g7s, #vista .card.g7 .g8b, #vista .card.g7 .g8n, #vista .card.g7 .g35i, #vista .card.g7 .g35n";
+const claveVista38b = () => [tab, modo20(tab), R8.tipo, vistaEvo, mes].join("|");
+function fotoBarras38b() { const els = [...document.querySelectorAll(SEL38b)]; return {k: claveVista38b(), n: els.length, v: els.map((e) => [e.style.height, e.style.bottom])}; }
+function flip38b(f) {
+  const els = [...document.querySelectorAll(SEL38b)]; if (f.k !== claveVista38b() || els.length !== f.n) return;
+  const nuevos = els.map((e) => [e.style.height, e.style.bottom]); if (JSON.stringify(nuevos) === JSON.stringify(f.v)) return;
+  els.forEach((e, i) => { e.style.transition = "none"; e.style.height = f.v[i][0]; e.style.bottom = f.v[i][1]; });
+  void document.body.offsetHeight;
+  els.forEach((e, i) => { e.style.transition = "height .35s cubic-bezier(.32,.72,0,1),bottom .35s cubic-bezier(.32,.72,0,1)"; e.style.height = nuevos[i][0]; e.style.bottom = nuevos[i][1]; });
+  setTimeout(() => els.forEach((e) => { e.style.transition = ""; }), 420);
+}
+{ const p0 = pintar; pintar = function () {
+    if (!R38b.sinSalto) return p0.apply(this, arguments);
+    const f = sinAnim && tab === "evolucion" && !pila.length ? fotoBarras38b() : null;
+    const r = p0.apply(this, arguments);
+    try { ya38b(); altoEvo38b(); if (f) flip38b(f); } catch (e) { console.error(e); }
+    return r; }; }
+document.head.append(h("style", {}, `.lm38b{display:inline-flex;align-items:center}`));
+addEN36({"Media": "Average"});
 //FIN-R7-JS
 if (ONB) BIENVENIDA.iniciar(); else { if (window.ONB_EVENTO) inicioBancoAj(); pintar(); }
 </script>
