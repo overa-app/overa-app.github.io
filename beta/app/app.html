@@ -799,9 +799,15 @@ var R42 = {
 var R42b = {
   hv42b: true,        // 1 · Hogar: lo nuevo (objetivos del hogar, presupuesto compartido) solo viaja si el otro móvil dice que lo entiende («hv»); a un móvil de antes, solo lo de siempre
 };
+var R43 = {
+  colores43: true,    // 1 · la conjunta, gris claro S1b (#D8D8DC; oscuro #636367); «Fijos», arena (#DDCFB4; oscuro #6E6453)
+  mesHg43: true,      // 2 · Mes con «Yo / Hogar» (el mismo selector y la misma vista que Evolución y Proyección); en Hogar, T1a: Tú, Conjunta, la otra persona y Total, sin detalle
+  obj43: true,        // 3 · los objetivos, solo en su gráfica; «Fijar un objetivo» abre una lista para crearlos, cambiarlos, quitarlos y aprobarlos
+  fijosRev43: true,   // 4 · Revisión: los gastos fijos nuevos también se revisan, en su bloque «Fijos»
+};
 var YA38b = [];   // lo que antes se hacía en el siguiente fotograma (colocar barras, desplazar al mes en curso): se hace antes de pintar
 function ya38b() { const L = YA38b.splice(0); for (const f of L) { try { f(); } catch (e) { console.error(e); } } }
-const VERSION = "Overa 2026.12.24-7";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
+const VERSION = "Overa 2026.12.24-8";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
 // Orden dentro de un mismo día (el banco solo manda la fecha): 1) la hora, si la hay; 2) en Revolut, su identificador,
 // que crece con el tiempo (comprobado: nunca contradice las fechas); 3) cuándo apareció al actualizar («visto»):
 // si refrescas y salen 2 nuevos, esos van por encima de los que ya estaban.
@@ -1652,7 +1658,7 @@ function vEvolucion0() {   // r7b: la de antes; la nueva («Ver por») está en 
   // familias: variables en azules, fijos en grises azulados claros, pendiente rayado en naranja
   const _pp = paletaDe(AJ.fondo), _po = temaOscuro() ? 1 : 0;
   const COL = {per: _pp.per[_po], con: _pp.per2[_po], var: _pp.per[_po], pend: "repeating-linear-gradient(135deg,#F6B860 0 3px,#FCE3BC 3px 7px)",
-    alq: "#B9C0D8", far: "#D6DAE8", otr: "#8E98BC", gvar: _pp.per[_po], gfij: _po ? "#48484A" : "#C6CBDD"};
+    alq: "#B9C0D8", far: "#D6DAE8", otr: "#8E98BC", gvar: _pp.per[_po], gfij: R43.colores43 ? (_po ? "#6E6453" : "#DDCFB4") : _po ? "#48484A" : "#C6CBDD"};
   const TXT = {per: "#fff", con: _po ? "#fff" : "#25306B", var: "#fff", pend: "#7A4600", alq: "#3E4560", far: "#4E5570", otr: "#fff", gvar: "#fff", gfij: _po ? "#E5E5EA" : "#424A66"};
   // mes en curso: el mismo color en rayas suaves (poco contraste, para seguir distinguiendo los colores)
   const rayado = (c) => { if (!c.startsWith("#")) return c;
@@ -3360,7 +3366,7 @@ function irEjercicio(k) { tab = "revision"; ejer = k; pila = []; revisando = mes
 function volverAMes() { const o = origenRev || {mes}; origenRev = null; tab = "mes"; mes = o.mes; ejer = null; revisando = null; pila = []; anim = "vuelve"; pintar(); scrollTo(0, o.y || 0); }
 function salirEjercicio() { ejer = null; revisando = null; anim = "vuelve"; pintar(); scrollTo(0, 0); }
 // estado de cada ejercicio en un mes
-const esGastoRev = (m) => { const c = clas(m); return c === "gasto" || (c === "empresa" && !esAbono(m)); };
+const esGastoRev = (m) => { const c = clas(m); return c === "gasto" || (c === "empresa" && !esAbono(m)) || (typeof fijoRev43 === "function" && fijoRev43(m)); };
 const MALETIN = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M3 13h18"/></svg>';
 // el tipo de un movimiento que pasa a ser de empresa o deja de serlo
 function ponEmpresa(m, si) { if (si) { AJ.cambios[m.id] = "empresa"; delete AJ.marca[m.id]; }
@@ -3586,7 +3592,9 @@ function vRevision(interno = false) {
   if (pend.length) out.push(h("div", {class: "sec"}, h("span", {}, "Sin revisar"),
     h("button", {class: "link", style: "padding:0;font-size:15px", onclick: () => { const y = scrollY; if (todos) pend.forEach((m) => selGas.delete(m.id)); else pend.forEach((m) => selGas.add(m.id)); pintar(); scrollTo(0, y); }},
       todos ? "Quitar selección" : R27.selTodo ? "Seleccionar todo" : "Seleccionar todos")),   // r9b · D-1: sin número (el globo cuenta listas)
-    interno ? null : h("div", {class: "card", style: "padding:0 14px"}, pend.map(fila)));
+    interno ? null : h("div", {class: "card", style: "padding:0 14px"}, (R43.fijosRev43 ? pend.filter((m) => !fijoRev43(m)) : pend).map(fila)));
+  if (R43.fijosRev43 && !interno && pend.some(fijoRev43)) { if (!pend.some((m) => !fijoRev43(m))) out.pop();
+    out.push(h("div", {class: "sec"}, h("span", {}, "Fijos")), h("div", {class: "card", style: "padding:0 14px"}, pend.filter(fijoRev43).map(fila))); }
   if (interno && gastos.length) {
     // por tipo; lo que va en pareja (sale de una cuenta y entra en otra), junto, en un bloque gris; de lo más reciente a lo más antiguo
     const par = parejasInt(gastos), vistos = new Set(), unidades = {};
@@ -5416,8 +5424,8 @@ function construye() {
       onclick: () => abrir({t: "ajustes"})}, (AJ.nombre || YO.nombre || "").trim().charAt(0).toUpperCase()   // r9b · D-5: la inicial del nombre que diste; sin nombre, el icono de persona
         || h("span", {style: "display:flex", html: '<svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 20.5c.8-4 3.8-6.3 7.5-6.3s6.7 2.3 7.5 6.3z"/></svg>'}))
       : tab === "proyeccion" && !enEjer ? botonJ20() : null;   // r26 · D-6: en Proyección, la inicial con su desplegable «Yo / Ajustes» (como en Mes)
-    if (enHogar20()) sub = "Hogar";
-    cabN = [h("div", {class: "hrow"}, h("h1", {}, titulo, pillDemo()), nav && hogarHay20() && !enEjer ? h("span", {style: "display:flex;align-items:center;gap:10px;flex:none"}, nav, botonJ20()) : nav || yo),   /* r21 · con pareja, tu inicial también junto al mes */ ...(enEjer ? [] : R27.hogarLinea && enHogar20() ? [] : lineasHogar20()), ...(enEjer ? [] : [R27.hogarLinea && enHogar20() ? syncHogar27(sync) : sync])];
+    if (enHogar20() && tab !== "mes") sub = "Hogar";
+    cabN = [h("div", {class: "hrow"}, h("h1", {}, titulo, pillDemo()), nav && hogarHay20() && !enEjer ? h("span", {style: "display:flex;align-items:center;gap:10px;flex:none"}, nav, R43.mesHg43 && tab === "mes" ? botonHogar20() : botonJ20()) : nav || yo),   /* r21 · con pareja, tu inicial también junto al mes */ ...(enEjer ? [] : R27.hogarLinea && enHogar20() ? [] : lineasHogar20()), ...(enEjer ? [] : [R27.hogarLinea && enHogar20() ? syncHogar27(sync) : sync])];
     cuerpo = enEjer ? {gastos: () => vRevision(), ingresos: vIngresos, internos: vRevisionInternos, cuentas: vCuadre}[ejer]()
       : {evolucion: enHogar20() ? vEvolucionHogar20 : vEvolucion, mes: vMes, revision: vRevisionInicio, movimientos: vMovimientos, dinero: vDinero, proyeccion: vProyeccion, sugerencias: vSugerencias}[tab]();
     if (!enEjer && ["mes", "evolucion", "proyeccion"].includes(tab)) cuerpo = [avisoInc23(tab === "mes" ? [mes] : null), cuerpo];   // r23 · A: meses que no han llegado enteros
@@ -7318,7 +7326,7 @@ const valR7 = (m, vista) => { const c = clas(m);
 const FAM7 = ["#B9C0D8", "#8E98BC", "#D6DAE8", "#646F9A", "#A3ABC9", "#C9CEE0", "#7883AD"];
 function claveR7(m, dim) {
   const c = CUENTAS[m.cid] || {};
-  if (dim === "tipo") return clas(m) === "fijo" ? ["fij", "Fijos", temaOscuro() ? "#48484A" : "#C6CBDD", temaOscuro() ? "#E5E5EA" : "#424A66"] : ["var", "Variables", "var(--per)", "#fff"];
+  if (dim === "tipo") return clas(m) === "fijo" ? ["fij", "Fijos", R43.colores43 ? fij43(temaOscuro()) : temaOscuro() ? "#48484A" : "#C6CBDD", temaOscuro() ? "#E5E5EA" : R43.colores43 ? "#4A4030" : "#424A66"] : ["var", "Variables", "var(--per)", "#fff"];
   if (dim === "persconj") return m.grupo === "conjunta" ? (R27.lavanda ? ["con", "Conjunta (½)", LAV27(), "#2E2257"] : ["con", "Conjunta (½)", "var(--per2)", "#25306B"]) : ["per", "Personal", "var(--per)", "#fff"];
   if (dim === "cuenta") return [m.cid, nombreCuentaG(c), colorCuentaG(c), null];   // r13 · BP-3: pastel en las gráficas   // r12: la cifra, blanca o negra según el color
   if (dim === "banco") return c.conjunta ? ["conj", "Conjunta (½)", colorCuentaG(c), null] : ["b:" + c.banco, c.banco, colorBancoG(c.banco), null];
@@ -8073,8 +8081,8 @@ function hogarPrep20(x) {
 }
 let HOGAR20 = hogarPrep20(window.HOGAR);
 const hogarHay20 = () => !!HOGAR20;
-const tabHogar20 = () => tab === "evolucion" || tab === "proyeccion";
-const modo20 = (t) => typeof AJ.modo === "string" ? AJ.modo : ((AJ.modo || {})[t || tab] === "hogar" ? "hogar" : "yo");
+const tabHogar20 = () => tab === "evolucion" || tab === "proyeccion" || (R43.mesHg43 && tab === "mes");
+const modo20 = (t) => typeof AJ.modo === "string" ? AJ.modo : ((AJ.modo || {})[R43.mesHg43 && (t || tab) === "mes" ? "evolucion" : t || tab] === "hogar" ? "hogar" : "yo");
 function ponModo20(t, v) { const m = typeof AJ.modo === "string" ? {evolucion: AJ.modo, proyeccion: AJ.modo} : Object.assign({}, AJ.modo); m[t] = v; AJ.modo = m; }
 const enHogar20 = () => !!HOGAR20 && !pila.length && tabHogar20() && modo20() === "hogar";
 // r24 · con la pareja de verdad, el nombre que tú le has puesto (Ajustes › Compartes con) y, si no, el que ella se ha puesto
@@ -8124,7 +8132,7 @@ function avatares20(px) {
 }
 // la primera vez que se abre el menú, debajo de «Hogar», en gris: «En Evolución y Proyección. Lo demás es siempre tuyo.» (AJ.menu_hogar)
 function botonHogar20() {
-  const hog = modo20() === "hogar", opts = [["yo", "Yo"], ["hogar", "Hogar"], ...(AJ.menu_hogar ? [] : [["-p", "En Evolución y Proyección. Lo demás es siempre tuyo."]]), ["-", "──────"], ["ajustes", "Ajustes"]];
+  const hog = modo20() === "hogar", opts = [["yo", "Yo"], ["hogar", "Hogar"], ...(AJ.menu_hogar ? [] : [["-p", (R43.mesHg43 ? "En Evolución, Mes y Proyección. Lo demás es siempre tuyo." : "En Evolución y Proyección. Lo demás es siempre tuyo.")]]), ["-", "──────"], ["ajustes", "Ajustes"]];
   const visto = () => { if (!AJ.menu_hogar) { AJ.menu_hogar = 1; guardar(); } };
   const sel = h("select", {class: "fsel", "aria-label": hog ? "Hogar" : "Yo", onchange: (e) => { const v = e.target.value;
     if (v === "ajustes") { e.target.value = hog ? "hogar" : "yo"; abrir({t: "ajustes"}); return; }
@@ -9191,7 +9199,7 @@ function cabMes27(mm, p) {
   const lado = estilo !== "barras" && cs.length > 1, sep = () => h("div", {style: "width:1px;align-self:stretch;background:var(--li);margin:0 12px"});
   const card = h("div", {class: "card" + (estilo === "barras" ? "" : " cab27"), style: estilo === "barras" ? "" : "padding:16px;display:flex;align-items:flex-start"});
   cs.forEach((a, i) => { if (i && lado) card.append(sep()); card.append(bloque27(estilo, a)); });
-  { const hg39 = cuentaHg39(mm); if (hg39) { if (lado) card.append(sep()); card.append(bloqueHg39(estilo, hg39)); } if (R39.hogarMes39) card.classList.add('r39pb'); }   // r39 · Q3a (y las tres líneas, de la misma altura, con o sin la marca de hoy)
+  { const hg39 = R43.mesHg43 ? null : cuentaHg39(mm); if (hg39) { if (lado) card.append(sep()); card.append(bloqueHg39(estilo, hg39)); } if (R39.hogarMes39) card.classList.add('r39pb'); }   // r39 · Q3a (y las tres líneas, de la misma altura, con o sin la marca de hoy)
   if (R42.pc42) { const f = filaPC42(mm); if (f) return [sec, card, f]; }
   return [sec, card];
 }
@@ -10639,7 +10647,7 @@ function split37(mm) {
   if (mm === MES_HOY) { const a = real(mm), b = fut(mm, resta); return {v: a.v + b.v, f: a.f + b.f}; }
   return fut(mm, 1);
 }
-const VAR37 = () => (getComputedStyle(document.documentElement).getPropertyValue("--per") || "#4F6BED").trim(), FIJ37 = () => temaOscuro() ? "#48484A" : "#C6CBDD";
+const VAR37 = () => (getComputedStyle(document.documentElement).getPropertyValue("--per") || "#4F6BED").trim(), FIJ37 = () => R43.colores43 ? fij43(temaOscuro()) : temaOscuro() ? "#48484A" : "#C6CBDD";
 const punto37 = (c) => h("i", {style: `display:inline-block;width:9px;height:9px;border-radius:3px;background:${c};margin-right:5px;vertical-align:0`});
 function lineaSplit37(mm) { const s = split37(mm);
   return h("span", {}, punto37(VAR37()), miles(Math.round(s.v)) + " " + MS + " " + (enIngles() ? "variable" : "variables") + " · ", punto37(FIJ37()), miles(Math.round(s.f)) + " " + MS + " " + (enIngles() ? "fixed" : "fijos")); }
@@ -11399,7 +11407,7 @@ function semillaQ740() {
 { const p0 = pintar; pintar = function () { try { semillaQ740(); } catch (e) { console.error(e); } return p0.apply(this, arguments); }; }
 
 // ---- 6 · P10: «Fijar un objetivo» con su línea gris (las dos filas iguales)
-const filaFijar40 = (hg) => h("div", {class: "row", style: "min-height:62px", onclick: () => hoja38(null, hg ? "hogar" : "mio")},
+let filaFijar40 = (hg) => h("div", {class: "row", style: "min-height:62px", onclick: () => hoja38(null, hg ? "hogar" : "mio")},
   h("div", {style: "flex:1;min-width:0"}, h("div", {style: "color:var(--ac)"}, "Fijar un objetivo"), h("div", {class: "t2", style: "color:var(--te);font-size:14px;margin-top:1px"}, "De ahorro, de gasto o de ingresos")),
   h("span", {class: "chev"}, "›"));
 addEN36({"De ahorro, de gasto o de ingresos": "For savings, spending or income", "Llevas": "So far"});
@@ -11518,6 +11526,86 @@ function parEntiende42b(n) { try { const x = HOGAR20; if (!x) return false; if (
   return n <= 38 ? Array.isArray(x.objetivos) || !!x.pc42 : !!x.pc42; } catch (e) { return false; } }
 // cuando el otro móvil se actualiza y empieza a decir «hv», se vuelve a subir enseguida con lo nuevo
 { const h0 = hogarNuevo24; hogarNuevo24 = function (x) { const antes = parEntiende42b(42); const r = h0.apply(this, arguments); try { if (R42b.hv42b && !antes && parEntiende42b(42)) subirHogar24(true); } catch (e) {} return r; }; window.hogarNuevo24 = hogarNuevo24; }
+// ================= r43 =================
+// ---- 1 · colores: la conjunta, gris claro S1b; «Fijos», arena (para que no se confunda con ese gris)
+const CONJ43 = ["#D8D8DC", "#636367"], FIJ43 = ["#DDCFB4", "#6E6453"];
+if (R43.colores43) { LAV27 = function () { return temaOscuro() ? CONJ43[1] : CONJ43[0]; }; COLOR_CONJ_G[0] = CONJ43[0]; COLOR_CONJ_G[1] = CONJ43[1];
+  icoHg38 = () => h("span", {class: "ic", style: "background:" + (temaOscuro() ? "#3A3A3C" : "#F0F0F2")}, "🏠"); }
+const fij43 = (o) => o ? FIJ43[1] : FIJ43[0];
+// ---- 2 · Mes en «Hogar» (T1a): Tú, Conjunta (entera), la otra persona (solo su total) y Total; nada debajo
+function filaPar43(a, total) {
+  const w = total > 0 && a.g != null ? Math.min(100, Math.max(0, a.g) / total * 100) : 0;
+  return h("div", {class: "pr2", style: "cursor:default"},
+    h("div", {class: "pr2c"}, h("span", {class: "nm"}, a.n), h("span", {class: "lim", style: "font-size:12px;color:var(--te);white-space:nowrap;flex-shrink:1;min-width:0;overflow:hidden;text-overflow:ellipsis"}, "solo el total"),
+      h("span", {class: "gs2", style: "flex:none"}, h("b", {}, a.g == null ? "–" : miles(a.g)), enIngles() ? null : h("span", {}, " " + MS))),
+    h("div", {class: "pbw"}, h("div", {class: "pb2"}, h("div", {style: `width:${w}%;background:${COL20().par}`}))));
+}
+function vMesHg43() {
+  const mm = mes, cs = cuentas27(mm), total = opcW7().mide === "total";
+  const quedan = diasMes(mm) - hoy.getDate(), gris = (total ? "gasto total" : "gasto variable") + " · " + (mm !== MES_HOY ? "mes cerrado" : quedan === 0 ? "último día" : quedan === 1 ? "queda 1 día" : "quedan " + quedan + " días");
+  const sec = h("div", {class: "sec", style: "align-items:flex-end"}, h("span", {style: "display:flex;flex-direction:column;min-width:0"}, h("span", {}, "Presupuesto del hogar"),
+    h("span", {class: "te", style: "font-size:13px;font-weight:400;margin-top:1px"}, gris)));
+  const per = cs.find((a) => a.n === "Personal"), con = cs.find((a) => a.n !== "Personal"), card = h("div", {class: "card r39pb hg43"});
+  if (per) { const b = bloque27("barras", per), n = b.querySelector(".nm"); if (n) n.textContent = "Tú"; card.append(b); }
+  if (con) card.append(bloque27("barras", Object.assign({}, con, {n: "Conjunta", g: con.g * 2, t: con.t * 2})));
+  const T = cuentaHg39(mm), pv = parVal20(mm, total ? "gastos" : "variables");
+  card.append(filaPar43({n: nomPar20(), g: pv == null ? null : Math.round(pv)}, T ? T.g : 0));
+  if (T) { const t = bloqueHg39("barras", Object.assign({}, T, {n: "Total"})); t.classList.add("tot43"); const n = t.querySelector(".nm"); if (n) n.textContent = "Total"; card.append(t); }
+  return [capsulaRevision(mes), sec, card, h("div", {class: "xs mu", style: "margin:8px 16px 0;line-height:1.4"}, "Tú, la cuenta conjunta entera y el total de la otra persona del hogar. De lo personal de cada uno, solo el total.")].filter(Boolean);
+}
+if (R43.mesHg43) { const v0 = vMes; vMes = function () { return enHogar20() ? vMesHg43() : v0.apply(this, arguments); }; }
+document.head.append(h("style", {}, `.hg43 .tot43{border-top:.5px solid var(--li);margin:6px -16px 0;padding:12px 16px 2px;background:rgba(118,118,128,.06)}.hg43 .tot43 .nm,.hg43 .tot43 .gs2 b{font-weight:700}
+html.oscuro .hg43 .tot43{background:rgba(118,118,128,.14)}.hg43{overflow:hidden}`));
+addEN36({"Presupuesto del hogar": "Household budget", "solo el total": "total only", "Total": "Total", "En Evolución, Mes y Proyección. Lo demás es siempre tuyo.": "In Evolution, Month and Projection. Everything else is always yours.",
+  "Tú, la cuenta conjunta entera y el total de la otra persona del hogar. De lo personal de cada uno, solo el total.": "You, the whole joint account and the other person's total. Of each person's own spending, only the total."});
+
+// ---- 3 · Objetivos: solo en su gráfica; «Fijar un objetivo» abre una lista sencilla (crear, cambiar, quitar, aprobar)
+function vObjs43() {
+  const L = objetivos35(), HG = hayHg38() ? listaHg38() : [];
+  const fila = (ico, t1, t2, fn) => h("div", {class: "row pv39", onclick: fn}, ico,
+    h("div", {class: "tx", style: "flex:1;min-width:0"}, h("div", {class: "t1", style: "white-space:nowrap;overflow:hidden;text-overflow:ellipsis"}, t1), h("div", {class: "t2", style: "color:var(--te);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"}, t2)),
+    h("span", {class: "chev"}, "›"));
+  const nuevo = (t, fn) => h("div", {class: "row pv39", onclick: fn}, h("span", {style: "flex:1;color:var(--ac)"}, t));
+  const out = [h("div", {class: "sec"}, h("span", {class: "st"}, hayHg38() ? "Tuyos" : "Objetivos")), h("div", {class: "card", style: "padding:0 14px"},
+    ...L.map((o) => { const c = calcObj36(o); return fila(icoObj36(o), tituloObj36(o), c.P.txt + " · " + linea38(o, c, false), () => hoja38(o, "mio")); }), nuevo("Nuevo objetivo", () => hoja38(null, "mio")))];
+  if (hayHg38()) {
+    const filas = HG.map((e) => {
+      if (e.suya) { const d = e.prop;
+        return h("div", {class: "ob36 ob38p"}, h("div", {class: "ob38c"}, "Propuesta del hogar"),
+          h("div", {class: "ob36h"}, icoHg38(), h("div", {class: "tx", style: "flex:1;min-width:0"}, h("div", {class: "t1", style: "font-weight:600"}, d ? tituloObj36(d) : "Quitar: " + tituloObj36(e.activo)),
+            h("div", {class: "t2", style: "color:var(--te)"}, d ? txtPer38(d.desde, d.hasta) : txtPer38(e.activo.desde, e.activo.hasta)))),
+          h("div", {class: "ob38bt"}, h("button", {class: "ob38a", onclick: () => aprobar38(e.id)}, "Aprobar"),
+            h("button", {class: "ob38b", onclick: () => { if (!d) proponer38(e.id, e.activo); else hoja38({id: e.id, def: d}, "hogar"); }}, d ? "Cambiar" : "Mantener"))); }
+      const d = e.activo || e.prop, c = e.activo ? calcHg38(d) : null;
+      return fila(icoHg38(), tituloObj36(d), e.mia ? (e.activo ? (e.prop ? "Cambio propuesto: " + miles(e.prop.importe) + " " + MS + " · pendiente" : "Quitarlo: pendiente") : "Pendiente · esperando a la otra persona del hogar") : c.P.txt + " · " + linea38(d, c, true),
+        () => hoja38({id: e.id, def: e.mia && e.prop ? e.prop : d}, "hogar")); });
+    out.push(h("div", {class: "sec"}, h("span", {class: "st"}, "Del hogar")), h("div", {class: "card", style: "padding:0 14px"}, ...filas, nuevo("Proponer uno del hogar", () => hoja38(null, "hogar"))));
+  }
+  out.push(notaAj("Cada objetivo se ve en su gráfica de Proyección: el de ahorro en Ahorro, el de gasto en Gastos y el de ingresos en Ingresos."));
+  return out;
+}
+if (R43.obj43) {
+  const c0 = construye; construye = function () {
+    const v = pila[pila.length - 1]; if (!(v && v.t === "objs43")) return c0.apply(this, arguments);
+    pila[pila.length - 1] = {t: "ajidioma", y: v.y}; let c; try { c = c0.apply(this, arguments); } finally { pila[pila.length - 1] = v; }
+    c.titulo = "Objetivos"; c.cabN = [h("h1", {}, "Objetivos")]; c.cuerpo = vObjs43(); return c; };
+  const t0 = tituloDe; tituloDe = function (v) { return v && v.t === "objs43" ? "Objetivos" : t0.apply(this, arguments); };
+  filaFijar40 = (hg) => { const n = objetivos35().length + (hayHg38() ? listaHg38().length : 0);
+    return h("div", {class: "row", style: "min-height:62px", onclick: () => n ? abrir({t: "objs43"}) : hoja38(null, hg ? "hogar" : "mio")},
+      h("div", {style: "flex:1;min-width:0"}, h("div", {style: "color:var(--ac)"}, "Fijar un objetivo"), h("div", {class: "t2", style: "color:var(--te);font-size:14px;margin-top:1px"}, n ? (n === 1 ? "1 objetivo · se ve en su gráfica" : n + " objetivos · se ven en su gráfica") : "De ahorro, de gasto o de ingresos")),
+      h("span", {class: "chev"}, "›")); };
+  seccion38 = function () { const HG = hayHg38() ? listaHg38().filter((e) => e.suya) : []; if (!HG.length) return [];
+    return [h("div", {class: "card", style: "padding:0 14px;margin-top:14px"}, HG.map((e) => h("div", {class: "row ob38r", onclick: () => abrir({t: "objs43"})}, icoHg38(),
+      h("div", {class: "tx", style: "flex:1;min-width:0"}, h("div", {}, "Propuesta del hogar"), h("div", {class: "t2 mu", style: "font-size:13px"}, e.prop ? tituloObj36(e.prop) : "Quitar: " + tituloObj36(e.activo))),
+      h("i", {class: "ob38dot"}), h("span", {class: "chev"}, "›"))))]; };
+}
+addEN36({"Objetivos": "Goals", "Tuyos": "Yours", "Nuevo objetivo": "New goal", "Proponer uno del hogar": "Propose a household goal", "Pendiente · esperando a la otra persona del hogar": "Pending · waiting for the other person in the household",
+  "Cada objetivo se ve en su gráfica de Proyección: el de ahorro en Ahorro, el de gasto en Gastos y el de ingresos en Ingresos.": "Each goal shows in its Projection chart: savings in Savings, spending in Spending, income in Income.",
+  "1 objetivo · se ve en su gráfica": "1 goal · shown in its chart", "Fijos": "Fixed"});
+EN_RE.push([/^(\d+) objetivos · se ven en su gráfica$/, "$1 goals · shown in their chart"]);
+// ---- 4 · Revisión: también los fijos nuevos (desde el mes en que se enciende), en su propio bloque «Fijos»
+if (R43.fijosRev43 && MODO === "app" && !AJ.fijos43_desde) { AJ.fijos43_desde = MES_HOY + "-01"; setTimeout(() => guardar(), 0); }
+const fijoRev43 = (m) => R43.fijosRev43 && clas(m) === "fijo" && !esAbono(m) && m.fecha >= (AJ.fijos43_desde || MES_HOY + "-01");
 //FIN-R7-JS
 if (ONB) BIENVENIDA.iniciar(); else { if (window.ONB_EVENTO) inicioBancoAj(); pintar(); }
 </script>
