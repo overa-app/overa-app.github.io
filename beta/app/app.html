@@ -855,9 +855,16 @@ var R52 = {
   vacio52: true,      // 1 · Mes › Hogar: sin límite, nada escrito (ni «sin límite» ni «sin el límite de …»), en ninguna fila y en ningún mes
   obj28_52: true,     // 2 · el objetivo de la bienvenida (r31) pasa a Objetivos ya anual, desde la primera apertura
 };
+var R53 = {
+  conj53: true,       // 1 · la conjunta igual en los dos móviles: clasificación de cada movimiento (gana el último cambio) y los movimientos que le faltan al otro
+};
+var R54 = {
+  soloA54: true,      // 1 · conjunta: solo de A (quien creó el hogar) a B. A no cambia nunca por lo que recibe; B adopta lo que decide A
+  dos54: false,       // (preparado, apagado) los dos sentidos: con esto encendido vuelve el reparto de r53 (gana el último cambio)
+};
 var YA38b = [];   // lo que antes se hacía en el siguiente fotograma (colocar barras, desplazar al mes en curso): se hace antes de pintar
 function ya38b() { const L = YA38b.splice(0); for (const f of L) { try { f(); } catch (e) { console.error(e); } } }
-const VERSION = "Overa 2026.12.25-18";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
+const VERSION = "Overa 2026.12.25-20";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
 // Orden dentro de un mismo día (el banco solo manda la fecha): 1) la hora, si la hay; 2) en Revolut, su identificador,
 // que crece con el tiempo (comprobado: nunca contradice las fechas); 3) cuándo apareció al actualizar («visto»):
 // si refrescas y salen 2 nuevos, esos van por encima de los que ya estaban.
@@ -11689,7 +11696,7 @@ if (R43.fijosRev43 && MODO === "app" && !AJ.fijos43_desde) { AJ.fijos43_desde = 
 const fijoRev43 = (m) => R43.fijosRev43 && clas(m) === "fijo" && !esAbono(m) && m.fecha >= (AJ.fijos43_desde || MES_HOY + "-01");
 // ================= r44 =================
 // ---- 1 · Mes › Hogar con los límites de los tres: el personal de la otra persona viaja por Hogar (solo el número, por mes)
-function pubLim44() { if (!R44.lim44) return {}; const o = {}; for (const mm of [mesMas(MES_HOY, -2), mesMas(MES_HOY, -1), MES_HOY]) { const p = presupuestos(mm); if (p && p.personal > 0) o[mm] = Math.round(p.personal); }
+function pubLim44() { if (!R44.lim44) return {}; const o = {}; for (const mm of (R54.soloA54 ? [-5, -4, -3, -2, -1, 0] : [-2, -1, 0]).map((k) => mesMas(MES_HOY, k))) { const p = presupuestos(mm); if (p && p.personal > 0) o[mm] = Math.round(p.personal); }
   return Object.keys(o).length ? {lim44: o} : {}; }
 const limPar44 = (mm) => { try { const L = HOGAR20 && HOGAR20.lim44; const v = L && typeof L === "object" ? L[mm] : null; return typeof v === "number" && v > 0 ? v : null; } catch (e) { return null; } };
 function vMesHg44() {
@@ -12034,6 +12041,161 @@ if (R52.obj28_52 && R50.anual50) {
           cambio = true; const a = anual50(o.desde); return Object.assign({}, o, {periodo: "r38", desde: a.desde, hasta: a.hasta, term: "dura", n: 12}); });
         if (cambio) setTimeout(() => guardar(), 0); } } catch (e) { console.error(e); }
     return r; };
+}
+
+// ================= r53 =================
+// La cuenta conjunta, igual en los dos móviles. Cada móvil calculaba la conjunta con sus movimientos y su clasificación; ahora, en el mismo
+// paquete cifrado de Hogar (campo «c53», solo si el otro móvil dice que lo entiende: hv ≥ 53) viajan, SOLO de la cuenta conjunta y de los
+// últimos 6 meses:
+//  · h: la huella de cada movimiento que tienes (sin concepto ni importe a la vista), para saber qué le falta al otro;
+//  · m: los movimientos que el otro no tiene (fecha, importe, concepto…), que se guardan aquí (AJ.c53_movs) y cuentan como uno más;
+//  · e: la clasificación con la que cuenta cada movimiento (categoría, tipo y mes) y la hora de su último cambio a mano. Al llegar, vale la
+//    más reciente; si ninguno de los dos la tocó a mano (o no se sabe cuándo), vale la del móvil que creó el hogar (rol A), así que las cifras
+//    de la conjunta acaban siendo las mismas en los dos. Lo personal no viaja nunca (sigue yendo solo el total del mes).
+const VENT53 = () => mesMas(MES_HOY, -5) + "-01";
+const TIPOS53 = ["gasto", "fijo", "fuera", "neteo", "ingreso"];
+function claves53(L) { const n = {}, out = new Map(); for (const m of [...L].sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : a.id < b.id ? -1 : 1))) {
+    const h0 = huella27(m); n[h0] = (n[h0] || 0) + 1; out.set(m, n[h0] > 1 ? h0 + "#" + n[h0] : h0); } return out; }
+const conjVent53 = () => MOVS.filter((m) => esConj27(m) && m.fecha >= VENT53());
+const efect53 = (m) => { const t = clas(m); return {cat: catDe(m), tipo: TIPOS53.includes(t) ? t : null, mes: AJ.mes_mov[m.id] || null}; };
+const S53 = () => { AJ.c53r = AJ.c53r && typeof AJ.c53r === "object" ? AJ.c53r : {}; return AJ.c53r; };
+function ts53(m, hk, k) {
+  const h0 = hk.split("#")[0], mk = {cat: "cat", tipo: "tipo", mes: "mes"}[k], a = ((AJ.co1_marcas || {})[h0 + "|" + mk] || {}).ts || 0, b = ((AJ.co1_rec || {})[h0 + "|" + mk] || {}).ts || 0, r = S53()[hk + "|" + k];
+  const t = Math.max(a, b, r ? r.ts : 0); if (t > 0 || r) return t;
+  // un ajuste a mano de antes (sin hora): más antiguo que cualquier cambio con hora, pero por encima de lo automático
+  return k === "cat" ? (AJ.categoria[m.id] || AJ.cat_comercio[comercio(m)] ? 1 : 0) : k === "tipo" ? (AJ.cambios[m.id] && AJ.cambios[m.id] !== "empresa" ? 1 : 0) : AJ.mes_mov[m.id] ? 1 : 0;
+}
+// lo que se manda
+function pub53() {
+  const L = conjVent53(), K = claves53(L), suyo = new Set(HOGAR20 && HOGAR20.c53 && Array.isArray(HOGAR20.c53.h) ? HOGAR20.c53.h : []);
+  const hs = L.map((m) => K.get(m)), e = L.map((m) => { const hk = K.get(m), x = efect53(m); return [hk, x.cat, x.tipo, x.mes, ts53(m, hk, "cat"), ts53(m, hk, "tipo"), ts53(m, hk, "mes")]; });
+  const falta = HOGAR20 && HOGAR20.c53 ? L.filter((m) => !m.c53 && !suyo.has(K.get(m))).map((m) => [K.get(m), m.fecha, m.mes, Math.abs(+m.importe || 0), m.signo === "C" ? "C" : "D", m.divisa || MON, String(m.concepto || "").slice(0, 120), m.categoria || null, m.auto || null]) : [];
+  const o = {h: hs.slice(-600), e: e.slice(-600), m: falta.slice(-300)};
+  while (JSON.stringify(o).length > 38000 && o.m.length) o.m = o.m.slice(Math.ceil(o.m.length / 4));   // (el relevo admite hasta 64 KB cifrados)
+  while (JSON.stringify(o).length > 38000 && o.e.length) o.e = o.e.slice(Math.ceil(o.e.length / 4));
+  return o;
+}
+// los movimientos de la conjunta que ha mandado el otro móvil y que aquí no estaban (guardados en AJ.c53_movs; fuera los que ya baja tu banco)
+function inyecta53() {
+  const guard = Array.isArray(AJ.c53_movs) ? AJ.c53_movs : [];
+  const nuevos = HOGAR20 && HOGAR20.c53 && Array.isArray(HOGAR20.c53.m) ? HOGAR20.c53.m : [];
+  for (let i = MOVS.length - 1; i >= 0; i--) if (MOVS[i].c53) { delete MOVS_ID[MOVS[i].id]; MOVS.splice(i, 1); }
+  const propios = typeof soloA54 === "function" && soloA54() ? MOVS.filter((m) => esConj27(m) && !m.c53) : conjVent53(), K = claves53(propios), tengo = new Set(propios.map((m) => K.get(m)));
+  const porHk = new Map(); for (const x of guard.concat(nuevos)) if (Array.isArray(x) && x.length >= 9 && !tengo.has(x[0]) && (x[1] >= VENT53() || (typeof soloA54 === "function" && soloA54()))) porHk.set(x[0], x);
+  const cs = Object.values(CUENTAS).filter((c) => c.conjunta), L = [];
+  for (const x of porHk.values()) { const [hk, fecha, mm, imp, signo, div, conc, cat, auto] = x; const c = cs.find((c) => c.divisa === div) || (cs.length === 1 ? cs[0] : null); if (!c) continue;
+    const m = {id: "c53:" + hk, cid: c.id, fecha, mes: mm, cuenta: c.nombre || "", grupo: "conjunta", concepto: conc, divisa: div, importe: imp, signo, eur: imp, parte: 0.5, categoria: cat, auto: auto || (signo === "C" ? "ingreso" : "gasto"), motivo: "", pendiente: false, c53: 1};
+    L.push(m); if (!AJ.revisados[m.id]) AJ.revisados[m.id] = 1; }   // (lo que viene del otro móvil no te pide revisarlo)
+  if (L.length) { try { aMonedaPrincipal(L); } catch (e) {} MOVS.push(...L); for (const m of L) MOVS_ID[m.id] = m; }
+  const antes = JSON.stringify(guard); AJ.c53_movs = [...porHk.values()].slice(typeof soloA54 === "function" && soloA54() ? -2000 : -400);
+  if (L.length || nuevos.length) { MESES_LISTA.splice(0, MESES_LISTA.length, ...[...new Set([...MOVS.map((m) => m.mes), ...Object.values(AJ.mes_mov || {}), MES_HOY])].filter((m) => m <= MES_HOY).sort());
+    CERRADOS.splice(0, CERRADOS.length, ...MESES_LISTA.filter((m) => m < MES_HOY)); MEDIA3.splice(0, MEDIA3.length, ...previos3(MES_HOY)); }
+  return antes !== JSON.stringify(AJ.c53_movs);
+}
+// la clasificación que manda el otro móvil: vale la más reciente; empate (nadie la tocó a mano, o sin hora), la del rol A
+function aplica53() {
+  const E = HOGAR20 && HOGAR20.c53 && Array.isArray(HOGAR20.c53.e) ? HOGAR20.c53.e : []; if (!E.length) return false;
+  const L = conjVent53(), K = claves53(L), porHk = new Map(L.map((m) => [K.get(m), m])), soyB = HOGAR_EST24 && HOGAR_EST24.rol === "B"; let cambio = false;
+  for (const x of E) { if (!Array.isArray(x) || x.length < 7) continue; const m = porHk.get(x[0]); if (!m) continue; const ef = efect53(m);
+    for (const [k, v, ts] of [["cat", x[1], x[4]], ["tipo", x[2], x[5]], ["mes", x[3], x[6]]]) {
+      if (typeof ts !== "number" || (v === ef[k])) { if (typeof ts === "number" && ts > ts53(m, x[0], k)) S53()[x[0] + "|" + k] = {ts}; continue; }
+      const yo = ts53(m, x[0], k); if (!(ts > yo || (ts === yo && soyB))) continue;
+      if (k === "cat") { if (typeof v !== "string" || !CATS.includes(v)) continue; AJ.categoria[m.id] = v; }
+      else if (k === "tipo") { if (v == null || AJ.cambios[m.id] === "empresa" || !TIPOS53.includes(v) || !valeTipo(m, v)) continue; AJ.cambios[m.id] = v; }
+      else { if (v == null) delete AJ.mes_mov[m.id]; else if (/^\d{4}-\d\d$/.test(v) && mesesAlrededor(m.mes).includes(v)) AJ.mes_mov[m.id] = v; else continue; }
+      S53()[x[0] + "|" + k] = {ts}; CO1_AUTO27.add(m.id); cambio = true; } }
+  if (cambio) { try { fotoCo127(); } catch (e) {} }
+  return cambio;
+}
+if (R53.conj53) {
+  let ULT53 = null;
+  const recibe53 = () => { if (!HOGAR20 || HOGAR20 === ULT53) return false; ULT53 = HOGAR20; const a = inyecta53(), b = aplica53(); if (a || b) setTimeout(() => guardar(), 0); return a || b; };
+  // al abrir, lo guardado de otras veces
+  if (MODO === "app") { try { if (Array.isArray(AJ.c53_movs) && AJ.c53_movs.length) inyecta53(); } catch (e) { console.error(e); } }
+  { const p0 = pintar; pintar = function () { try { recibe53(); } catch (e) { console.error(e); } return p0.apply(this, arguments); }; }
+  // con movimientos nuevos del banco, se vuelven a poner (y se quitan los que tu banco ya tiene)
+  { const n0 = nuevosDatos; nuevosDatos = function () { const r = n0.apply(this, arguments); try { ULT53 = null; if (inyecta53()) setTimeout(() => guardar(), 0); } catch (e) { console.error(e); } return r; }; window.nuevosDatos = nuevosDatos; }
+  // lo que se manda: hv 53 y, si el otro lo entiende, «c53»
+  { const t0 = totalesMios24; totalesMios24 = function () { const p = t0.apply(this, arguments); if (p && typeof p.hv === "number") p.hv = 53;
+      try { if (parEntiende42b(53)) { p.c53 = pub53();   // (todo el paquete, cifrado, tiene que caber en el relevo: hasta 64 KB)
+          for (const k of ["m", "e", "h"]) while (JSON.stringify(p).length > 42000 && p.c53[k].length) p.c53[k] = p.c53[k].slice(Math.ceil(p.c53[k].length / 4)); } } catch (e) { console.error(e); } return p; }; }
+  // cuando el otro móvil empieza a decir hv ≥ 53, se le manda enseguida
+  { const h0 = hogarNuevo24; hogarNuevo24 = function () { const antes = parEntiende42b(53); const r = h0.apply(this, arguments); try { if (!antes && parEntiende42b(53)) { SUBIDO24 = ""; subirHogar24(true); } } catch (e) {} return r; }; window.hogarNuevo24 = hogarNuevo24; }
+}
+
+// ================= r54 =================
+const esA54 = () => !!(HOGAR_EST24 && HOGAR_EST24.vinculado && HOGAR_EST24.rol === "A");
+const soloA54 = () => R54.soloA54 && !R54.dos54 && R53.conj53;
+const ob54 = (k) => { AJ[k] = AJ[k] && typeof AJ[k] === "object" && !Array.isArray(AJ[k]) ? AJ[k] : {}; return AJ[k]; };
+// ---- en A: el valor mandado (c54v) y la hora de cada decisión (c54t). La primera vez (c54_desde), todo con la hora de ahora; luego, lo que
+// cambie (a mano o por una regla: fijo por comercio, categoría por comercio, personas…) con la hora en que se nota el cambio
+function sella54() {
+  if (!esA54()) return false;
+  const L = conjVent53(), K = claves53(L), ahora = Date.now(), prim = !AJ.c54_desde; let cambio = false;
+  const v = ob54("c54v"), t = ob54("c54t"), vivas = new Set();
+  for (const m of L) { const hk = K.get(m), ef = efect53(m); vivas.add(hk);
+    for (const k of ["cat", "tipo", "mes"]) { const key = hk + "|" + k, val = ef[k] === undefined ? null : ef[k];
+      if (prim || !(key in v) || v[key] !== val) { v[key] = val; t[key] = ahora; cambio = true; } } }
+  for (const key of Object.keys(v)) if (!vivas.has(key.slice(0, key.lastIndexOf("|")))) { delete v[key]; delete t[key]; cambio = true; }
+  if (prim) { AJ.c54_desde = ahora; cambio = true; }
+  return cambio;
+}
+function pubA54() {
+  const L = conjVent53().filter((m) => !m.c53), K = claves53(L), t = ob54("c54t"), suyo = new Set(HOGAR20 && HOGAR20.c53 && Array.isArray(HOGAR20.c53.h) ? HOGAR20.c53.h : []);
+  const e = L.map((m) => { const hk = K.get(m), x = efect53(m), ts = (k) => t[hk + "|" + k] || AJ.c54_desde || 1; return [hk, x.cat, x.tipo, x.mes, ts("cat"), ts("tipo"), ts("mes")]; });
+  const falta = HOGAR20 && HOGAR20.c53 ? L.filter((m) => !suyo.has(K.get(m))).map((m) => [K.get(m), m.fecha, m.mes, Math.abs(+m.importe || 0), m.signo === "C" ? "C" : "D", m.divisa || MON, String(m.concepto || "").slice(0, 120), m.categoria || null, m.auto || null]) : [];
+  const n = L.filter((m) => Math.abs(eurNeto(m) - m.eur) > 0.004).map((m) => [K.get(m), Math.round(eurNeto(m) * 100) / 100]);
+  return {h: L.map((m) => K.get(m)).slice(-600), e: e.slice(-600), m: falta.slice(-300), n: n.slice(-600)};
+}
+// ---- en B: la conjunta es de A. Con cada paquete se fija lo que dice A para cada movimiento de la conjunta de la ventana (categoría, tipo y
+// mes a mano, y su importe neto si A lo reparte o descuenta un cobro); lo de B, también lo antiguo, queda anulado
+function aplicaB54() {
+  const C = HOGAR20 && HOGAR20.c53, E = C && Array.isArray(C.e) ? C.e : []; if (!E.length) return false;
+  const L = conjVent53(), K = claves53(L), porHk = new Map(L.map((m) => [K.get(m), m])), r = ob54("c54r"), nt = ob54("c54n"), N = new Map(Array.isArray(C.n) ? C.n : []); let cambio = false;
+  for (const x of E) { if (!Array.isArray(x) || x.length < 7) continue; const m = porHk.get(x[0]); if (!m) continue;
+    const [, cat, tipo, mm] = x;
+    if (typeof cat === "string" && CATS.includes(cat) && AJ.categoria[m.id] !== cat) { AJ.categoria[m.id] = cat; cambio = true; }
+    if (tipo && TIPOS53.includes(tipo) && valeTipo(m, tipo) && AJ.cambios[m.id] !== tipo) { AJ.cambios[m.id] = tipo; cambio = true; }
+    if (mm == null) { if (AJ.mes_mov[m.id] != null) { delete AJ.mes_mov[m.id]; cambio = true; } } else if (/^\d{4}-\d\d$/.test(mm) && mesesAlrededor(m.mes).includes(mm) && AJ.mes_mov[m.id] !== mm) { AJ.mes_mov[m.id] = mm; cambio = true; }
+    const n = N.get(x[0]); if (typeof n === "number") { if (nt[m.id] !== n) { nt[m.id] = n; cambio = true; } } else if (m.id in nt) { delete nt[m.id]; cambio = true; }
+    if (!AJ.revisados[m.id]) { AJ.revisados[m.id] = 1; cambio = true; }
+    r[x[0]] = 1; CO1_AUTO27.add(m.id); }
+  if (cambio) { try { fotoCo127(); } catch (e) {} }
+  foto54(); return cambio;
+}
+// B no puede cambiar nada de un movimiento de la conjunta: lo que se toque (ficha, selección, reglas…) se deshace al guardar
+let LOCK54 = null;
+const KL54 = ["categoria", "cambios", "mes_mov", "reparto", "cobro"];
+function foto54() { if (esA54() || !HOGAR20 || !(HOGAR20.c53 && HOGAR20.c53.e)) { LOCK54 = null; return; } LOCK54 = {};
+  for (const m of MOVS) if (esConj27(m)) LOCK54[m.id] = KL54.map((k) => JSON.stringify(AJ[k] && AJ[k][m.id] !== undefined ? AJ[k][m.id] : null)); }
+function cierra54() { if (!LOCK54) return false; let ch = false;
+  for (const m of MOVS) { if (!esConj27(m) || !(m.id in LOCK54)) continue; const f = LOCK54[m.id];
+    KL54.forEach((k, i) => { const now = JSON.stringify(AJ[k] && AJ[k][m.id] !== undefined ? AJ[k][m.id] : null); if (now === f[i]) return; ch = true;
+      const v = JSON.parse(f[i]); AJ[k] = AJ[k] || {}; if (v === null) delete AJ[k][m.id]; else AJ[k][m.id] = v; }); }
+  return ch; }
+const conjB54 = (m) => soloA54() && !esA54() && !!LOCK54 && esConj27(m);
+if (soloA54()) {
+  { const a0 = aplica53; aplica53 = function () { if (!soloA54()) return a0.apply(this, arguments); return esA54() ? false : aplicaB54(); }; }
+  { const i0 = inyecta53; inyecta53 = function () { if (soloA54() && esA54()) return false; return i0.apply(this, arguments); }; }   // (A no recibe movimientos)
+  { const c0 = aplicaCo127; aplicaCo127 = function () { if (!soloA54()) return c0.apply(this, arguments); if (esA54()) return false;   // (A tampoco aplica las marcas de r27)
+      // en B, de las marcas de r27 solo «reembolsable»: categoría, tipo y mes ya llegan de A (y la marca, por huella, iría a dos movimientos iguales)
+      const x = HOGAR20, L = x && Array.isArray(x.marcas) ? x.marcas : null; if (!L) return c0.apply(this, arguments);
+      x.marcas = L.filter((y) => Array.isArray(y) && y[1] === "reemb"); try { return c0.apply(this, arguments); } finally { x.marcas = L; } }; }
+  { const p0 = pub53; pub53 = function () { if (!soloA54()) return p0.apply(this, arguments);
+      if (esA54()) { try { if (sella54()) setTimeout(() => { try { guardar(); } catch (e) {} }, 0); } catch (e) { console.error(e); } return pubA54(); }
+      const L = conjVent53().filter((m) => !m.c53), K = claves53(L); return {h: L.map((m) => K.get(m)).slice(-600), e: [], m: []}; }; }   // B: solo sus huellas
+  { const e0 = eurNeto; eurNeto = function (m) { if (conjB54(m)) { const n = (AJ.c54n || {})[m.id]; if (typeof n === "number") return n; if (m.fecha >= VENT53()) return m.eur; } return e0.apply(this, arguments); }; }
+  { const g0 = guardar; guardar = function () { try { if (esA54() && AJ.c54_desde) sella54(); } catch (e) { console.error(e); } try { if (cierra54()) setTimeout(() => { const y = scrollY; sinAnim = true; pintar(); scrollTo(0, y); }, 0); } catch (e) { console.error(e); } return g0.apply(this, arguments); }; }
+  { const d0 = dMovimiento; dMovimiento = function (id) { const out = d0.apply(this, arguments); const m = MOVS_ID[id] || MOVS.find((x) => x.id === id);
+      if (!m || !conjB54(m)) return out;
+      return [h("div", {class: "xs mu aviso54", style: "margin:2px 4px 14px;line-height:1.35"}, "Los movimientos de la cuenta conjunta se gestionan desde el otro móvil del hogar."),
+        h("div", {class: "ro54", style: "pointer-events:none"}, ...[out].flat(Infinity).filter(Boolean))]; }; }
+  document.head.append(h("style", {}, `.ro54 .card{opacity:.55}`));   // (en B, la ficha de un movimiento de la conjunta: se ve, pero apagada)
+  addEN36({"Los movimientos de la cuenta conjunta se gestionan desde el otro móvil del hogar.": "Joint account transactions are managed from the other phone in the household."});
+  { const t0 = totalesMios24; totalesMios24 = function () { const p = t0.apply(this, arguments); if (p && p.hv === 53) p.hv = 54; return p; }; }
+  if (MODO === "app") setTimeout(() => { try { foto54(); } catch (e) {} }, 0);
+  // el paso único, al abrir en A (aunque aún no haya nada que mandar)
+  if (MODO === "app") setTimeout(() => { try { if (esA54() && !AJ.c54_desde && sella54()) { guardar(); SUBIDO24 = ""; subirHogar24(true); } } catch (e) { console.error(e); } }, 1800);
 }
 //FIN-R7-JS
 if (ONB) BIENVENIDA.iniciar(); else { if (window.ONB_EVENTO) inicioBancoAj(); pintar(); }
