@@ -2417,26 +2417,13 @@ const LIM44B = true;
 function limValido44(x) { if (!LIM44B || !x || typeof x !== "object" || Array.isArray(x)) return {}; const o = {};
   for (const [k, v] of Object.entries(x).slice(0, 6)) if (/^\d{4}-\d\d$/.test(k) && typeof v === "number" && isFinite(v) && v > 0 && v < 1e9) o[k] = Math.round(v);
   return Object.keys(o).length ? {lim44: o} : {}; }
-// r53 · la conjunta en los dos móviles: huellas, clasificación y los movimientos de la conjunta que le faltan al otro (nunca lo personal)
-const C53B = true;
-function c53Valido53(x) {
-  if (!C53B || !x || typeof x !== "object" || Array.isArray(x)) return {};
-  const hk = (v) => typeof v === "string" && /^[0-9a-f]{16}(#\d{1,3})?$/.test(v), mm = (v) => typeof v === "string" && /^\d{4}-\d\d$/.test(v), tx = (v, n) => typeof v === "string" && v.length <= n && !/[<>]/.test(v);
-  const num = (v) => typeof v === "number" && isFinite(v) && v >= 0 && v < 1e15;
-  const h = (Array.isArray(x.h) ? x.h : []).filter(hk).slice(-600);
-  const e = (Array.isArray(x.e) ? x.e : []).filter((y) => Array.isArray(y) && y.length === 7 && hk(y[0]) && (y[1] === null || tx(y[1], 60)) && (y[2] === null || ["gasto", "fijo", "fuera", "neteo", "ingreso"].includes(y[2])) && (y[3] === null || mm(y[3])) && num(y[4]) && num(y[5]) && num(y[6]))
-    .slice(-600).map((y) => [y[0], y[1], y[2], y[3], Math.round(y[4]), Math.round(y[5]), Math.round(y[6])]);
-  const m = (Array.isArray(x.m) ? x.m : []).filter((y) => Array.isArray(y) && y.length === 9 && hk(y[0]) && typeof y[1] === "string" && /^\d{4}-\d\d-\d\d$/.test(y[1]) && mm(y[2]) && num(y[3]) && y[3] < 1e8 && (y[4] === "D" || y[4] === "C")
-    && typeof y[5] === "string" && /^[A-Z]{3}$/.test(y[5]) && tx(y[6], 120) && (y[7] === null || tx(y[7], 60)) && (y[8] === null || tx(y[8], 12))).slice(-300);
-  return h.length || e.length || m.length ? {c53: {h, e, m}} : {};
-}
 function hogarPaquete(p) {
   const meses = {}; for (const mm of Object.keys((p && p.meses) || {}).filter((k) => /^\d{4}-\d\d$/.test(k)).sort()) { const x = p.meses[mm] || {}, o = {};
     for (const k of ["gastos", "variables", "fijos", "ingresos", "saldo"]) if (typeof x[k] === "number" && isFinite(x[k])) o[k] = Math.round(x[k]);
     meses[mm] = o; }
   // r27 C · PK-1 (regla 17): el color que cada uno elige para Hogar viaja con sus totales (un móvil de antes no lo manda ni lo lee)
   const color = p && ["azul", "rosa", "turquesa"].includes(p.color) ? {color: p.color, ...(COLOR30 && typeof p.color_fijo === "boolean" ? {color_fijo: p.color_fijo, color_ts: +p.color_ts || 0} : {})} : {};
-  return {v: 1, compartir: true, nombre: String((p && p.nombre) || "").slice(0, 40), moneda: (p && p.moneda) || "EUR", meses, ...color, ...marcasValidas(p && p.marcas), ...objValidos38(p && p.objetivos), ...pcValido42(p && p.pc42), ...hvValido42b(p && p.hv), ...limValido44(p && p.lim44), ...c53Valido53(p && p.c53)};
+  return {v: 1, compartir: true, nombre: String((p && p.nombre) || "").slice(0, 40), moneda: (p && p.moneda) || "EUR", meses, ...color, ...marcasValidas(p && p.marcas), ...objValidos38(p && p.objetivos), ...pcValido42(p && p.pc42), ...hvValido42b(p && p.hv), ...limValido44(p && p.lim44)};
 }
 const huella = (o) => hex(sha256(utf8(JSON.stringify(o)))).slice(0, 32);
 async function hogarPut(H, ll, obj) {
@@ -2505,7 +2492,7 @@ async function hogarLeer(fs, H, seg) {
   yo.pareja_estado = "ok"; fs.escribir(HOGAR_R.yo, yo);
   if (ll.compartir === false) return Object.assign({estado: "pausa_mia"}, pon(null));
   const x = {nombre: p.nombre || "", moneda: p.moneda || "EUR", meses: p.meses || {}, ts: d.ts || null, leido: Date.now(),
-    ...(["azul", "rosa", "turquesa"].includes(p.color) ? {color: p.color, ...colorFijo30(p)} : {}), ...marcasValidas(p.marcas), ...objValidos38(p.objetivos), ...pcValido42(p.pc42), ...hvValido42b(p.hv), ...limValido44(p.lim44), ...c53Valido53(p.c53)};   // r27 C · PK-1: el color de la pareja (si lo manda)
+    ...(["azul", "rosa", "turquesa"].includes(p.color) ? {color: p.color, ...colorFijo30(p)} : {}), ...marcasValidas(p.marcas), ...objValidos38(p.objetivos), ...pcValido42(p.pc42), ...hvValido42b(p.hv), ...limValido44(p.lim44)};   // r27 C · PK-1: el color de la pareja (si lo manda)
   fs.escribir(HOGAR_R.pareja, x);
   const sinL = (o) => o ? JSON.stringify(Object.assign({}, o, {leido: 0})) : "";
   return {estado: "ok", hogar: x, cambio: sinL(antes) !== sinL(x)};
