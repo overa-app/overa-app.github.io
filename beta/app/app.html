@@ -837,7 +837,7 @@ var R48 = {
 };
 var YA38b = [];   // lo que antes se hacía en el siguiente fotograma (colocar barras, desplazar al mes en curso): se hace antes de pintar
 function ya38b() { const L = YA38b.splice(0); for (const f of L) { try { f(); } catch (e) { console.error(e); } } }
-const VERSION = "Overa 2026.12.25-12";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
+const VERSION = "Overa 2026.12.25-13";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
 // Orden dentro de un mismo día (el banco solo manda la fecha): 1) la hora, si la hay; 2) en Revolut, su identificador,
 // que crece con el tiempo (comprobado: nunca contradice las fechas); 3) cuándo apareció al actualizar («visto»):
 // si refrescas y salen 2 nuevos, esos van por encima de los que ya estaban.
@@ -2653,7 +2653,7 @@ const EN_RE = [[/^Media (\S+–\S+): (.*)$/, (m, r, x) => "Average " + trad(r) +
   [/^(\d+) (?:vez|veces) en (\S+)$/, (m, n, x) => (n === "1" ? "once" : n + " times") + " in " + trad(x)], [/^Conjunta (.) · tu ½$/, "Joint $1 · your ½"],
   [/^([^·]+) · ([a-z]{3}) (\d{4})$/i, (m, a, x, y) => (EN[a] || trad(a)) + " · " + trad(x) + " " + y],
   [/^Actualizado hoy a las (\d\d:\d\d)$/, "Updated today at $1"], [/^Actualizado ayer a las (\d\d:\d\d)$/, "Updated yesterday at $1"],
-  [/^Actualizado hace (\d+) min$/, "Updated $1 min ago"], [/^Actualizado ahora$/, "Updated just now"], [/^Actualizando…$/, "Updating…"],
+  [/^Actualizado hace (\d+) min$/, "Updated $1 min ago"], [/^Actualizado hace (\d+) h$/, "Updated $1 h ago"], [/^Actualizado hace 1 día$/, "Updated 1 day ago"], [/^Actualizado hace (\d+) días$/, "Updated $1 days ago"], [/^Actualizado ahora$/, "Updated just now"], [/^Actualizando…$/, "Updating…"],
   [/^Actualizado el (\d+) (\S+) a las (\d\d:\d\d)$/, (m, d, x, h) => "Updated on " + d + " " + trad(x) + " at " + h], [/^Actualizado el (.+)$/, "Updated on $1"], [/^Versión (.+)$/, "Version $1"],
   [/^quedan (\d+) días$/, "$1 days left"], [/^límite (.+)$/, "limit $1"], [/^(.+) €\/día$/, "$1 €/day"],
   [/^\(tu ½ (.+)\)$/, "(your ½ $1)"], [/^tu ½ (.+)$/, "your ½ $1"], [/^gris = media 3 meses, en 1 día$/, "grey = 3-month avg, 1 day"], [/^vs media en 1 día$/, "vs average over 1 day"], [/^Tu media en 1 día$/, "Your avg, 1 day"], [/^gris = media 3 meses, en (\d+) días$/, "grey = 3-month avg, $1 days"], [/^vs media en (\d+) días$/, "vs average over $1 days"], [/^Tu media en (\d+) días$/, "Your avg, $1 days"], [/^Ver (\d+)$/, "See $1"], [/^Ver (\d+) movimientos$/, "See $1 transactions"], [/^Ver todos \((\d+)\) ›$/, "See all ($1) ›"], [/^Ver los (\d+) ›$/, "See all $1 ›"], [/^Ver los (\d+)$/, "See all $1"],
@@ -5329,9 +5329,8 @@ function textoHace0() {
   if (isNaN(min)) return "";
   if (min < 1) return "Actualizado ahora" + err;
   if (min < 60) return `Actualizado hace ${min} min` + err;
-  const hh = t.toTimeString().slice(0, 5), dia = t.toDateString() === new Date().toDateString();
-  const ay = new Date(Date.now() - 864e5).toDateString() === t.toDateString();
-  return `Actualizado ${dia ? "hoy" : ay ? "ayer" : "el " + t.getDate() + " " + MESES_C[t.getMonth()]} a las ${hh}` + err;
+  if (min < 60 * 24) { const hr = Math.round(min / 60); return `Actualizado hace ${hr} h` + err; }   // r48b: siempre «hace…», más fácil de leer
+  const dd = Math.max(1, Math.floor(min / 1440)); return `Actualizado hace ${dd} ${dd === 1 ? "día" : "días"}` + err;
 }
 // al actualizar bancos Scriptable recarga la página: guarda dónde estabas (pestaña, pantalla abierta y scroll) y vuelve ahí
 function estadoVista() { return JSON.stringify({tab, mes, ejer, revisando, origenRev, pila, vistaEvo, busqueda, busqCtx, y: scrollY}); }
