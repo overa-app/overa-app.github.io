@@ -826,7 +826,7 @@ var R45b = {
 };
 var YA38b = [];   // lo que antes se hacía en el siguiente fotograma (colocar barras, desplazar al mes en curso): se hace antes de pintar
 function ya38b() { const L = YA38b.splice(0); for (const f of L) { try { f(); } catch (e) { console.error(e); } } }
-const VERSION = "Overa 2026.12.25-6";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
+const VERSION = "Overa 2026.12.25-7";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
 // Orden dentro de un mismo día (el banco solo manda la fecha): 1) la hora, si la hay; 2) en Revolut, su identificador,
 // que crece con el tiempo (comprobado: nunca contradice las fechas); 3) cuándo apareció al actualizar («visto»):
 // si refrescas y salen 2 nuevos, esos van por encima de los que ya estaban.
@@ -11189,6 +11189,18 @@ function altoEvo38b() {
   const t = Math.max(MAX38b[k] || 0, Math.ceil(e + G7_H + b)); MAX38b[k] = t;
   c.style.boxSizing = "border-box"; c.style.minHeight = t + "px";
 }
+// r45e · sin hueco blanco debajo: la tarjeta de Evolución acaba en lo último que tiene (el eje sigue a la misma altura en todas las vistas);
+//   si al cambiar de vista cambia de alto, el borde de abajo se desliza suavemente (nada de saltos)
+const H45e = {k: null, h: 0};
+altoEvo38b = function () {
+  if (tab !== "evolucion" || pila.length) { H45e.k = null; H45e.h = 0; return; }
+  const c = document.querySelector("#vista .card.g7"); if (!c) return;
+  c.style.minHeight = ""; c.style.height = ""; const nat = Math.round(c.getBoundingClientRect().height), k = modo20(tab), prev = H45e.k === k ? H45e.h : 0;
+  H45e.k = k; H45e.h = nat;
+  if (prev && Math.abs(prev - nat) > 1 && !sinAnim) { c.style.overflow = "hidden"; c.style.height = prev + "px"; void c.offsetHeight;
+    c.style.transition = "height .3s cubic-bezier(.32,.72,0,1)"; c.style.height = nat + "px";
+    setTimeout(() => { if (c.isConnected) { c.style.height = ""; c.style.transition = ""; c.style.overflow = ""; } }, 340); }
+};
 const SEL38b = "#vista .card.g7 .g7s, #vista .card.g7 .g8b, #vista .card.g7 .g8n, #vista .card.g7 .g35i, #vista .card.g7 .g35n";
 const claveVista38b = () => [tab, modo20(tab), R8.tipo, vistaEvo, mes].join("|");
 function fotoBarras38b() { const els = [...document.querySelectorAll(SEL38b)]; return {k: claveVista38b(), n: els.length, v: els.map((e) => [e.style.height, e.style.bottom])}; }
