@@ -832,9 +832,12 @@ var R47 = {
   milesP47: true,     // 1 · Proyección: cifras en miles de € sin «k» («4,0»), también las filas de debajo; «en miles de €» a la derecha de la leyenda
   media47: true,      // 2 · Proyección: sin la palabra «media» dentro de la gráfica (ya está en la leyenda)
 };
+var R48 = {
+  subHg48: true,      // 1 · Hogar: bajo el título, «Actualizado…» como en Yo (la hora más antigua: tus bancos o lo último recibido de la otra persona)
+};
 var YA38b = [];   // lo que antes se hacía en el siguiente fotograma (colocar barras, desplazar al mes en curso): se hace antes de pintar
 function ya38b() { const L = YA38b.splice(0); for (const f of L) { try { f(); } catch (e) { console.error(e); } } }
-const VERSION = "Overa 2026.12.25-11";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
+const VERSION = "Overa 2026.12.25-12";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
 // Orden dentro de un mismo día (el banco solo manda la fecha): 1) la hora, si la hay; 2) en Revolut, su identificador,
 // que crece con el tiempo (comprobado: nunca contradice las fechas); 3) cuándo apareció al actualizar («visto»):
 // si refrescas y salen 2 nuevos, esos van por encima de los que ya estaban.
@@ -11795,6 +11798,17 @@ function mil47(v) { const n = Math.round(v / 100) / 10; return (n < 0 ? "−" : 
 document.head.append(h("style", {}, `.leyenda .en47{margin-left:auto;color:var(--te);padding-left:8px}
 @media (max-width:389px){.card .leyenda:has(.en47){column-gap:9px!important;font-size:11px!important}.leyenda .en47{padding-left:4px}}`));
 EN_RE.push([/^en miles de (.)$/, "in thousands of $1"]);
+
+// ================= r48 =================
+// En Hogar, la línea bajo el título es la misma de Yo (texto, estilo, altura, ruedita y versión al tocar). La hora es la más antigua de las dos:
+// tu última actualización de bancos o el último paquete recibido de la otra persona
+{ const th0 = textoHace0; textoHace0 = function () {
+    if (R48.subHg48 && !DEMO && !actualizandoYa && enHogar20()) {
+      const ts = HOGAR20.ts || HOGAR20.leido, a = D.actualizado ? new Date(D.actualizado).getTime() : NaN;
+      if (ts && (isNaN(a) || ts < a)) { const g = D.actualizado; D.actualizado = new Date(ts).toISOString(); try { return th0(); } finally { D.actualizado = g; } }
+    }
+    return th0(); }; }
+{ const s0 = syncHogar27; syncHogar27 = function (sync) { return R48.subHg48 ? sync : s0(sync); }; }
 //FIN-R7-JS
 if (ONB) BIENVENIDA.iniciar(); else { if (window.ONB_EVENTO) inicioBancoAj(); pintar(); }
 </script>
