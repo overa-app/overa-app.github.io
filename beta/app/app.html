@@ -862,9 +862,12 @@ var R54 = {
   soloA54: true,      // 1 · conjunta: solo de A (quien creó el hogar) a B. A no cambia nunca por lo que recibe; B adopta lo que decide A
   dos54: false,       // (preparado, apagado) los dos sentidos: con esto encendido vuelve el reparto de r53 (gana el último cambio)
 };
+var R54b = {
+  marca54: true,      // 1 · manda el móvil con la marca AJ.conj_manda54 (no el rol); el otro sigue si ve la marca en el paquete; sin marca, nada
+};
 var YA38b = [];   // lo que antes se hacía en el siguiente fotograma (colocar barras, desplazar al mes en curso): se hace antes de pintar
 function ya38b() { const L = YA38b.splice(0); for (const f of L) { try { f(); } catch (e) { console.error(e); } } }
-const VERSION = "Overa 2026.12.25-20";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
+const VERSION = "Overa 2026.12.25-21";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
 // Orden dentro de un mismo día (el banco solo manda la fecha): 1) la hora, si la hay; 2) en Revolut, su identificador,
 // que crece con el tiempo (comprobado: nunca contradice las fechas); 3) cuándo apareció al actualizar («visto»):
 // si refrescas y salen 2 nuevos, esos van por encima de los que ya estaban.
@@ -12124,7 +12127,11 @@ if (R53.conj53) {
 }
 
 // ================= r54 =================
-const esA54 = () => !!(HOGAR_EST24 && HOGAR_EST24.vinculado && HOGAR_EST24.rol === "A");
+// r54b · manda el móvil con la marca (AJ.conj_manda54, puesta a mano en uno solo); sigue el otro, si ve la marca en el paquete que le llega
+const manda54 = () => !!(AJ.conj_manda54 === true && HOGAR_EST24 && HOGAR_EST24.vinculado);
+const sigue54 = () => !!(AJ.conj_manda54 !== true && HOGAR_EST24 && HOGAR_EST24.vinculado && HOGAR20 && HOGAR20.manda54 === true);
+const esA54 = () => R54b.marca54 ? manda54() : !!(HOGAR_EST24 && HOGAR_EST24.vinculado && HOGAR_EST24.rol === "A");
+const nadie54 = () => R54b.marca54 && !manda54() && !sigue54();   // (sin marca en ninguno de los dos: no se sincroniza nada)
 const soloA54 = () => R54.soloA54 && !R54.dos54 && R53.conj53;
 const ob54 = (k) => { AJ[k] = AJ[k] && typeof AJ[k] === "object" && !Array.isArray(AJ[k]) ? AJ[k] : {}; return AJ[k]; };
 // ---- en A: el valor mandado (c54v) y la hora de cada decisión (c54t). La primera vez (c54_desde), todo con la hora de ahora; luego, lo que
@@ -12166,7 +12173,7 @@ function aplicaB54() {
 // B no puede cambiar nada de un movimiento de la conjunta: lo que se toque (ficha, selección, reglas…) se deshace al guardar
 let LOCK54 = null;
 const KL54 = ["categoria", "cambios", "mes_mov", "reparto", "cobro"];
-function foto54() { if (esA54() || !HOGAR20 || !(HOGAR20.c53 && HOGAR20.c53.e)) { LOCK54 = null; return; } LOCK54 = {};
+function foto54() { if (esA54() || nadie54() || !HOGAR20 || !(HOGAR20.c53 && HOGAR20.c53.e)) { LOCK54 = null; return; } LOCK54 = {};
   for (const m of MOVS) if (esConj27(m)) LOCK54[m.id] = KL54.map((k) => JSON.stringify(AJ[k] && AJ[k][m.id] !== undefined ? AJ[k][m.id] : null)); }
 function cierra54() { if (!LOCK54) return false; let ch = false;
   for (const m of MOVS) { if (!esConj27(m) || !(m.id in LOCK54)) continue; const f = LOCK54[m.id];
@@ -12175,9 +12182,9 @@ function cierra54() { if (!LOCK54) return false; let ch = false;
   return ch; }
 const conjB54 = (m) => soloA54() && !esA54() && !!LOCK54 && esConj27(m);
 if (soloA54()) {
-  { const a0 = aplica53; aplica53 = function () { if (!soloA54()) return a0.apply(this, arguments); return esA54() ? false : aplicaB54(); }; }
-  { const i0 = inyecta53; inyecta53 = function () { if (soloA54() && esA54()) return false; return i0.apply(this, arguments); }; }   // (A no recibe movimientos)
-  { const c0 = aplicaCo127; aplicaCo127 = function () { if (!soloA54()) return c0.apply(this, arguments); if (esA54()) return false;   // (A tampoco aplica las marcas de r27)
+  { const a0 = aplica53; aplica53 = function () { if (!soloA54()) return a0.apply(this, arguments); return esA54() || nadie54() ? false : aplicaB54(); }; }
+  { const i0 = inyecta53; inyecta53 = function () { if (soloA54() && (esA54() || nadie54())) return false; return i0.apply(this, arguments); }; }   // (A no recibe movimientos)
+  { const c0 = aplicaCo127; aplicaCo127 = function () { if (!soloA54() || nadie54()) return c0.apply(this, arguments); if (esA54()) return false;   // (A tampoco aplica las marcas de r27)
       // en B, de las marcas de r27 solo «reembolsable»: categoría, tipo y mes ya llegan de A (y la marca, por huella, iría a dos movimientos iguales)
       const x = HOGAR20, L = x && Array.isArray(x.marcas) ? x.marcas : null; if (!L) return c0.apply(this, arguments);
       x.marcas = L.filter((y) => Array.isArray(y) && y[1] === "reemb"); try { return c0.apply(this, arguments); } finally { x.marcas = L; } }; }
@@ -12192,7 +12199,7 @@ if (soloA54()) {
         h("div", {class: "ro54", style: "pointer-events:none"}, ...[out].flat(Infinity).filter(Boolean))]; }; }
   document.head.append(h("style", {}, `.ro54 .card{opacity:.55}`));   // (en B, la ficha de un movimiento de la conjunta: se ve, pero apagada)
   addEN36({"Los movimientos de la cuenta conjunta se gestionan desde el otro móvil del hogar.": "Joint account transactions are managed from the other phone in the household."});
-  { const t0 = totalesMios24; totalesMios24 = function () { const p = t0.apply(this, arguments); if (p && p.hv === 53) p.hv = 54; return p; }; }
+  { const t0 = totalesMios24; totalesMios24 = function () { const p = t0.apply(this, arguments); if (p && p.hv === 53) p.hv = 54; if (p && R54b.marca54 && manda54()) p.manda54 = true; return p; }; }
   if (MODO === "app") setTimeout(() => { try { foto54(); } catch (e) {} }, 0);
   // el paso único, al abrir en A (aunque aún no haya nada que mandar)
   if (MODO === "app") setTimeout(() => { try { if (esA54() && !AJ.c54_desde && sella54()) { guardar(); SUBIDO24 = ""; subirHogar24(true); } } catch (e) { console.error(e); } }, 1800);
