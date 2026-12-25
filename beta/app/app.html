@@ -826,7 +826,7 @@ var R45b = {
 };
 var YA38b = [];   // lo que antes se hacía en el siguiente fotograma (colocar barras, desplazar al mes en curso): se hace antes de pintar
 function ya38b() { const L = YA38b.splice(0); for (const f of L) { try { f(); } catch (e) { console.error(e); } } }
-const VERSION = "Overa 2026.12.25-5";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
+const VERSION = "Overa 2026.12.25-6";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
 // Orden dentro de un mismo día (el banco solo manda la fecha): 1) la hora, si la hay; 2) en Revolut, su identificador,
 // que crece con el tiempo (comprobado: nunca contradice las fechas); 3) cuándo apareció al actualizar («visto»):
 // si refrescas y salen 2 nuevos, esos van por encima de los que ya estaban.
@@ -9164,7 +9164,7 @@ function cuentas27(mm) {
 }
 const pasado27 = (a) => a.t > 0 && a.g > a.t;
 const est27 = (a) => !a.t ? "gris" : colorPct(a.g, a.t, a.cerrado ? null : ritmoDe(a.g, a.t, a.mm));
-const pill27 = (a) => h("span", {class: "pil " + est27(a)}, miles(Math.max(0, a.g) / Math.max(1, a.dia)) + (" " + MS + "/día") + (a.cerrado ? " de media" : ""));
+const pill27 = (a) => h("span", {class: "pil " + est27(a)}, miles(Math.max(0, a.g) / Math.max(1, a.dia)) + (" " + MS + "/día"));
 const lim27 = (a) => h("span", {class: "lim", style: "font-size:12px;color:var(--te);white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis;flex-shrink:1"}, a.t ? "límite " + miles(a.t / a.dias) + (" " + MS) : "sin límite");
 const verCta27 = (a) => verMes(a.n === "Personal" ? "Personal" : "Conjunta", (m2) => (m) => mesDe(m) === m2 && (a.total ? (esVariable(m) || clas(m) === "fijo") : esVariable(m)) && a.grp(m));
 const marca27 = (a) => !a.t || a.cerrado || pasado27(a) || (R29.marca9 && !(a.g / Math.max(1, a.dia) > a.t / a.dias)) ? null : h("div", {class: "tri", style: `left:calc(${(a.dia / a.dias * 100).toFixed(1)}% - 5px)`});
@@ -9208,7 +9208,7 @@ function bloque27(estilo, a) {
   // Barras: como hoy (la misma fila y la misma barra)
   return h("div", {class: "pr2", style: "cursor:pointer", onclick: () => verCta27(a)},
     h("div", {class: "pr2c"}, nom, pill27(a), a.cerrado ? null : lim27(a),
-      h("span", {class: "gs2", style: "flex:none"}, h("b", {style: pasado27(a) ? "color:var(--rojo)" : ""}, miles(a.g) + (enIngles() ? " " + MS : "")), a.t ? h("span", {}, " / " + miles(a.t) + (" " + MS)) : null)),
+      h("span", {class: "gs2", style: "flex:none"}, h("b", {style: pasado27(a) ? "color:var(--rojo)" : ""}, miles(a.g) + (enIngles() ? " " + MS : "")), enIngles() ? null : h("span", {}, " " + MS), a.t ? h("span", {}, " / " + miles(a.t) + (" " + MS)) : null)   /* r45d: € siempre detrás de la cifra */),
     a.t ? barra27(a) : null);
 }
 function cabMes27(mm, p) {
@@ -11322,7 +11322,7 @@ function cuentaHg39(mm) {
 }
 function bloqueHg39(estilo, a) {
   const est = !a.t ? "gris" : colorPct(a.g, a.t, a.cerrado ? null : ritmoDe(a.g, a.t, a.mm));
-  const pil = h("span", {class: "pil " + est}, miles(Math.max(0, a.g) / Math.max(1, a.dia)) + (" " + MS + "/día") + (a.cerrado ? " de media" : ""));
+  const pil = h("span", {class: "pil " + est}, miles(Math.max(0, a.g) / Math.max(1, a.dia)) + (" " + MS + "/día"));
   const lim = h("span", {class: "lim", style: "font-size:12px;color:var(--te);white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis;flex-shrink:1"}, a.t ? "media " + miles(a.t) + (" " + MS) : "sin media");
   const ir = () => { ponModo20("evolucion", "hogar"); tab = "evolucion"; pila = []; R8.tipo = "gastos"; AJ.evo_tipo = "gastos"; guardar(); anim = "funde"; pintar(); scrollTo(0, 0); };
   if (estilo !== "barras") { const b = bloque27(estilo, Object.assign({}, a, {t: 0})); b.onclick = ir; return b; }
@@ -11649,7 +11649,7 @@ function vMesHg44() {
   else { card.append(filaPar43({n: nomPar20(), g: pv == null ? null : Math.round(pv)}, T ? T.g : 0)); faltan = true; }
   if (T && base) { let t;
     if (!faltan && lims > 0) { t = bloque27("barras", Object.assign({}, base, {n: "Total", g: T.g, t: lims, grp: () => false})); t.onclick = null; t.style.cursor = "default"; }
-    else { t = bloqueHg39("barras", Object.assign({}, T, {n: "Total"})); const l = t.querySelector(".lim"); if (l) l.textContent = "sin el límite de " + nomPar20(); }
+    else { t = bloqueHg39("barras", Object.assign({}, T, {n: "Total", t: 0})); const l = t.querySelector(".lim"); if (l) l.textContent = lims > 0 ? "sin el límite de " + nomPar20() : "sin límite"; }   // r45d: sin presupuesto, en gris
     t.classList.add("tot43"); const n = t.querySelector(".nm"); if (n) n.textContent = "Total"; card.append(t); }
   return [capsulaRevision(mes), sec, card, h("div", {class: "xs mu", style: "margin:8px 16px 0;line-height:1.4"}, "Tú, la cuenta conjunta entera y el total de la otra persona del hogar. De lo personal de cada uno, solo el total y su límite. El límite total es la suma de los tres.")].filter(Boolean);
 }

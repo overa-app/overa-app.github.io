@@ -1,6 +1,6 @@
 {
- "version": "2026.12.25-5",
- "fecha": "2026-12-25T07:30:06.761Z",
+ "version": "2026.12.25-6",
+ "fecha": "2026-12-25T07:42:22.000Z",
  "lanzador_minimo": 1,
  "archivos": {
   "Gastos.js": {
@@ -16,8 +16,8 @@
    "caracteres": 39614
   },
   "app.html": {
-   "sha256": "62096f3f8a33641570548d75dea2cf08bf6c00c6007422d01c90eb88bf4fc791",
-   "caracteres": 1304547
+   "sha256": "b883460dd3a4365601a027df10c5ff5a58e042837eec56d7c178886ae0e33600",
+   "caracteres": 1304637
   },
   "Lanzador.js": {
    "sha256": "a7fd5f2889eebc5dbc14c874700f57c9990233e7a064cf86d8d56d3ed46b0c79",
