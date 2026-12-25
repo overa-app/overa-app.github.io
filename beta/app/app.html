@@ -846,9 +846,14 @@ var R50 = {
   toque50: true,      // 4 · Proyección: tocar un mes no mueve la gráfica (mismo desplazamiento)
   tit50: true,        // 5 · Proyección: arriba sin la palabra de la sub-pestaña («DICIEMBRE 2026 · AL ACABAR EL MES»; también en Saldo)
 };
+var R51 = {
+  refresco51: true,   // 1 · al acabar de actualizar: con los mismos datos no se vuelve a medir (nada se mueve); si cambian, se mide y todo pasa a su sitio en 0,3 s
+  sinNotas51: true,   // 2 · ningún texto debajo de las gráficas de Evolución (Yo y Hogar) ni de Proyección
+  barras51: true,     // 3 · Mes › Hogar: sin «solo el total»; barra en todas las filas (sin límite, su parte del total en el color de su serie; Total, llena en gris)
+};
 var YA38b = [];   // lo que antes se hacía en el siguiente fotograma (colocar barras, desplazar al mes en curso): se hace antes de pintar
 function ya38b() { const L = YA38b.splice(0); for (const f of L) { try { f(); } catch (e) { console.error(e); } } }
-const VERSION = "Overa 2026.12.25-16";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
+const VERSION = "Overa 2026.12.25-17";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
 // Orden dentro de un mismo día (el banco solo manda la fecha): 1) la hora, si la hay; 2) en Revolut, su identificador,
 // que crece con el tiempo (comprobado: nunca contradice las fechas); 3) cuándo apareció al actualizar («visto»):
 // si refrescas y salen 2 nuevos, esos van por encima de los que ya estaban.
@@ -7679,7 +7684,7 @@ function vistaAhorro8(cab0) {
   // (oculto por ahora con AHORRO_CUADRE = false: sin título ni «i»; el código de la página sigue en r21.js para retomarlo)
   if (AHORRO_CUADRE) card.prepend(h("div", {class: "evoCab"}, ...(cab0 || []), h("span", {style: "font-size:15px;font-weight:600"}, "Ahorro al mes"),
     h("button", {class: "ah21i", "aria-label": "Cómo cuadra con tu saldo", onclick: () => abrir({t: "ahorrocuadre"}), html: '<svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="10" cy="10" r="8.3"/><path d="M10 9v5" stroke-linecap="round"/><circle cx="10" cy="6.2" r=".9" fill="currentColor" stroke="none"/></svg>'})));
-  return [card, h("div", {class: "xs mu", style: "margin:6px 6px 0"}, R35.pct35 ? "Ingresos − gastos. Arriba, el % que te quedó." : "Ingresos − gastos. Debajo, el % que te quedó.")];
+  return [card, R51.sinNotas51 ? null : h("div", {class: "xs mu", style: "margin:6px 6px 0"}, R35.pct35 ? "Ingresos − gastos. Arriba, el % que te quedó." : "Ingresos − gastos. Debajo, el % que te quedó.")];
 }
 function vistaSaldo8(cab0) {
   const ms = meses8(), por = R8.verS, S = {}, neg = {};   // r9 B-6: si hacia atrás una cuenta saldría negativa, se dice (antes desaparecía sin más)
@@ -7688,7 +7693,7 @@ function vistaSaldo8(cab0) {
   const cab = [...(cab0 || []), h("span", {class: "mu", style: "font-size:13px"}, "Ver por"), menuR7({cuenta: "Cuenta", banco: "Banco", total: "Total"}[por], [["cuenta", "Cuenta"], ["banco", "Banco"], ["total", "Total"]], por, (v) => { R8.verS = v; AJ.evo_ver_saldo = v; guardar(); })];
   const sinSaldo = Object.values(CUENTAS).filter((c) => !c.saldo).map(nomCta8);
   if (!Object.keys(S).length) return [h("div", {class: "card", style: "padding:14px;margin-top:12px;color:var(--te)"}, "Tu banco no da el saldo.")];
-  return [grafR7({id: "saldo" + por, escala25: "yo", escalaSaldo25: true, meses: ms, series: Object.values(S), cab, otros: "Otras"}), h("div", {class: "xs mu", style: "margin:6px 6px 0"}, (HAY_CONJ ? "Saldo a fin de mes; de la conjunta, tu mitad." : "Saldo a fin de mes.")   /* r10a · H-7 */),
+  return [grafR7({id: "saldo" + por, escala25: "yo", escalaSaldo25: true, meses: ms, series: Object.values(S), cab, otros: "Otras"}), R51.sinNotas51 ? null : h("div", {class: "xs mu", style: "margin:6px 6px 0"}, (HAY_CONJ ? "Saldo a fin de mes; de la conjunta, tu mitad." : "Saldo a fin de mes.")   /* r10a · H-7 */),
     sinSaldo.length ? h("div", {class: "xs mu", style: "margin:4px 6px 0"}, "Sin saldo de: " + sinSaldo.join(", ")) : null,
     /* r21 · sin la nota «… saldría en negativo» (era para revisar nosotros): esa cuenta cuenta 0 */];
 }
@@ -8255,7 +8260,7 @@ function saldosHogar20() {
 }
 const sumaMes20 = (series, mm) => series.reduce((a, s) => a + (s.vals[mm] || 0), 0);
 // ---- notas discretas: datos de ejemplo y meses que la pareja aún no ha compartido
-const nota20 = (t) => h("div", {class: "xs mu", style: "margin:6px 6px 0"}, t);
+const nota20 = (t) => R51.sinNotas51 ? null : h("div", {class: "xs mu", style: "margin:6px 6px 0"}, t);
 function notasPar20(falta) {
   const out = [];
   if (falta && falta.length) out.push(nota20(R28.sinNombres ? "Aún faltan los totales del hogar de " + falta.map((mm) => nomMes(mm).toLowerCase()).join(", ") : nomPar20() + " aún no ha compartido " + falta.map((mm) => nomMes(mm).toLowerCase()).join(", ")));
@@ -11608,7 +11613,7 @@ function filaPar43(a, total) {
   const w = total > 0 && a.g != null ? Math.min(100, Math.max(0, a.g) / total * 100) : 0;
   return h("div", {class: "pr2", style: "cursor:default"},
     h("div", {class: "pr2c"}, h("span", {class: "nm"}, a.n), (a.g == null ? null : h("span", {class: "pil gris"}, miles(Math.max(0, a.g) / Math.max(1, mes !== MES_HOY ? diasMes(mes) : hoy.getDate())) + (" " + MS + "/día"))),   // r47b: €/día de la otra persona (su total entre los días)
-      h("span", {class: "lim", style: "font-size:12px;color:var(--te);white-space:nowrap;flex-shrink:1;min-width:0;overflow:hidden;text-overflow:ellipsis"}, "solo el total"),
+      R51.barras51 ? null : h("span", {class: "lim", style: "font-size:12px;color:var(--te);white-space:nowrap;flex-shrink:1;min-width:0;overflow:hidden;text-overflow:ellipsis"}, "solo el total"),
       h("span", {class: "gs2", style: "flex:none"}, h("b", {}, a.g == null ? "–" : miles(a.g)), enIngles() ? null : h("span", {}, " " + MS))),
     h("div", {class: "pbw"}, h("div", {class: "pb2"}, h("div", {style: `width:${w}%;background:${COL20().par}`}))));
 }
@@ -11940,6 +11945,73 @@ if (R50.anual50) {
   { const d0 = def38; def38 = function (d) { return d0(d && typeof d === "object" ? Object.assign({}, d, anual50(d.desde)) : d); }; }
 }
 Object.assign(EN, {"Ingresos − gastos. Arriba, el % que te quedó.": "Income − spending. Above, the % you kept.", "Ingresos − gastos. Debajo, el % que te quedó.": "Income − spending. Below, the % you kept.", "Saldo a fin de mes; de la conjunta, tu mitad.": "Balance at month end; of the joint account, your half.", "Saldo a fin de mes.": "Balance at month end.", "La conjunta entera; de cada uno, solo su total.": "The whole joint account; from each person, only their total.", "Lo que metéis en la conjunta no cuenta.": "What you each put into the joint account doesn't count.", "Ingresos − gastos del hogar. Arriba, el % que os quedó.": "Household income − spending. Above, the % you kept.", "Ingresos − gastos del hogar. Debajo, el % que os quedó.": "Household income − spending. Below, the % you kept.", "Saldo del hogar a fin de mes.": "Household balance at month end."});   // r50b: notas de Evolución más cortas
+
+// ================= r51 =================
+// ---- 1 · al acabar de actualizar (nuevosDatos) o al llegar lo de la otra persona (hogarNuevo24): antes se borraban todas las medidas de
+// Evolución y se volvía a medir; si las guardadas eran de otra vez (al abrir se usan las de la sesión anterior), la gráfica saltaba aunque
+// los datos fueran los mismos. Ahora: si lo que se enseña no ha cambiado, no se mide nada (0 px); si ha cambiado, se mide y lo que cambia
+// de sitio o de alto (el hueco de arriba, la zona de barras, el borde de la tarjeta) pasa a su sitio nuevo en 0,3 s, con la curva de siempre
+function firma51() {
+  const sin = (k, v) => k === "ts" || k === "leido" || k === "visto" ? undefined : v;
+  let hg = ""; try { hg = JSON.stringify(HOGAR20 || null, sin); } catch (e) {}
+  return JSON.stringify([MOVS.map((m) => [m.id, m.eur, m.importe, m.fecha, m.mes, m.cat, m.signo]), Object.values(CUENTAS).map((c) => [c.id, c.saldo && c.saldo.importe]), hg]);
+}
+const SEL51 = "#vista .card.g7 .t8hueco, #vista .card.g7 .g7cols, #vista .card.g7 .g8cols";
+function suave51(antes, cardH) {
+  const els = [...document.querySelectorAll(SEL51)]; if (els.length !== antes.length) return;
+  const c = document.querySelector("#vista .card.g7"), cur = "cubic-bezier(.32,.72,0,1)", nuevos = els.map((e) => e.getBoundingClientRect().height);
+  const mueve = els.map((e, i) => Math.abs(nuevos[i] - antes[i]) > 0.25);
+  if (!mueve.some(Boolean) && (!c || cardH == null || Math.abs(c.getBoundingClientRect().height - cardH) <= 0.25)) return;
+  els.forEach((e, i) => { if (!mueve[i]) return; e.style.transition = "none"; e.style.height = antes[i] + "px"; });
+  void document.body.offsetHeight;
+  els.forEach((e, i) => { if (!mueve[i]) return; e.style.transition = "height .3s " + cur; e.style.height = nuevos[i] + "px"; });
+  setTimeout(() => els.forEach((e, i) => { if (!mueve[i] || !e.isConnected) return; e.style.transition = ""; if (!e.classList.contains("t8hueco")) e.style.height = ""; }), 340);
+}
+const QUE51 = {mide: false};   // (con datos nuevos tampoco se vuelve a medir: las barras cambian de alto con su transición y lo demás se queda)
+if (R51.refresco51) {
+  let F51 = null; const r0 = remide30;
+  remide30 = function () { F51 = firma51(); };   // (se apunta cómo estaban los datos; se decide al acabar)
+  const tras51 = (f0) => function () {
+    const fotos = [...document.querySelectorAll(SEL51)].map((e) => e.getBoundingClientRect().height), c = document.querySelector("#vista .card.g7"), cardH = c ? c.getBoundingClientRect().height : null;
+    const r = f0.apply(this, arguments);
+    try { if (F51 != null) { const a = F51; F51 = null;
+        if (firma51() !== a && QUE51.mide) { r0(); const y = scrollY; sinAnim = true; anim = null; pintar(); scrollTo(0, y); suave51(fotos, cardH); } } } catch (e) { console.error(e); }
+    return r; };
+  nuevosDatos = tras51(nuevosDatos); window.nuevosDatos = nuevosDatos;
+  if (typeof hogarNuevo24 === "function") { hogarNuevo24 = tras51(hogarNuevo24); window.hogarNuevo24 = hogarNuevo24; }
+}
+// las barras que cambian de alto se emparejan por mes y serie (no por orden): si aparece o se va un trozo, los demás siguen con su transición
+// y el nuevo crece desde 0
+if (R51.refresco51) {
+  const clave51 = (e, n) => [e.classList[0], e.dataset.mm || "", e.dataset.k || "", n].join("|");
+  const claves51 = (els) => { const c = {}; return els.map((e) => { const b = [e.classList[0], e.dataset.mm || "", e.dataset.k || ""].join("|"); c[b] = (c[b] || 0) + 1; return clave51(e, c[b]); }); };
+  fotoBarras38b = function () { const els = [...document.querySelectorAll(SEL38b)], ks = claves51(els), m = {}; els.forEach((e, i) => { m[ks[i]] = [e.style.height, e.style.bottom]; }); return {k: claveVista38b(), m}; };
+  flip38b = function (f) {
+    if (!f || !f.m || f.k !== claveVista38b()) return; const els = [...document.querySelectorAll(SEL38b)], ks = claves51(els);
+    const nuevos = els.map((e) => [e.style.height, e.style.bottom]), ant = ks.map((k, i) => f.m[k] || ["0px", nuevos[i][1]]);
+    const cambia = els.map((e, i) => ant[i][0] !== nuevos[i][0] || ant[i][1] !== nuevos[i][1]); if (!cambia.some(Boolean)) return;
+    els.forEach((e, i) => { if (!cambia[i]) return; e.style.transition = "none"; e.style.height = ant[i][0]; e.style.bottom = ant[i][1]; });
+    void document.body.offsetHeight;
+    els.forEach((e, i) => { if (!cambia[i]) return; e.style.transition = "height .3s cubic-bezier(.32,.72,0,1),bottom .3s cubic-bezier(.32,.72,0,1)"; e.style.height = nuevos[i][0]; e.style.bottom = nuevos[i][1]; });
+    setTimeout(() => els.forEach((e) => { if (e.isConnected) e.style.transition = ""; }), 360); };
+}
+// ---- 3 · Mes › Hogar: todas las filas con barra. Sin límite, la barra es su parte del total del mes en el color de su serie en Hogar
+// (Tú, Conjunta, la otra persona), sin color de estado; el Total sin límite, llena en gris. Con límite, la de siempre
+if (R51.barras51 && R43.mesHg43) {
+  const v0 = vMesHg43; vMesHg43 = function () { const out = v0.apply(this, arguments);
+    try { const card = out.find((x) => x && x.classList && x.classList.contains("hg43")); if (!card) return out;
+      const mm = mes, total = opcW7().mide === "total", cs = cuentas27(mm), per = cs.find((a) => a.n === "Personal"), con = cs.find((a) => a.n !== "Personal");
+      const T = cuentaHg39(mm), tot = T ? T.g : 0, pv = parVal20(mm, total ? "gastos" : "variables"), C = COL20(), o = temaOscuro();
+      const val = {"Tú": per ? per.g : 0, "Conjunta": con ? con.g * 2 : 0}; val[nomPar20()] = pv || 0;
+      const col = {"Tú": C.yo, "Conjunta": LAV27()}; col[nomPar20()] = C.par;
+      for (const f of card.querySelectorAll(":scope > .pr2")) { if (f.querySelector(".pbw")) continue;
+        const n = (f.querySelector(".nm") || {}).textContent || "", esT = f.classList.contains("tot43");
+        if (!esT) { const l = f.querySelector(".lim"); if (l && /^sin límite$/.test(l.textContent.trim())) l.remove(); }   // (como en los meses cerrados: la barra de su color ya dice que no tiene límite)
+        const w = esT ? 100 : tot > 0 ? Math.min(100, Math.max(0, val[n] || 0) / tot * 100) : 0, c = esT ? (o ? "#48484A" : "#C7C7CC") : col[n] || "#AEAEB2";
+        f.append(h("div", {class: "pbw"}, h("div", {class: "pb2"}, h("div", {style: `width:${w.toFixed(2)}%;background:${c}`})))); }
+    } catch (e) { console.error(e); }
+    return out; };
+}
 //FIN-R7-JS
 if (ONB) BIENVENIDA.iniciar(); else { if (window.ONB_EVENTO) inicioBancoAj(); pintar(); }
 </script>
