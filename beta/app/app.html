@@ -835,9 +835,13 @@ var R47 = {
 var R48 = {
   subHg48: true,      // 1 · Hogar: bajo el título, «Actualizado…» como en Yo (la hora más antigua: tus bancos o lo último recibido de la otra persona)
 };
+var R49 = {
+  avYo49: true,       // 1 · avatar: en Yo solo tu círculo (en el sitio del de la derecha); en Hogar los dos; el segundo aparece y se va en 0,25 s
+  dos49: true,        // 2 · Hogar: si lo de la otra persona es más de 1 h más antiguo que lo tuyo, «Actualizado ahora · <nombre>, hace 1 día» (una línea)
+};
 var YA38b = [];   // lo que antes se hacía en el siguiente fotograma (colocar barras, desplazar al mes en curso): se hace antes de pintar
 function ya38b() { const L = YA38b.splice(0); for (const f of L) { try { f(); } catch (e) { console.error(e); } } }
-const VERSION = "Overa 2026.12.25-13";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
+const VERSION = "Overa 2026.12.25-14";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
 // Orden dentro de un mismo día (el banco solo manda la fecha): 1) la hora, si la hay; 2) en Revolut, su identificador,
 // que crece con el tiempo (comprobado: nunca contradice las fechas); 3) cuándo apareció al actualizar («visto»):
 // si refrescas y salen 2 nuevos, esos van por encima de los que ya estaban.
@@ -5424,7 +5428,7 @@ function construye() {
   const mal = false;
   const sync = h("div", {class: "sync"},
     h("span", {id: "hace", style: mal ? "color:var(--ambar)" : "", onclick: (e) => { const el = e.currentTarget; if (R27.diagVer && el.dataset.v27 && !DEMO) { delete el.dataset.v27; DIAG23 = null; abrir({t: "diag23"}); return; }
-      ponT(el, "Versión " + VERSION); el.dataset.v27 = "1"; setTimeout(() => { delete el.dataset.v27; ponT(el, textoHace()); }, 2000); }}, textoHace()),
+      ponT(el, "Versión " + VERSION); el.dataset.v27 = "1"; setTimeout(() => { delete el.dataset.v27; if (R49.dos49) pon49(el); else ponT(el, textoHace()); }, 2000); }}, textoHace()),
     DEMO ? h("span", {class: "demo-salir"}, "·", h("button", {class: "link", style: "font-size:12px;padding:0;margin-left:5px", onclick: salirDemo}, "Salir")) : null,
     actualizandoYa ? h("span", {class: "ptr-mini", html: RUEDA(13)}) : null);
   let cuerpo, cabN, atrasTxt = null, atrasFn = null, titulo = "", sub = "";
@@ -11808,6 +11812,56 @@ EN_RE.push([/^en miles de (.)$/, "in thousands of $1"]);
     }
     return th0(); }; }
 { const s0 = syncHogar27; syncHogar27 = function (sync) { return R48.subHg48 ? sync : s0(sync); }; }
+
+// ================= r49 =================
+// El avatar de arriba: en Yo un solo círculo, el tuyo, pegado a la derecha (mismo borde y altura); en Hogar, el tuyo y el de la otra persona.
+// El segundo círculo no se quita del DOM: se pliega (ancho 0, transparente), así al cambiar Yo↔Hogar entra o sale en 0,25 s sin saltos
+const hg49 = () => tabHogar20() && modo20() === "hogar";
+let AV49 = null;   // cómo estaba el avatar la última vez que se pintó (para animar el cambio)
+if (R49.avYo49) {
+  { const a1 = avatares20; avatares20 = function (px) { const r = a1.apply(this, arguments);
+      if (!R45.avatar45 || !hogarHay20() || !r || r.children.length < 2) return r;
+      const par = r.children[1]; par.classList.add("p49"); par.style.setProperty("--ml49", par.style.marginLeft || "0px"); par.style.marginLeft = "";
+      if (!hg49()) par.classList.add("fuera49");
+      return r; }; }
+  { const p0 = pintar; pintar = function () { const r = p0.apply(this, arguments);
+      try { const p = document.querySelector("#cab .av45s .p49"), ahora = hg49();
+        if (p && AV49 !== null && AV49 !== ahora && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          p.classList.add("sin49"); p.classList.toggle("fuera49", !ahora ? false : true); void p.offsetWidth;
+          p.classList.remove("sin49"); p.classList.toggle("fuera49", !ahora); }
+        if (p) AV49 = ahora; } catch (e) { console.error(e); }
+      return r; }; }
+  document.head.append(h("style", {}, `.av20.p49{margin-left:var(--ml49);transition:width .25s ease,margin-left .25s ease,opacity .25s ease,box-shadow .25s ease}
+.av20.p49.fuera49{width:0!important;margin-left:0;opacity:0;box-shadow:none;overflow:hidden}
+.av20.p49.sin49{transition:none}`));
+}
+
+// Hogar: si el paquete de la otra persona es más de 1 h más antiguo que tu última actualización, se dicen las dos horas en una línea:
+// «Actualizado ahora · <nombre>, hace 1 día». Si no cabe, se recorta con «…» el principio de la segunda parte (la hora se ve siempre)
+const SEP49 = " · ";
+{ const th1 = textoHace0; textoHace0 = function () {
+    if (R49.dos49 && !DEMO && !actualizandoYa && enHogar20()) {
+      const ts = HOGAR20.ts || HOGAR20.leido, a = D.actualizado ? new Date(D.actualizado).getTime() : NaN;
+      if (ts && !isNaN(a) && ts < a - 36e5) {
+        const g48 = R48.subHg48; R48.subHg48 = false; let tuyo, suyo;
+        try { tuyo = th1(); const g = D.actualizado; D.actualizado = new Date(ts).toISOString(); try { suyo = th1(); } finally { D.actualizado = g; } } finally { R48.subHg48 = g48; }
+        if (tuyo && suyo) return tuyo + SEP49 + nomPar20() + ", " + suyo.replace(/^Actualizado /, "");
+      }
+    }
+    return th1(); }; }
+EN_RE.unshift([/^(Actualizado .+?) · (.+), (ahora|hace .+)$/, (m, a, n, b) => trad0(a) + SEP49 + n + ", " + trad0("Actualizado " + b).replace(/^Updated /, "")]);
+function pon49(el) {
+  const s = textoHace(), t = enEN() ? trad(s) : s, i = t.indexOf(SEP49);
+  if (!R49.dos49 || i < 0 || DEMO || !enHogar20()) { ponT(el, s); el.classList.remove("d49"); return; }
+  el.classList.add("d49"); el.replaceChildren(h("span", {class: "a49"}, txtYa(t.slice(0, i) + SEP49)), h("span", {class: "b49"}, h("bdi", {dir: "ltr"}, txtYa(t.slice(i + SEP49.length)))));
+}
+if (R49.dos49) {
+  { const p1 = pintar; pintar = function () { const r = p1.apply(this, arguments);
+      try { const e = document.querySelector("#cab #hace"); if (e && !e.dataset.v27 && enHogar20()) pon49(e); } catch (x) { console.error(x); }
+      return r; }; }
+  document.head.append(h("style", {}, `#hace.d49{display:flex;min-width:0;white-space:nowrap;overflow:hidden}.sync:has(#hace.d49){min-width:0;overflow:hidden}
+#hace.d49 .a49{flex:none;white-space:pre}#hace.d49 .b49{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;text-align:left}`));
+}
 //FIN-R7-JS
 if (ONB) BIENVENIDA.iniciar(); else { if (window.ONB_EVENTO) inicioBancoAj(); pintar(); }
 </script>
