@@ -821,9 +821,12 @@ var R45 = {
   limpio45: true,     // 6 · Proyección: sin el párrafo gris de debajo de los botones; «Previstos» y «Fijar un objetivo» sin subtítulo (el número de objetivos, a la derecha en gris); Ahorro sin «Meses en negativo»
   impuestos45: true,  // 4 · Q8: categoría «Impuestos» (Hacienda, Seguridad Social, IBI, IVTM, tasas municipales, HMRC, Council Tax…); gestoría y asesoría → Facturas; las multas siguen en Otros
 };
+var R45b = {
+  hueco45b: true,     // 1 · Proyección: sin la fila vacía bajo «Previsto …» (el relleno iguala a una fila; misma altura en las cuatro sub-pestañas)
+};
 var YA38b = [];   // lo que antes se hacía en el siguiente fotograma (colocar barras, desplazar al mes en curso): se hace antes de pintar
 function ya38b() { const L = YA38b.splice(0); for (const f of L) { try { f(); } catch (e) { console.error(e); } } }
-const VERSION = "Overa 2026.12.25-4";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
+const VERSION = "Overa 2026.12.25-5";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
 // Orden dentro de un mismo día (el banco solo manda la fecha): 1) la hora, si la hay; 2) en Revolut, su identificador,
 // que crece con el tiempo (comprobado: nunca contradice las fechas); 3) cuándo apareció al actualizar («visto»):
 // si refrescas y salen 2 nuevos, esos van por encima de los que ya estaban.
@@ -4917,7 +4920,7 @@ function grafProy(V, filas, ini, ya, hg) {
         G39 ? h("span", {style: "display:inline-flex;align-items:center;gap:5px"}, h("span", {class: "lm38b", html: muestraObj39()}), R40.r1a ? leyObj40(G39) : "Objetivo") : null),   // r12 · LE-4
       h("div", {style: "margin:0 -14px;border-top:.5px solid var(--li)"}, pie.map((x) => { x.style.padding = "0 14px"; return x; }),
         // r38b: tantas filas como la sub-pestaña que más tiene (las que faltan, en blanco): la tarjeta mide lo mismo en todas
-        ...(R38b.sinSalto ? Array.from({length: Math.max(0, Math.max(2, 1 + (R37.split37 && !R44b.i3 && !hg ? 2 : 0)) - pie.length)}, () => { const f = fl("·", ""); f.style.padding = "0 14px"; f.style.visibility = "hidden"; f.setAttribute("aria-hidden", "true"); return f; }) : [])));
+        ...(R38b.sinSalto ? Array.from({length: Math.max(0, Math.max(R45b.hueco45b && R45.limpio45 && R44b.i3 ? 1 : 2, 1 + (R37.split37 && !R44b.i3 && !hg ? 2 : 0)) - pie.length)}, () => { const f = fl("·", ""); f.style.padding = "0 14px"; f.style.visibility = "hidden"; f.setAttribute("aria-hidden", "true"); return f; }) : [])));
     if (G39) { const nb = caja.children[2]; nb.style.position = "relative"; nb.append(resumenObj39(G39)); if (R40.p2) YA38b.push(() => ajustaRes40(nb)); }   // r39 · resumen 1
     if (R40.p2) { const tt = caja.children[1]; YA38b.push(() => ajustaTit40(tt)); }
     if (M28) { const n = notaObj28(M28); if (n) { n.style.margin = "0 0 10px"; caja.insertBefore(n, caja.lastChild); } }   // r28 · 51: la nota del objetivo, dentro de la tarjeta, sobre las cifras
