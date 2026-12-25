@@ -7,11 +7,20 @@
 // guarda). Sin red, o si algo falla, sigue con la última versión buena sin decir nada. Solo la primera vez espera a bajarla.
 // Nunca toca tus datos: solo escribe en la carpeta «OveraApp» (código); tus movimientos, ajustes y claves siguen en «Overa» y en el llavero.
 // Para el widget: añade un widget de Scriptable y elige el script «Overa» (el widget usa la versión instalada: no baja nada).
-const LANZADOR = 2;
+// LOCAL (r32): lo propio de esta instalación, si es distinta de la normal. En la web va vacío (null); cuando la app cambia el lanzador por uno
+// nuevo, este bloque se conserva. Campos: codigo (carpeta del código, «OveraApp» si no), canal («estable» o «beta») e inst (lo que cambia
+// de la instancia: nombre del script, carpeta de datos, llavero, fichero del widget, prefijo de las conexiones…)
+// >>> LOCAL
+const LOCAL = null;
+// <<< LOCAL
+const LANZADOR = 4;
 const T0 = Date.now();
-const BASE = "https://overa-app.github.io/app/";
 const fm = FileManager.iCloud(), raiz = fm.documentsDirectory(), j = (...p) => p.reduce((a, b) => fm.joinPath(a, b));
-const APP = j(raiz, "OveraApp"), ACT = j(APP, "actual"), ANT = j(APP, "anterior"), NUEVO = j(APP, "nuevo"), MALA = j(APP, "descartada"), EST = j(APP, "estado.json");
+const CODIGO = LOCAL && /^[A-Za-z0-9 _-]+$/.test(LOCAL.codigo || "") ? LOCAL.codigo : "OveraApp";
+// canal: «beta» recibe cada versión antes que nadie; si no, el estable. (OveraApp/canal.txt, si existe, manda: para cambiarlo sin tocar el script)
+const CANAL = (() => { let c = LOCAL && LOCAL.canal; try { const f = j(raiz, CODIGO, "canal.txt"); if (fm.fileExists(f)) c = fm.readString(f).trim(); } catch (e) {} return c === "beta" ? "beta" : "estable"; })();
+const BASE = "https://overa-app.github.io/" + (CANAL === "beta" ? "beta/" : "") + "app/";
+const APP = j(raiz, CODIGO), ACT = j(APP, "actual"), ANT = j(APP, "anterior"), NUEVO = j(APP, "nuevo"), MALA = j(APP, "descartada"), EST = j(APP, "estado.json");
 const GL = (() => { try { return globalThis; } catch (e) { return {}; } })(), PRUEBA = GL.__overa_prueba || null;   // PRUEBA: solo comprobar que este lanzador carga (no abre nada)
 const enWidget = !!config.runsInWidget, vuelta = !!(args.queryParameters && Object.keys(args.queryParameters).length);
 const AF = Object.getPrototypeOf(async function () {}).constructor;
@@ -51,7 +60,7 @@ async function version(dir) { const v = await leerJSON(j(dir, "version.json"), n
 const espera = (ms) => new Promise((ok) => { try { Timer.schedule(ms, false, ok); } catch (e) { setTimeout(ok, ms); } });
 
 // ---- estado (solo se escribe si cambia: cada escritura es una subida a iCloud)
-let EST_TXT = null;
+let EST_TXT = null, EST_OBJ = null;
 function guardaEst(est) { try { const t = JSON.stringify(est); if (t === EST_TXT) return; fm.writeString(EST, t); EST_TXT = t; } catch (e) {} }
 
 // ---- bajar una versión nueva: todo o nada, a la carpeta «nuevo». No cambia la que está en uso: queda lista para la próxima vez
@@ -96,7 +105,15 @@ async function vueltaAtras(est, motivo, mala = true) {
 }
 // ejecuta Gastos.js (la app) o Presupuesto.js (el widget) de la versión actual, con el texto ya leído al comprobarla
 let ARRANCADA = false, MIRAR = null;
-function ejecutar(v) { const src = v.textos[enWidget ? "Presupuesto.js" : "Gastos.js"]; if (src == null) throw new Error("falta el código");
+function ejecutar(v) { let src = v.textos[enWidget ? "Presupuesto.js" : "Gastos.js"]; if (src == null) throw new Error("falta el código");
+  // r32 · lo propio de esta instalación (bloque LOCAL) y los ajustes del canal (lo último que se leyó de canal.json)
+  const inst = LOCAL && LOCAL.inst ? Object.assign({}, LOCAL.inst, {modulo: CODIGO + "/actual/Banco"}) : null;
+  const canal = EST_OBJ && EST_OBJ.canal_cfg && typeof EST_OBJ.canal_cfg === "object" ? EST_OBJ.canal_cfg : {};
+  GL.__overa_inst = inst; GL.__overa_canal = canal;
+  // r32c · y además, escrito en el propio texto que se ejecuta (su bloque INSTANCIA): no depende de que el código vea globalThis. El código se lo
+  // pasa a Banco.js de forma explícita (Banco.fijarInstancia), porque importModule no comparte nada con quien lo llama
+  if (inst) { const RI = /\/\/ >>> INSTANCIA\n[^\n]*\n\/\/ <<< INSTANCIA/; if (!RI.test(src)) throw new Error("el código no trae el bloque INSTANCIA");
+    src = src.replace(RI, () => "// >>> INSTANCIA\nconst INST = " + JSON.stringify(inst) + "; const INST_CANAL = " + JSON.stringify(canal) + ";\n// <<< INSTANCIA"); }
   // para la app: desde cuándo se cuenta el arranque, la versión y el app.html ya leído (no se lee dos veces)
   if (!enWidget) GL.__overa_crono = {t0: T0, lanzador: LANZADOR, v: String(v.version || ""), html: v.textos["app.html"] || null, red: null, alVerse: () => { if (MIRAR) MIRAR(); }};
   ARRANCADA = true; return new AF(src)(); }
@@ -106,6 +123,7 @@ async function principal() {
   if (!existe(APP)) fm.createDirectory(APP, true);
   EST_TXT = await leerTexto(EST);
   let est = {}; try { est = EST_TXT ? JSON.parse(EST_TXT) : {}; } catch (e) {}
+  EST_OBJ = est;
   if (PRUEBA) { PRUEBA.ok = LANZADOR; PRUEBA.actual = !!(await version(ACT)); return; }   // solo comprobar que carga y que ve la versión instalada
   // en la vuelta del banco no se cambia nada (la app está a mitad de conectar); el widget usa la versión que hay
   const quieta = vuelta || enWidget;
@@ -124,6 +142,7 @@ async function principal() {
   // con la app ya a la vista (ella avisa; si no, a los 4 s): ¿hay versión nueva? Se baja y se comprueba sin molestar, y se pondrá la
   // próxima vez que abras. Nunca antes de que se vea la app, y nunca se cambia la versión que está en uso
   MIRAR = () => { if (mirada || acabada || fallo || quieta) return; mirada = true; const t = Date.now();
+    bajar(BASE + "canal.json?t=" + Date.now(), 8).then((t) => { const c = JSON.parse(t); if (c && typeof c === "object" && JSON.stringify(c) !== JSON.stringify(est.canal_cfg || null)) { est.canal_cfg = c; guardaEst(est); } }).catch(() => {});
     bajarNueva(est, v).catch((e) => { est.ultimoFallo = String(e && e.message || e).slice(0, 200); try { borrar(NUEVO); } catch (e2) {} guardaEst(est); })
       .then(() => { try { if (GL.__overa_crono) GL.__overa_crono.red = Date.now() - t; } catch (e) {} }); };
   const corre = Promise.resolve().then(() => ejecutar(v)).then(() => { acabada = true; }, (e) => { acabada = true; fallo = e; });

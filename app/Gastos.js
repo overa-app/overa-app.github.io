@@ -17,13 +17,16 @@
 // INSTANCIA: «Gastos» (la de verdad) o «Gastos Prueba» (copia aislada: otra carpeta, otro llavero, otro widget).
 // prueba/generar.js cambia SOLO este bloque (es el mismo en Gastos.js, Banco.js y Presupuesto.js). No lo edites a mano.
 // >>> INSTANCIA
-const INST = {nombre: "Overa", carpeta: "Overa", modulo: "OveraApp/actual/Banco", widgetScript: "Overa", llavero: "overa_clave", widget: "Overa/presupuesto.json", slug: "overa", prueba: false};
+const INST = Object.assign({nombre: "Overa", carpeta: "Overa", modulo: "OveraApp/actual/Banco", widgetScript: "Overa", llavero: "overa_clave", widget: "Overa/presupuesto.json", slug: "overa", prueba: false}, (() => { try { const x = globalThis.__overa_inst; return x && typeof x === "object" ? x : {}; } catch (e) { return {}; } })());
 // <<< INSTANCIA
 
 const fm = FileManager.iCloud();
 const raiz = fm.documentsDirectory();
 const dir = fm.joinPath(raiz, INST.carpeta);
-const rutaHtml = fm.joinPath(raiz, "OveraApp/actual/app.html");   // Overa: el código va aparte de tus datos
+// r32 · CANAL32: con el código en su propia carpeta (instancias que se actualizan solas: INST.modulo «XApp/actual/Banco»), app.html está ahí
+const CANAL32 = true;
+const COD32 = INST.modulo.indexOf("/") >= 0 ? INST.modulo.slice(0, INST.modulo.lastIndexOf("/")) : null;
+const rutaHtml = CANAL32 && COD32 ? fm.joinPath(raiz, COD32 + "/app.html") : fm.joinPath(dir, "app.html");
 // r26b · cronómetro: cuánto tarda cada paso al abrir, para «Enviar diagnóstico» (solo la hora, milisegundos y recuentos: ni nombres,
 // ni importes, ni cuentas). Se guarda en el iPhone, fuera de iCloud, las últimas 20 veces. Si algo de esto falla, la app abre igual.
 const CRONO = (() => {
@@ -81,6 +84,8 @@ let PRIMERA = null;
 try { PRIMERA = bajar([fm.joinPath(raiz, INST.modulo + ".js"), rutaHtml, ...rutasDatos()]); await PRIMERA; } catch (e) {}
 CRONO.paso("ic");
 const Banco = importModule(INST.modulo);
+// r32b · el módulo no ve lo que puso el lanzador (importModule no comparte globalThis): se le pasa la instancia
+try { if (Banco.fijarInstancia) Banco.fijarInstancia(INST, typeof INST_CANAL === "object" ? INST_CANAL : null); } catch (e) {}
 const esMovs = (r) => /(^|\/)movimientos\.json$/.test(r);
 
 async function leer(nombre, defecto) {
@@ -166,9 +171,13 @@ async function ponerLanzador() {
     const cod = fm.joinPath(raiz, INST.modulo.slice(0, INST.modulo.lastIndexOf("/"))), rN = fm.joinPath(cod, "Lanzador.js"), rV = fm.joinPath(cod, "version.json");
     if (!fm.fileExists(rN) || !fm.fileExists(rV)) return;
     const a = (JSON.parse(fm.readString(rV)).archivos || {})["Lanzador.js"]; if (!a) return;
-    const nuevo = fm.readString(rN); if (nuevo.length !== a.caracteres || Banco.hex(Banco.sha256(Banco.utf8(nuevo))) !== a.sha256) return;
-    const rM = fm.joinPath(raiz, Script.name() + ".js"); if (!fm.fileExists(rM)) return;
-    const mio = fm.readString(rM); if (mio === nuevo) return;
+    let nuevo = fm.readString(rN); if (nuevo.length !== a.caracteres || Banco.hex(Banco.sha256(Banco.utf8(nuevo))) !== a.sha256) return;
+    // r32 · el lanzador de la instancia (INST.nombre: también si se ha abierto desde un script que solo lo llama) y su bloque LOCAL (lo propio
+    // de esta instalación: carpetas, llavero, canal) se conserva: lo que viene de la web lleva el bloque vacío y su sha256 se ha comprobado antes
+    const rM = fm.joinPath(raiz, (CANAL32 ? INST.nombre : Script.name()) + ".js"); if (!fm.fileExists(rM)) return;
+    const mio = fm.readString(rM), RL = /\/\/ >>> LOCAL\n[\s\S]*?\n\/\/ <<< LOCAL/, loc = CANAL32 ? RL.exec(mio) : null;
+    if (loc && RL.test(nuevo)) nuevo = nuevo.replace(RL, () => loc[0]);
+    if (mio === nuevo) return;
     const num = (x) => +((/^const LANZADOR = (\d+);/m.exec(x) || [])[1] || 0);
     if (!num(mio) || num(nuevo) <= num(mio)) return;   // solo sobre un lanzador de Overa, y solo hacia delante
     const AF = Object.getPrototypeOf(async function () {}).constructor, P = {};
@@ -210,7 +219,7 @@ async function paginaHtml() {
   const hg = modo === "app" ? (he.vinculado || he.aviso || he.desvinculo ? `window.HOGAR_EST=${seguro(he)};` : "") + (hogarQR ? `window.HOGAR_QR=${seguro(hogarQR)};` : "") : "";
   hogarQR = null;
   const extra = `window.ARRANQUE=${++pintadas28 === 1 && ARRANQUE28 && !eventosAlCargar};` + hg + (modo === "app" ? "" : `window.MODO=${seguro(modo)};window.IDIOMA_IPHONE=${seguro(idioma)};`) + (eventosAlCargar ? `window.ONB_EVENTO=${seguro(eventosAlCargar)};` : "")
-    + (INST.prueba ? `window.INSTANCIA=${seguro({nombre: INST.nombre, widgetScript: INST.widgetScript})};` : `window.INSTANCIA=${seguro({widgetScript: INST.widgetScript})};`);
+    + (INST.prueba ? `window.INSTANCIA=${seguro({nombre: INST.nombre, widgetScript: INST.widgetScript})};` : CANAL32 && COD32 ? `window.INSTANCIA=${seguro({widgetScript: INST.widgetScript})};` : "");
   eventosAlCargar = null;
   // (el app.html: si el lanzador ya lo ha leído al comprobar la versión, se usa ese texto la primera vez y no se lee dos veces)
   let base = null; if (CRONO.g && CRONO.g.html) { base = CRONO.g.html; CRONO.g.html = null; }

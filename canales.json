@@ -1,5 +1,10 @@
 {
- "estable": {},
+ "estable": {
+  "actual": "2026.12.25-17",
+  "anterior": "2026.12.19-1",
+  "cuando": "2026-12-25T17:32:59.684Z",
+  "por": "promover"
+ },
  "beta": {
   "actual": "2026.12.25-17",
   "anterior": "2026.12.25-16",
