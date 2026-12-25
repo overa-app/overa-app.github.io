@@ -851,9 +851,13 @@ var R51 = {
   sinNotas51: true,   // 2 · ningún texto debajo de las gráficas de Evolución (Yo y Hogar) ni de Proyección
   barras51: true,     // 3 · Mes › Hogar: sin «solo el total»; barra en todas las filas (sin límite, su parte del total en el color de su serie; Total, llena en gris)
 };
+var R52 = {
+  vacio52: true,      // 1 · Mes › Hogar: sin límite, nada escrito (ni «sin límite» ni «sin el límite de …»), en ninguna fila y en ningún mes
+  obj28_52: true,     // 2 · el objetivo de la bienvenida (r31) pasa a Objetivos ya anual, desde la primera apertura
+};
 var YA38b = [];   // lo que antes se hacía en el siguiente fotograma (colocar barras, desplazar al mes en curso): se hace antes de pintar
 function ya38b() { const L = YA38b.splice(0); for (const f of L) { try { f(); } catch (e) { console.error(e); } } }
-const VERSION = "Overa 2026.12.25-17";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
+const VERSION = "Overa 2026.12.25-18";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
 // Orden dentro de un mismo día (el banco solo manda la fecha): 1) la hora, si la hay; 2) en Revolut, su identificador,
 // que crece con el tiempo (comprobado: nunca contradice las fechas); 3) cuándo apareció al actualizar («visto»):
 // si refrescas y salen 2 nuevos, esos van por encima de los que ya estaban.
@@ -12011,6 +12015,25 @@ if (R51.barras51 && R43.mesHg43) {
         f.append(h("div", {class: "pbw"}, h("div", {class: "pb2"}, h("div", {style: `width:${w.toFixed(2)}%;background:${c}`})))); }
     } catch (e) { console.error(e); }
     return out; };
+}
+
+// ================= r52 =================
+// ---- 1 · Mes › Hogar: si una fila no tiene límite, no se escribe nada en su sitio (la fila mide lo mismo: el hueco se queda vacío)
+if (R52.vacio52 && R43.mesHg43) {
+  const v1 = vMesHg43; vMesHg43 = function () { const out = v1.apply(this, arguments);
+    try { const card = out.find((x) => x && x.classList && x.classList.contains("hg43"));
+      if (card) for (const l of card.querySelectorAll(".lim")) if (/^sin (el )?límite/.test(l.textContent.trim())) l.textContent = ""; } catch (e) { console.error(e); }
+    return out; };
+}
+// ---- 2 · el objetivo de la bienvenida (AJ.objetivo28) pasa a Objetivos al pintar (migraObj40), después de la migración a anuales de r50:
+// justo detrás se repite esa migración, así queda anual ya en la primera apertura
+if (R52.obj28_52 && R50.anual50) {
+  const m0 = migraObj40; migraObj40 = function () { const habia = !!AJ.objetivo28; const r = m0.apply(this, arguments);
+    try { if (habia && !AJ.objetivo28 && Array.isArray(AJ.objetivos)) { let cambio = false;
+        AJ.objetivos = AJ.objetivos.map((o) => { if (!o || o.id !== "obj28" || (o.term === "dura" && o.n === 12 && o.hasta === mesMas(o.desde || "", 11) && o.desde >= primer50())) return o;
+          cambio = true; const a = anual50(o.desde); return Object.assign({}, o, {periodo: "r38", desde: a.desde, hasta: a.hasta, term: "dura", n: 12}); });
+        if (cambio) setTimeout(() => guardar(), 0); } } catch (e) { console.error(e); }
+    return r; };
 }
 //FIN-R7-JS
 if (ONB) BIENVENIDA.iniciar(); else { if (window.ONB_EVENTO) inicioBancoAj(); pintar(); }
