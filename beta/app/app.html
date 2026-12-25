@@ -830,7 +830,7 @@ var R46 = {
 };
 var YA38b = [];   // lo que antes se hacía en el siguiente fotograma (colocar barras, desplazar al mes en curso): se hace antes de pintar
 function ya38b() { const L = YA38b.splice(0); for (const f of L) { try { f(); } catch (e) { console.error(e); } } }
-const VERSION = "Overa 2026.12.25-8";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
+const VERSION = "Overa 2026.12.25-9";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
 // Orden dentro de un mismo día (el banco solo manda la fecha): 1) la hora, si la hay; 2) en Revolut, su identificador,
 // que crece con el tiempo (comprobado: nunca contradice las fechas); 3) cuándo apareció al actualizar («visto»):
 // si refrescas y salen 2 nuevos, esos van por encima de los que ya estaban.
@@ -6762,18 +6762,18 @@ function vistaWidgetR6(W, tam) {
   const cab = (corta) => h("div", {class: "wcab", style: `color:${te}`}, h("span", {}, nomMes(MES_HOY).toUpperCase(), corta ? "" : en ? " · VARIABLE SPENDING" : " · GASTO VARIABLE"), W.quedan ? h("span", {}, quedanTx) : null);
   if (tam === "pequeno") {
     const k = HAY_CONJ ? W.peq.cuenta : "personal", [n, g, pp] = D.todas[k] || D.todas.personal, {e, c} = col(g, pp);
-    const fig = W.peq.cifra === "queda" ? [eur(Math.abs(pp - g)), pp - g >= 0 ? "te quedan" : "de más"] : W.peq.cifra === "dia" ? [miles(Math.max(0, g) / D.dia) + " " + MS, "al día · límite " + eur(pp / D.dias)] : [eur(g), "de " + eur(pp)];
+    const fig = W.peq.cifra === "queda" ? [eur(Math.abs(pp - g)), pp - g >= 0 ? "te quedan" : "de más"] : W.peq.cifra === "dia" ? [miles(Math.max(0, g) / D.dia) + " " + MS, "al día · máx " + eur(pp / D.dias)] : [eur(g), "de " + eur(pp)];
     return caja("peq", h("div", {class: "wcab", style: `color:${te}`}, h("span", {}, (n || nomMes(MES_HOY)).toUpperCase()), h("span", {}, D.resta + " d")),
       h("div", {style: "flex:1"}),
       h("div", {class: "wbig", style: W.peq.cifra === "queda" && pp - g < 0 ? `color:${c}` : ""}, fig[0]), h("div", {style: `font-size:12px;color:${te};margin:1px 0 9px`}, fig[1]),
       barra(g, pp, c, 7),
-      h("div", {style: `font-size:10.5px;color:${te};margin-top:6px;white-space:nowrap;overflow:hidden`}, W.peq.cifra === "dia" ? imp(g) + " / " + miles(pp) : miles(Math.max(0, g) / D.dia) + " " + MS + "/día · " + "límite " + eur(pp / D.dias)));
+      h("div", {style: `font-size:10.5px;color:${te};margin-top:6px;white-space:nowrap;overflow:hidden`}, W.peq.cifra === "dia" ? imp(g) + " / " + miles(pp) : miles(Math.max(0, g) / D.dia) + " " + MS + "/día · " + "máx " + eur(pp / D.dias)));
   }
   const ks = HAY_CONJ ? ["personal", "conjunta", "global"].filter((k) => W[k]) : ["personal"];
   const filas = (ks.length ? ks : ["personal"]).map((k) => { const [n, g, pp] = D.todas[k], {e, c} = col(g, pp);
     return h("div", {style: "margin-top:10px"},
       h("div", {style: "display:flex;align-items:center;gap:6px;font-size:13px"}, n ? h("b", {style: "font-weight:600"}, n) : null,
-        W.dia ? pild(g, e) : null, W.limite ? h("span", {style: `font-size:10.5px;color:${te}`}, "límite " + imp(pp / D.dias)) : null,
+        W.dia ? pild(g, e) : null, W.limite ? h("span", {style: `font-size:10.5px;color:${te}`}, "máx " + imp(pp / D.dias)) : null,
         W.cifra === "queda" ? h("span", {style: "margin-left:auto;font-weight:700;font-size:15px" + (pp - g < 0 ? `;color:${c}` : "")}, eur(Math.abs(pp - g)), h("span", {style: `font-weight:400;font-size:11px;color:${te}`}, pp - g >= 0 ? " te quedan" : " de más"))
           : h("span", {style: "margin-left:auto;font-weight:700;font-size:15px"}, imp(g), h("span", {style: `font-weight:400;font-size:11px;color:${te}`}, " / " + miles(pp) + (" " + MS)))),
       h("div", {style: "margin-top:4px"}, barra(g, pp, c))); });
@@ -6886,7 +6886,7 @@ function vistaWidget(W, tam) {
   const col = (g, pp) => { if (W.mide === "fijos" || !pp) return ac; const e = colorPct(g, pp, ritmoDe(g, pp, MES_HOY)); return osc ? {verde: "#30D158", ambar: "#FF9F0A", rojo: "#FF453A"}[e] : `var(--${e})`; };
   const ks = HAY_CONJ ? ["personal", "conjunta", "global"].filter((k) => W[k]) : ["personal"];
   const kPeq = HAY_CONJ ? W.peq.cuenta : "personal";
-  const fig = (g, pp, cifra) => !(pp > 0.5) ? [eur(g), W.mide === "fijos" ? "primer mes" : "gastado"] : W.mide === "fijos" ? [eur(g), "de ~" + eur(pp) + " habituales"] : cifra === "queda" ? [eur(Math.abs(pp - g)), pp - g >= 0 ? "te quedan" : "de más"] : cifra === "dia" ? [miles(Math.max(0, g) / dia) + " " + MS, "al día · límite " + eur(pp / dias)] : [eur(g), "de " + eur(pp)];
+  const fig = (g, pp, cifra) => !(pp > 0.5) ? [eur(g), W.mide === "fijos" ? "primer mes" : "gastado"] : W.mide === "fijos" ? [eur(g), "de ~" + eur(pp) + " habituales"] : cifra === "queda" ? [eur(Math.abs(pp - g)), pp - g >= 0 ? "te quedan" : "de más"] : cifra === "dia" ? [miles(Math.max(0, g) / dia) + " " + MS, "al día · máx " + eur(pp / dias)] : [eur(g), "de " + eur(pp)];
   const pct = (g, pp) => pp ? Math.max(0, g) / pp : 0;
   const caja = (cls, ...hijos) => h("div", {class: "wdg " + cls, style: `background:${bg};color:${tx}`}, ...hijos,
     sinP && W.mide !== "fijos" ? h("div", {class: "wsin", style: `text-align:center;font-size:10px;color:${te};margin-top:auto;padding-top:6px`}, "Sin presupuesto") : null);
@@ -7753,7 +7753,7 @@ EN_RE.unshift(   // delante: si no, las reglas genéricas de « · » las cogen 
   [/^(.+) te quedan$/, "$1 left"], [/^(.+) de más$/, "$1 over"], [/^(.*)· te quedan$/, "$1· left"], [/^(.*)· de más$/, "$1· over"], [/^(.*)· gastado$/, "$1· spent"], [/^(.*)· primer mes$/, "$1· first month"],
   [/^(.*)· de (.+)$/, "$1· of $2"], [/^de ~(.+) habituales$/, "of ~$1 usual"], [/^(.*)· de ~(.+) habituales$/, "$1· of ~$2 usual"],
   [/^([A-Z]+) · GASTO VARIABLE$/, (m, a) => trad(a) + " · VARIABLE SPENDING"], [/^([A-Z]+) · GASTO TOTAL$/, (m, a) => trad(a) + " · TOTAL SPENDING"], [/^([A-Z]+) · FIJOS$/, (m, a) => trad(a) + " · FIXED"],
-  [/^quedan (\d+) días$/, "$1 days left"], [/^Conjunta ½ (.+)$/, "Joint ½ $1"], [/^Conjunta ½$/, "Joint ½"], [/^al día (.+)$/, "a day $1"], [/^al día · límite (.+)$/, "a day · limit $1"],
+  [/^quedan (\d+) días$/, "$1 days left"], [/^Conjunta ½ (.+)$/, "Joint ½ $1"], [/^Conjunta ½$/, "Joint ½"], [/^al día (.+)$/, "a day $1"], [/^al día · límite (.+)$/, "a day · limit $1"], [/^al día · máx (.+)$/, "a day · max $1"], [/^máx (.+)$/, "max $1"],
   [/^de (\d.*|[£€].*)$/, "of $1"],
   [/^([↑↓]) (\d+) ?% frente a tu media$/, "$1 $2% vs your average"], [/^(\d+) ?% frente a tu media$/, "$1% vs your average"],
   [/^Presupuesto (.+) · a este ritmo acabarías en (.+)$/, "Budget $1 · at this pace you'd end at $2"], [/^Gasto variable · (.+)$/, (m, x) => "Variable spending · " + trad(x)],
@@ -8403,9 +8403,9 @@ function vistaWidgetR6(W, tam) {
   if (peq) {
     const k = HAY_CONJ ? W.peq.cuenta : "personal", [n, g, t0] = D.todas[k] || D.todas.personal, t = sinP ? 0 : t0, c = color(g, t);
     let cif = W.peq.cifra; if (!t && cif !== "dia") cif = "gastado";
-    const [a, bb] = !t ? [eur(g), "gastado"] : cif === "queda" ? [eur(Math.abs(t - g)), t - g >= 0 ? "te quedan" : "de más"] : cif === "dia" ? [eur(g / dia), "al día · límite " + eur(t / dias)] : [eur(g), "de " + eur(t)];
+    const [a, bb] = !t ? [eur(g), "gastado"] : cif === "queda" ? [eur(Math.abs(t - g)), t - g >= 0 ? "te quedan" : "de más"] : cif === "dia" ? [eur(g / dia), "al día · máx " + eur(t / dias)] : [eur(g), "de " + eur(t)];
     const rojo = t && g > t && cif === "queda" ? P.rojo : P.texto;
-    const linea = cif === "dia" ? eur(g) + (t ? " / " + eur(t) : "") : eur(g / dia) + "/día" + (t ? " · límite " + eur(t / dias) : "");
+    const linea = cif === "dia" ? eur(g) + (t ? " / " + eur(t) : "") : eur(g / dia) + "/día" + (t ? " · máx " + eur(t / dias) : "");
     return caja("peq", cab((HAY_CONJ && n ? n : MES).toUpperCase(), W.quedan !== false ? D.resta + " d" : "", 11) + `<div style="flex:1"></div>`
       + `<div class="wf">${T(a, b(30) + ";letter-spacing:-.6px;line-height:1.1;color:" + rojo)}</div><div class="wf" style="color:${P.tenue}">${T(bb, r(12))}</div>`
       + (t ? `<div style="height:2px"></div>${marca(g, t, 6, 126)}${barra(g, t, c, 7, 126)}<div style="height:6px"></div>` : `<div style="height:8px"></div>`)
@@ -8417,7 +8417,7 @@ function vistaWidgetR6(W, tam) {
       : T(en ? eur(g) : miles(g), b(tam) + ";color:" + (g > t ? (R27.rojo22 ? P.rojo : P.exceso) : P.texto)) + T(" / " + eur(t), r(tam - 4) + ";color:" + P.tenue);
     return (i ? `<div style="height:${grande ? 14 : 12}px"></div>` : "") + `<div class="wf" style="display:flex;align-items:center">${n ? T(n, sb(grande ? 15 : 14)) : ""}`
       + (W.dia !== false ? (n ? `<span style="width:6px;flex:none"></span>` : "") + pild(g, c, grande ? 12 : 11) : "")
-      + (W.limite !== false && t ? `<span style="width:5px;flex:none"></span>` + T("límite " + eur(t / dias), r(grande ? 12 : 11) + ";color:" + P.tenue) : "")
+      + (W.limite !== false && t ? `<span style="width:5px;flex:none"></span>` + T("máx " + eur(t / dias), r(grande ? 12 : 11) + ";color:" + P.tenue) : "")
       + `<span style="flex:1;min-width:4px"></span><span class="wt" style="display:inline-flex;align-items:baseline">${cif}</span></div>`
       + (t ? marca(g, t, grande ? 4 : 3, ancho) + barra(g, t, c, grande ? 10 : 9, ancho) : ""); }).join("");
   let html = cab(MES + (en ? " · VARIABLE SPENDING" : " · GASTO VARIABLE"), W.quedan !== false ? quedanTx : "", grande ? 13 : 11) + (grande ? `<div style="height:10px"></div>` : `<div style="flex:1"></div>`) + filas;
@@ -9212,7 +9212,7 @@ function bloque27(estilo, a) {
   // Barras: como hoy (la misma fila y la misma barra)
   return h("div", {class: "pr2", style: "cursor:pointer", onclick: () => verCta27(a)},
     h("div", {class: "pr2c"}, nom, pill27(a), a.cerrado ? null : lim27(a),
-      h("span", {class: "gs2", style: "flex:none"}, h("b", {style: pasado27(a) ? "color:var(--rojo)" : ""}, miles(a.g) + (enIngles() ? " " + MS : "")), enIngles() ? null : h("span", {}, " " + MS), a.t ? h("span", {}, " / " + miles(a.t) + (" " + MS)) : null)   /* r45d: € siempre detrás de la cifra */),
+      h("span", {class: "gs2", style: "flex:none"}, h("b", {style: pasado27(a) ? "color:var(--rojo)" : ""}, miles(a.g) + (enIngles() ? " " + MS : "")), enIngles() || a.t ? null : h("span", {}, " " + MS), a.t ? h("span", {}, " / " + miles(a.t) + (" " + MS)) : null)   /* r46b: «791 / 1.500 €»; sin límite, «2.024 €» */),
     a.t ? barra27(a) : null);
 }
 function cabMes27(mm, p) {
@@ -11348,7 +11348,7 @@ function bloqueHg39(estilo, a) {
   return h("div", {class: "pr2", style: "cursor:pointer", onclick: ir},
     h("div", {class: "pr2c"}, h("span", {class: "nm"}, "Hogar"), pil, lim, h("span", {class: "gs2", style: "flex:none"}, h("b", {}, miles(a.g) + (enIngles() ? " " + MS : "")), enIngles() ? null : h("span", {}, " " + MS))), bar);
 }
-document.head.append(h("style", {}, `.r39pb .pbw{margin-top:13px}`));
+document.head.append(h("style", {}, `.r39pb .pbw{margin-top:13px}.r39pb > .pr2:last-child{margin-bottom:0}`));   // r46b: sin hueco debajo de la última barra
 addEN36({"Hogar": "Household"}); EN_RE.push([/^media (.+)$/, "average $1"]);
 
 // ================= r39 · 3 · El objetivo dentro de su gráfica (Q1a + resumen 1) =================

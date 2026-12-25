@@ -121,7 +121,7 @@ function fila(w, b, ancho, grande) {
   const f = w.addStack(); f.layoutHorizontally(); f.centerAlignContent();
   if (!b.sinNombre) texto(f, nombreDe(b), Font.semiboldSystemFont(grande ? 15 : 14), C.texto);   // sin conjunta, sin rótulo (como en Mes)
   if (O.dia) { if (!b.sinNombre) f.addSpacer(6); pildora(f, b, grande ? 12 : 11); }
-  if (O.limite && !SIN_PPTO && !b.sin_presupuesto) { f.addSpacer(5); texto(f, (EN ? "limit " : "límite ") + eur(b.limite_dia), Font.systemFont(grande ? 12 : 11), C.tenue); }   // r10b: también el clásico, con moneda (decisión de la Diseñadora)
+  if (O.limite && !SIN_PPTO && !b.sin_presupuesto) { f.addSpacer(5); texto(f, (EN ? "max " : "máx ") + eur(b.limite_dia), Font.systemFont(grande ? 12 : 11), C.tenue); }   // r10b: también el clásico, con moneda (decisión de la Diseñadora)
   f.addSpacer();
   const c = f.addStack(); c.bottomAlignContent(); cifras(c, b, grande ? 17 : 16);
   if (SIN_PPTO || b.sin_presupuesto) return;   // r6 · sin presupuesto no hay barra (r26 · F1: tampoco en la cuenta que está «sin poner»)
@@ -307,7 +307,7 @@ function pintarV2(w, d) {
     if (mide === "fijos") return [eur(c.g), c.t ? (EN ? "of ~" + eur(c.t) + " usual" : "de ~" + eur(c.t) + " habituales") : (EN ? "first month" : "primer mes")];
     if (!c.t) return [eur(c.g), EN ? "spent" : "gastado"];   // sin presupuesto: nada de «0 €»
     if (cifra === "queda") { const q = c.t - c.g; return [eur(Math.abs(q)), q >= 0 ? (EN ? "left" : "te quedan") : (EN ? "over" : "de más")]; }
-    if (cifra === "dia") return [eur(c.alDia), (EN ? "a day · limit " : "al día · límite ") + eur(c.limite)];
+    if (cifra === "dia") return [eur(c.alDia), (EN ? "a day · max " : "al día · máx ") + eur(c.limite)];
     return [eur(c.g), (EN ? "of " : "de ") + eur(c.t)];
   };
   const rojoSi = (c, cifra) => c.t && c.g > c.t && (ROJO22 ? true : (cifra === "queda" || mide !== "variable")) ? P.rojo : P.texto;
@@ -361,7 +361,7 @@ function pintarV2(w, d) {
     const f = w.addStack(); f.layoutHorizontally(); f.centerAlignContent();
     if (c.nombre) texto(f, NOMBRE(c), Font.semiboldSystemFont(tamN || (grande ? 15 : 14)), P.texto);
     if (W.dia !== false && mide !== "fijos") { if (c.nombre) f.addSpacer(6); pild(f, c, grande ? 12 : 11); }
-    if (W.limite !== false && c.limite && mide !== "fijos") { f.addSpacer(5); texto(f, (EN ? "limit " : "límite ") + eur(c.limite), Font.systemFont(grande ? 12 : 11), P.tenue); }   // r10a · H-9: con moneda
+    if (W.limite !== false && c.limite && mide !== "fijos") { f.addSpacer(5); texto(f, (EN ? "max " : "máx ") + eur(c.limite), Font.systemFont(grande ? 12 : 11), P.tenue); }   // r10a · H-9: con moneda
     f.addSpacer();
     const cc = f.addStack(); cc.layoutHorizontally(); cc.bottomAlignContent(); const tam = grande ? 17 : 16;
     if (!c.t) texto(cc, eur(c.g), Font.boldSystemFont(tam), P.texto);
@@ -401,7 +401,7 @@ function pintarV2(w, d) {
     texto(w, a, Font.boldSystemFont(30), rojoSi(cPeq, cifraPeq)).minimumScaleFactor = 0.5;
     texto(w, b, Font.systemFont(12), P.tenue); w.addSpacer(cPeq.t ? 2 : 8);
     if (cPeq.t) { marcaV2(w, 126, 6, cPeq); pista(w, 126, 7, cPeq); w.addSpacer(6); }
-    if (mide !== "fijos") texto(w, cifraPeq === "dia" ? eur(cPeq.g) + (cPeq.t ? " / " + eur(cPeq.t) : "") : eur(cPeq.alDia) + (EN ? "/day" : "/día") + (cPeq.limite ? " · " + (EN ? "limit " : "límite ") + eur(cPeq.limite) : ""), Font.systemFont(10.5), P.tenue);
+    if (mide !== "fijos") texto(w, cifraPeq === "dia" ? eur(cPeq.g) + (cPeq.t ? " / " + eur(cPeq.t) : "") : eur(cPeq.alDia) + (EN ? "/day" : "/día") + (cPeq.limite ? " · " + (EN ? "max " : "máx ") + eur(cPeq.limite) : ""), Font.systemFont(10.5), P.tenue);
     return pie();
   }
   // ================= mediano (y la parte de arriba del grande) =================
