@@ -828,9 +828,13 @@ var R46 = {
   rayAh46: true,      // 1 · Evolución › Ahorro: el mes en curso rayado, igual que en Gastos, Ingresos y Saldo (la barra y los ingresos de detrás)
   editHg46: true,     // 2 · Mes › Hogar: «Editar» y tocar «Tú» o «Conjunta» abre la misma edición que en Yo (los mismos datos; la conjunta, con su propuesta y aprobación)
 };
+var R47 = {
+  milesP47: true,     // 1 · Proyección: cifras en miles de € sin «k» («4,0»), también las filas de debajo; «en miles de €» a la derecha de la leyenda
+  media47: true,      // 2 · Proyección: sin la palabra «media» dentro de la gráfica (ya está en la leyenda)
+};
 var YA38b = [];   // lo que antes se hacía en el siguiente fotograma (colocar barras, desplazar al mes en curso): se hace antes de pintar
 function ya38b() { const L = YA38b.splice(0); for (const f of L) { try { f(); } catch (e) { console.error(e); } } }
-const VERSION = "Overa 2026.12.25-9";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
+const VERSION = "Overa 2026.12.25-10";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
 // Orden dentro de un mismo día (el banco solo manda la fecha): 1) la hora, si la hay; 2) en Revolut, su identificador,
 // que crece con el tiempo (comprobado: nunca contradice las fechas); 3) cuándo apareció al actualizar («visto»):
 // si refrescas y salen 2 nuevos, esos van por encima de los que ya estaban.
@@ -4867,7 +4871,7 @@ function grafProy(V, filas, ini, ya, hg) {
     // r12 · D7-6: la cifra encima de su barra, a 11 px. Con más de 6 meses, redondeada a miles con una decimal («7,8k», «−1,2k»);
     // por debajo de 1.000, entera («920»). La cifra exacta sigue en «Ver todos los meses»
     const esc = 320 / Math.min(440, Math.max(260, innerWidth - 60)), abajo = false, fsB = (R34.proy34 ? 10.2 : 10) * esc, grisB = temaOscuro() ? "#AEAEB2" : "#8E8E93",   /* r13 · PY-2: cifras a 10 px; en oscuro, gris más claro */ yMes = H + (mn < 0 ? 25 : 15);
-    const cifraB = (v) => D.length <= 6 || Math.abs(v) < 999.5 ? miles(v) : (v < 0 ? "−" : "") + (Math.abs(v) / 1000).toFixed(1).replace(".", enIngles() ? "." : ",") + "k";
+    const cifraB = (v) => R47.milesP47 ? mil47(v) : D.length <= 6 || Math.abs(v) < 999.5 ? miles(v) : (v < 0 ? "−" : "") + (Math.abs(v) / 1000).toFixed(1).replace(".", enIngles() ? "." : ",") + "k";
     D.forEach((x, i) => { const y0 = vals[i], hh = Math.max(2, Math.abs(y0) / span * H), y = y0 >= 0 ? z - hh : z, on = i === selProy, c = y0 < 0 ? cNeg : cPos;
       // r11a · H-6: en oscuro, «Estimado» con más luz (el color mezclado con blanco) en vez de transparente sobre el fondo oscuro
       sv += x.real || !temaOscuro() ? barraSvg(i * st + (st - bw) / 2, y, bw, hh, c, 5, y0 < 0, `opacity="${x.real ? 1 : .4}"`) : barraSvg(i * st + (st - bw) / 2, y, bw, hh, estOsc(c), 5, y0 < 0, "");
@@ -4886,7 +4890,7 @@ function grafProy(V, filas, ini, ya, hg) {
       const libre = (a, b) => ocup.every(([t, u]) => b <= t || a >= u);
       const yt = libre(y - 14, y - 1) ? y - 4 : libre(y + 1, y + 13) ? y + 10 : Math.min(y, ...ocup.map(([t]) => t)) - 3;
       const o29 = R29.mediaOscuro8 && temaOscuro();   // r29 · punto 8: en oscuro, blanca (se ve sobre el fondo y sobre las barras)
-      sv += `<line x1="0" x2="${W}" y1="${y}" y2="${y}" stroke="${o29 ? "#FFFFFF" : "#1C1C1E"}" stroke-width="${o29 ? 1.3 : 1}" stroke-dasharray="4 3" opacity="${o29 ? .9 : .55}"/><text x="${W - 2}" y="${yt}" font-size="${fsB}" text-anchor="end" fill="${o29 ? "#FFFFFF" : "#1C1C1E"}" opacity="${o29 ? .85 : .65}">media</text>`; }
+      sv += `<line x1="0" x2="${W}" y1="${y}" y2="${y}" stroke="${o29 ? "#FFFFFF" : "#1C1C1E"}" stroke-width="${o29 ? 1.3 : 1}" stroke-dasharray="4 3" opacity="${o29 ? .9 : .55}"/><text x="${W - 2}" y="${yt}" font-size="${fsB}" text-anchor="end" fill="${o29 ? "#FFFFFF" : "#1C1C1E"}" opacity="${o29 ? .85 : .65}">${R47.media47 ? "" : "media"}</text>`; }
     const G39 = objGraf39(metProy, !!hg); if (G39) { sv += rayaObj39(G39, D, st, z, span, H, fsB); if (R40.r1a) sv = cifrasEncima40(sv, fsB); }   // r39 · Q1a
     const VIS = R28.proyScroll ? Math.min(D.length, PV29) : D.length, desl = R28.proyScroll && D.length > PV29;   // r28 · regla 63: se desliza como Evolución
     // hueco arriba para los números (no se cortan) y, en pantallas anchas, tamaño de iPhone centrado
@@ -4908,6 +4912,7 @@ function grafProy(V, filas, ini, ya, hg) {
     const futuras = D.filter((x) => !x.real), sum = (f) => futuras.reduce((a, x) => a + f(x), 0);
     const fl = (l, v2, col) => h("div", {class: "frow", style: "padding:0"}, h("span", {class: "fl", style: "flex:1"}, tx(l)), h("b", {style: col ? "color:" + col : ""}, v2));
     const finTxt = " " + corto(D[iHoy].mm) + "–" + mesAno(FIN);   // mismo periodo y mismo total que «Todos los meses»
+    const eur = R47.milesP47 ? mil47 : window.eur || ((v) => miles(v) + (" " + MS));
     const pie = metProy === "saldo" ? [fl("Saldo hoy", eur(ini[V]))]   // r11a · H-5: sin «Al final (…)», que repetía la frase de arriba
       : metProy === "ingresos" ? [fl("Previsto" + finTxt, "+" + eur(sum((x) => x.e)), "var(--verde)")]
       : metProy === "gastos" ? [fl("Previsto" + finTxt, eur(sum((x) => x.s))), ...(R37.split37 && !R44b.i3 && !hg ? filasSplit37(futuras.map((x) => x.mm)) : [])]   // r9 H-5: una sola media (la de arriba y la de Tus cifras) · r37 · K2a: variables y fijos
@@ -4921,7 +4926,8 @@ function grafProy(V, filas, ini, ya, hg) {
         h("span", {style: "display:inline-flex;align-items:center;gap:5px"}, metProy === "saldo" ? muestraLE4(D.some((x) => x.real && x.q < 0) ? [cPos, cNeg] : [cPos]) : h("i", {style: `width:10px;height:10px;border-radius:3px;background:${v < 0 ? cNeg : cPos}`}), "Real"),
         h("span", {style: "display:inline-flex;align-items:center;gap:5px"}, metProy === "saldo" ? muestraLE4(D.some((x) => !x.real && x.q < 0) ? [estCol(cPos), estCol(cNeg)] : [estCol(cPos)]) : h("i", {style: `width:10px;height:10px;border-radius:3px;${temaOscuro() ? "background:" + estOsc(v < 0 ? cNeg : cPos) : "background:" + (v < 0 ? cNeg : cPos) + ";opacity:.4"}`}), "Estimado"),
         R38b.media38b && md != null ? h("span", {style: "display:inline-flex;align-items:center;gap:5px"}, h("span", {class: "lm38b", html: lineaMedia38b()}), "Media") : null,
-        G39 ? h("span", {style: "display:inline-flex;align-items:center;gap:5px"}, h("span", {class: "lm38b", html: muestraObj39()}), R40.r1a ? leyObj40(G39) : "Objetivo") : null),   // r12 · LE-4
+        G39 ? h("span", {style: "display:inline-flex;align-items:center;gap:5px"}, h("span", {class: "lm38b", html: muestraObj39()}), R40.r1a ? leyObj40(G39) : "Objetivo") : null,
+        R47.milesP47 ? h("span", {class: "en47"}, "en miles de " + MS) : null),   // r12 · LE-4
       h("div", {style: "margin:0 -14px;border-top:.5px solid var(--li)"}, pie.map((x) => { x.style.padding = "0 14px"; return x; }),
         // r38b: tantas filas como la sub-pestaña que más tiene (las que faltan, en blanco): la tarjeta mide lo mismo en todas
         ...(R38b.sinSalto ? Array.from({length: Math.max(0, Math.max(R45b.hueco45b && R45.limpio45 && R44b.i3 ? 1 : 2, 1 + (R37.split37 && !R44b.i3 && !hg ? 2 : 0)) - pie.length)}, () => { const f = fl("·", ""); f.style.padding = "0 14px"; f.style.visibility = "hidden"; f.setAttribute("aria-hidden", "true"); return f; }) : [])));
@@ -11781,6 +11787,13 @@ if (R46.editHg46 && R43.mesHg43) { const v0 = vMesHg43; vMesHg43 = function () {
     const p = presupuestos(mes); if (sec && !sec.querySelector(".secbtn")) sec.append(h("button", {class: "secbtn", onclick: () => { editPres = mes; pintar(); }}, p ? "Editar" : "Añadir"));
     if (card) card.querySelectorAll(".pr2").forEach((r) => { const n = (r.querySelector(".nm") || {}).textContent; if (n === "Tú" || n === "Conjunta") { const c = r.cloneNode(true); c.style.cursor = "pointer"; c.addEventListener("click", () => { editPres = mes; pintar(); }); r.replaceWith(c); } });
     return out; }; }
+
+// ================= r47 =================
+// Proyección en miles de € con una decimal y sin «k» («4,0», «47,7», «−1,2»)
+function mil47(v) { const n = Math.round(v / 100) / 10; return (n < 0 ? "−" : "") + Math.abs(n).toFixed(1).replace(".", enIngles() ? "." : ","); }
+document.head.append(h("style", {}, `.leyenda .en47{margin-left:auto;color:var(--te);padding-left:8px}
+@media (max-width:389px){.card .leyenda:has(.en47){column-gap:9px!important;font-size:11px!important}.leyenda .en47{padding-left:4px}}`));
+EN_RE.push([/^en miles de (.)$/, "in thousands of $1"]);
 //FIN-R7-JS
 if (ONB) BIENVENIDA.iniciar(); else { if (window.ONB_EVENTO) inicioBancoAj(); pintar(); }
 </script>
