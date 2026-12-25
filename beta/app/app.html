@@ -848,7 +848,7 @@ var R50 = {
 };
 var YA38b = [];   // lo que antes se hacía en el siguiente fotograma (colocar barras, desplazar al mes en curso): se hace antes de pintar
 function ya38b() { const L = YA38b.splice(0); for (const f of L) { try { f(); } catch (e) { console.error(e); } } }
-const VERSION = "Overa 2026.12.25-15";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
+const VERSION = "Overa 2026.12.25-16";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
 // Orden dentro de un mismo día (el banco solo manda la fecha): 1) la hora, si la hay; 2) en Revolut, su identificador,
 // que crece con el tiempo (comprobado: nunca contradice las fechas); 3) cuándo apareció al actualizar («visto»):
 // si refrescas y salen 2 nuevos, esos van por encima de los que ya estaban.
@@ -7679,7 +7679,7 @@ function vistaAhorro8(cab0) {
   // (oculto por ahora con AHORRO_CUADRE = false: sin título ni «i»; el código de la página sigue en r21.js para retomarlo)
   if (AHORRO_CUADRE) card.prepend(h("div", {class: "evoCab"}, ...(cab0 || []), h("span", {style: "font-size:15px;font-weight:600"}, "Ahorro al mes"),
     h("button", {class: "ah21i", "aria-label": "Cómo cuadra con tu saldo", onclick: () => abrir({t: "ahorrocuadre"}), html: '<svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="10" cy="10" r="8.3"/><path d="M10 9v5" stroke-linecap="round"/><circle cx="10" cy="6.2" r=".9" fill="currentColor" stroke="none"/></svg>'})));
-  return [card, h("div", {class: "xs mu", style: "margin:6px 6px 0"}, R35.pct35 ? "Ahorro = ingresos − gastos (variables y fijos). Arriba, qué parte de lo que entró te quedó." : "Ahorro = ingresos − gastos (variables y fijos). Debajo, qué parte de lo que entró te quedó.")];
+  return [card, h("div", {class: "xs mu", style: "margin:6px 6px 0"}, R35.pct35 ? "Ingresos − gastos. Arriba, el % que te quedó." : "Ingresos − gastos. Debajo, el % que te quedó.")];
 }
 function vistaSaldo8(cab0) {
   const ms = meses8(), por = R8.verS, S = {}, neg = {};   // r9 B-6: si hacia atrás una cuenta saldría negativa, se dice (antes desaparecía sin más)
@@ -7688,7 +7688,7 @@ function vistaSaldo8(cab0) {
   const cab = [...(cab0 || []), h("span", {class: "mu", style: "font-size:13px"}, "Ver por"), menuR7({cuenta: "Cuenta", banco: "Banco", total: "Total"}[por], [["cuenta", "Cuenta"], ["banco", "Banco"], ["total", "Total"]], por, (v) => { R8.verS = v; AJ.evo_ver_saldo = v; guardar(); })];
   const sinSaldo = Object.values(CUENTAS).filter((c) => !c.saldo).map(nomCta8);
   if (!Object.keys(S).length) return [h("div", {class: "card", style: "padding:14px;margin-top:12px;color:var(--te)"}, "Tu banco no da el saldo.")];
-  return [grafR7({id: "saldo" + por, escala25: "yo", escalaSaldo25: true, meses: ms, series: Object.values(S), cab, otros: "Otras"}), h("div", {class: "xs mu", style: "margin:6px 6px 0"}, (HAY_CONJ ? "Dinero en tus cuentas el último día de cada mes (de la conjunta, tu mitad). El mes en curso, hoy." : "Dinero en tus cuentas el último día de cada mes. El mes en curso, hoy.")   /* r10a · H-7 */),
+  return [grafR7({id: "saldo" + por, escala25: "yo", escalaSaldo25: true, meses: ms, series: Object.values(S), cab, otros: "Otras"}), h("div", {class: "xs mu", style: "margin:6px 6px 0"}, (HAY_CONJ ? "Saldo a fin de mes; de la conjunta, tu mitad." : "Saldo a fin de mes.")   /* r10a · H-7 */),
     sinSaldo.length ? h("div", {class: "xs mu", style: "margin:4px 6px 0"}, "Sin saldo de: " + sinSaldo.join(", ")) : null,
     /* r21 · sin la nota «… saldría en negativo» (era para revisar nosotros): esa cuenta cuenta 0 */];
 }
@@ -8272,12 +8272,12 @@ function vistaGastosHg20() {
   const {ms, falta, series} = gastosHogar20(vistaEvo);
   const card = marcaFalta20(grafR7({id: "hgG" + vistaEvo, escala25: "hogar", meses: ms, series, sinOtros: true, otros: "Otras"}), falta);
   card.prepend(h("div", {class: "seg segp t8b", style: "margin:0 0 10px"}, MOS.map(([k, t]) => h("button", {class: vistaEvo === k ? "on" : "", onclick: () => ponV(k)}, t))));
-  return [card, nota20("La conjunta, entera. De lo personal de cada uno, solo el total del mes."), ...notasPar20(falta)];
+  return [card, nota20("La conjunta entera; de cada uno, solo su total."), ...notasPar20(falta)];
 }
 function vistaIngresosHg20() {
   const {ms, falta, series} = ingresosHogar20();
   const card = marcaFalta20(grafR7({id: "hgI", escala25: "hogar", meses: ms, series, sinOtros: true, otros: "Otras"}), falta);
-  return [card, nota20("Lo que cada uno mete en la conjunta es un traspaso dentro de casa: no cuenta."), ...notasPar20(falta)];
+  return [card, nota20("Lo que metéis en la conjunta no cuenta."), ...notasPar20(falta)];
 }
 function vistaAhorroHg20() {
   const I = ingresosHogar20(), G = gastosHogar20("global"), ms = I.ms, falta = [...new Set([...I.falta, ...G.falta])];
@@ -8287,12 +8287,12 @@ function vistaAhorroHg20() {
   card.id = "hgA";
   ms.forEach((mm, i) => { if (!falta.includes(mm)) return; const c = card.querySelectorAll(".g8c")[i]; if (!c) return; c.querySelector(".g8n").textContent = "–"; c.querySelector(".g8b").style.visibility = "hidden"; });
   card.querySelectorAll(".g7ley > span").forEach((s) => { const t = s.lastChild; if (t && t.nodeType === 3) t.textContent = t.textContent === "Ahorras" ? "Ahorráis" : t.textContent === "Gastas más de lo que entra" ? "Gastáis más de lo que entra" : t.textContent; });
-  return [card, nota20(R35.pct35 ? "Ingresos de los dos − gastos del hogar (la conjunta entera y lo personal de cada uno). Arriba, qué parte de lo que entró os quedó." : "Ingresos de los dos − gastos del hogar (la conjunta entera y lo personal de cada uno). Debajo, qué parte de lo que entró os quedó."), ...notasPar20(falta)];
+  return [card, nota20(R35.pct35 ? "Ingresos − gastos del hogar. Arriba, el % que os quedó." : "Ingresos − gastos del hogar. Debajo, el % que os quedó."), ...notasPar20(falta)];
 }
 function vistaSaldoHg20() {
   const {ms, falta, neg, series} = saldosHogar20();
   const card = marcaFalta20(grafR7({id: "saldoHg", escala25: "hogar", escalaSaldo25: true, meses: ms, series, sinOtros: true, otros: "Otras"}), falta);
-  return [card, nota20(R28.sinNombres ? "Dinero del hogar el último día de cada mes: tus cuentas, la cuenta conjunta entera y el total de las demás cuentas del hogar. El mes en curso, hoy." : "Dinero del hogar el último día de cada mes: tus cuentas, la conjunta entera y el total de las de " + nomPar20() + ". El mes en curso, hoy."),
+  return [card, nota20("Saldo del hogar a fin de mes."),
     ...notasPar20(falta)];   // r21: sin la nota de cuentas en negativo
 }
 function vEvolucionHogar20() {
@@ -11939,6 +11939,7 @@ if (R50.anual50) {
   // al proponer o fijar uno del hogar, también anual
   { const d0 = def38; def38 = function (d) { return d0(d && typeof d === "object" ? Object.assign({}, d, anual50(d.desde)) : d); }; }
 }
+Object.assign(EN, {"Ingresos − gastos. Arriba, el % que te quedó.": "Income − spending. Above, the % you kept.", "Ingresos − gastos. Debajo, el % que te quedó.": "Income − spending. Below, the % you kept.", "Saldo a fin de mes; de la conjunta, tu mitad.": "Balance at month end; of the joint account, your half.", "Saldo a fin de mes.": "Balance at month end.", "La conjunta entera; de cada uno, solo su total.": "The whole joint account; from each person, only their total.", "Lo que metéis en la conjunta no cuenta.": "What you each put into the joint account doesn't count.", "Ingresos − gastos del hogar. Arriba, el % que os quedó.": "Household income − spending. Above, the % you kept.", "Ingresos − gastos del hogar. Debajo, el % que os quedó.": "Household income − spending. Below, the % you kept.", "Saldo del hogar a fin de mes.": "Household balance at month end."});   // r50b: notas de Evolución más cortas
 //FIN-R7-JS
 if (ONB) BIENVENIDA.iniciar(); else { if (window.ONB_EVENTO) inicioBancoAj(); pintar(); }
 </script>
