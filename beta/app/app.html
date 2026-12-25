@@ -824,9 +824,13 @@ var R45 = {
 var R45b = {
   hueco45b: true,     // 1 · Proyección: sin la fila vacía bajo «Previsto …» (el relleno iguala a una fila; misma altura en las cuatro sub-pestañas)
 };
+var R46 = {
+  rayAh46: true,      // 1 · Evolución › Ahorro: el mes en curso rayado, igual que en Gastos, Ingresos y Saldo (la barra y los ingresos de detrás)
+  editHg46: true,     // 2 · Mes › Hogar: «Editar» y tocar «Tú» o «Conjunta» abre la misma edición que en Yo (los mismos datos; la conjunta, con su propuesta y aprobación)
+};
 var YA38b = [];   // lo que antes se hacía en el siguiente fotograma (colocar barras, desplazar al mes en curso): se hace antes de pintar
 function ya38b() { const L = YA38b.splice(0); for (const f of L) { try { f(); } catch (e) { console.error(e); } } }
-const VERSION = "Overa 2026.12.25-7";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
+const VERSION = "Overa 2026.12.25-8";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
 // Orden dentro de un mismo día (el banco solo manda la fecha): 1) la hora, si la hay; 2) en Revolut, su identificador,
 // que crece con el tiempo (comprobado: nunca contradice las fechas); 3) cuándo apareció al actualizar («visto»):
 // si refrescas y salen 2 nuevos, esos van por encima de los que ya estaban.
@@ -11765,6 +11769,18 @@ const filaPrev45 = () => h("div", {class: "row", style: "min-height:52px", oncli
 if (R45.limpio45 && R43.obj43) filaFijar40 = (hg) => { const n = objetivos35().length + (hayHg38() ? listaHg38().length : 0);
   return h("div", {class: "row", style: "min-height:52px", onclick: () => n ? abrir({t: "objs43"}) : hoja38(null, hg ? "hogar" : "mio")},
     h("span", {style: "flex:1;color:var(--ac)"}, "Fijar un objetivo"), n ? h("span", {class: "mu", style: "margin-right:6px"}, String(n)) : null, h("span", {class: "chev"}, "›")); };
+
+// ================= r46 =================
+// 1 · Ahorro: el mes en curso, con el mismo rayado que las barras de Gastos (la barra y el gris de los ingresos de detrás)
+if (R46.rayAh46) document.head.append(h("style", {}, `.g8c.cur .g8b{opacity:1;background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.38) 0 4px,transparent 4px 7px)}
+.g8c.cur .g35i{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.6) 0 4px,transparent 4px 7px)}html.oscuro .g8c.cur .g35i{background-image:repeating-linear-gradient(135deg,rgba(0,0,0,.28) 0 4px,transparent 4px 7px)}`));
+// 2 · Mes › Hogar: editar los presupuestos como en Yo (la misma hoja: tu personal y tu mitad de la conjunta)
+if (R46.editHg46 && R43.mesHg43) { const v0 = vMesHg43; vMesHg43 = function () {
+    if (editPres === mes) { return [capsulaRevision(mes), ...seccionPresupuesto(mes)].filter(Boolean); }
+    const out = v0.apply(this, arguments), sec = out.find((e) => e && e.classList && e.classList.contains("sec")), card = out.find((e) => e && e.classList && e.classList.contains("hg43"));
+    const p = presupuestos(mes); if (sec && !sec.querySelector(".secbtn")) sec.append(h("button", {class: "secbtn", onclick: () => { editPres = mes; pintar(); }}, p ? "Editar" : "Añadir"));
+    if (card) card.querySelectorAll(".pr2").forEach((r) => { const n = (r.querySelector(".nm") || {}).textContent; if (n === "Tú" || n === "Conjunta") { const c = r.cloneNode(true); c.style.cursor = "pointer"; c.addEventListener("click", () => { editPres = mes; pintar(); }); r.replaceWith(c); } });
+    return out; }; }
 //FIN-R7-JS
 if (ONB) BIENVENIDA.iniciar(); else { if (window.ONB_EVENTO) inicioBancoAj(); pintar(); }
 </script>
