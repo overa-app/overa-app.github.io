@@ -873,9 +873,12 @@ var R57 = {
   hace57: true,       // 3 · «Nombre, hace X»: la hora de actualización de bancos del otro (viaja en el paquete), no la del relevo
   proy57: true,       // 4 · Proyección › Hogar igual en los dos: cada uno manda su estimación personal; la de la conjunta, el móvil con la marca
 };
+var R58 = {
+  anyo58: true,       // 1–3 · año de seguimiento: Ajustes › Proyección; Proyección abre en su mes de inicio; los objetivos usan ese año
+};
 var YA38b = [];   // lo que antes se hacía en el siguiente fotograma (colocar barras, desplazar al mes en curso): se hace antes de pintar
 function ya38b() { const L = YA38b.splice(0); for (const f of L) { try { f(); } catch (e) { console.error(e); } } }
-const VERSION = "Overa 2026.12.26-2";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
+const VERSION = "Overa 2026.12.26-3";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
 // Orden dentro de un mismo día (el banco solo manda la fecha): 1) la hora, si la hay; 2) en Revolut, su identificador,
 // que crece con el tiempo (comprobado: nunca contradice las fechas); 3) cuándo apareció al actualizar («visto»):
 // si refrescas y salen 2 nuevos, esos van por encima de los que ya estaban.
@@ -4875,7 +4878,17 @@ function grafProy(V, filas, ini, ya, hg) {
   filas.forEach((f, i) => { const x = f[V]; D0.push({mm: f.mm, e: x.e + (i ? 0 : ahora.e), s: x.s + (i ? 0 : ahora.s), q: x.q, real: false}); });
   const iHoy0 = pas.length;
   // r50 · 3: con un objetivo anual en esa sub-pestaña, los 12 meses de su año (desde el mes elegido); si no, lo de siempre
-  const vista50 = (met) => { const ini0 = R50.anual50 ? ini50(met, !!hg) : null; if (!ini0) return {D: D0, iHoy: iHoy0, ini: null};
+  // r58 · 2: el año de seguimiento a la izquierda (12 a la vista); antes, hasta 12 meses reales; después, lo que queda de la proyección
+  let V58 = null;
+  const vista58 = () => { if (V58) return V58; const a = anyo58(), S = [primer50(), mesMas(a, -12)].sort()[1], ms = mesesHasta(S < a ? S : a, D0[D0.length - 1].mm);
+    const q0 = {}; { let qq = qs.length ? qs[0] : null, mm = pas.length ? pas[0] : null;
+      while (qq != null && mm && mm > ms[0]) { const r = real(mm); qq -= r.e - r.s; mm = mesMas(mm, -1); q0[mm] = qq; } }
+    const L = ms.map((mm) => { let x = D0.find((y) => y.mm === mm);
+      if (x) x = Object.assign({}, x); else { const r = real(mm), qv = q0[mm] != null ? q0[mm] : 0; x = {mm, e: r.e, s: r.s, q: hg && hg.q ? hg.q(mm, qv) : qv, real: true}; }
+      x.cur = mm === MES_HOY; return x; });
+    const ih = L.findIndex((x) => x.mm === MES_HOY), i0 = L.findIndex((x) => x.mm === a);
+    return (V58 = {D: L, iHoy: ih < 0 ? 0 : ih, ini: a, i0: i0 < 0 ? 0 : i0}); };
+  const vista50 = (met) => { if (R58.anyo58) return vista58(); const ini0 = R50.anual50 ? ini50(met, !!hg) : null; if (!ini0) return {D: D0, iHoy: iHoy0, ini: null};
     const L = []; for (let k = 0; k < 12; k++) { const mm = mesMas(ini0, k); let x = D0.find((y) => y.mm === mm);
       if (x) x = Object.assign({}, x); else if (mm < MES_HOY) { const r = real(mm); x = {mm, e: r.e, s: r.s, q: 0, real: true}; }
       else { const y = D0.find((z) => z.mm === mesMas(mm, -12)) || D0[D0.length - 1]; x = Object.assign({}, y, {mm, real: false}); }
@@ -4957,14 +4970,14 @@ function grafProy(V, filas, ini, ya, hg) {
     if (R34.proy34) requestAnimationFrame(() => { const svg = lienzo.querySelector("svg"); if (!svg) return; const kk = svg.getBoundingClientRect().width / W; if (!(kk > 0)) return;
       for (const t of svg.querySelectorAll("text")) if (+t.getAttribute("font-size") * kk < 10) t.setAttribute("font-size", (10.05 / kk).toFixed(3)); });
     // r34 · C: abre con los 12 meses por delante (el mes en curso a la izquierda): el mes de la frase de arriba siempre se ve
-    if (desl && R38b.sinSalto) YA38b.push(() => { if (zona.isConnected) zona.scrollLeft = PROY_SC != null ? PROY_SC : Math.max(0, (D.length - VIS) / D.length * zona.scrollWidth); });
-    if (desl) { requestAnimationFrame(() => { zona.scrollLeft = PROY_SC != null ? PROY_SC : R34.proy34 ? Math.max(0, (D.length - VIS) / D.length * zona.scrollWidth) : Math.max(0, (iHoy - 2) / D.length * zona.scrollWidth); });
+    if (desl && R38b.sinSalto) YA38b.push(() => { if (zona.isConnected) zona.scrollLeft = PROY_SC != null ? PROY_SC : Math.max(0, (V50.i0 != null ? V50.i0 : D.length - VIS) / D.length * zona.scrollWidth); });
+    if (desl) { requestAnimationFrame(() => { zona.scrollLeft = PROY_SC != null ? PROY_SC : R34.proy34 ? Math.max(0, (V50.i0 != null ? V50.i0 : D.length - VIS) / D.length * zona.scrollWidth) : Math.max(0, (iHoy - 2) / D.length * zona.scrollWidth); });
       zona.addEventListener("scroll", () => { PROY_SC = zona.scrollLeft; }, {passive: true});
-      if (R37b.curso37b) sigue37b(zona, () => { zona.scrollLeft = PROY_SC != null && zona.dataset.toque ? PROY_SC : Math.max(0, (D.length - VIS) / D.length * zona.scrollWidth); }); }
+      if (R37b.curso37b) sigue37b(zona, () => { zona.scrollLeft = PROY_SC != null && zona.dataset.toque ? PROY_SC : Math.max(0, (V50.i0 != null ? V50.i0 : D.length - VIS) / D.length * zona.scrollWidth); }); }
     // cifras clave debajo
-    const futuras = V50.ini ? D : D.filter((x) => !x.real), sum = (f) => futuras.reduce((a, x) => a + f(x), 0);
+    const futuras = V50.ini && !R58.anyo58 ? D : D.filter((x) => !x.real), sum = (f) => futuras.reduce((a, x) => a + f(x), 0);
     const fl = (l, v2, col) => h("div", {class: "frow", style: "padding:0"}, h("span", {class: "fl", style: "flex:1"}, tx(l)), h("b", {style: col ? "color:" + col : ""}, v2));
-    const finTxt = (V50.ini ? " " + corto(D[0].mm) + "–" + mesAno(D[D.length - 1].mm) : " " + corto(D[iHoy].mm) + "–" + mesAno(FIN));   // mismo periodo y mismo total que «Todos los meses»
+    const finTxt = (V50.ini && !R58.anyo58 ? " " + corto(D[0].mm) + "–" + mesAno(D[D.length - 1].mm) : " " + corto(D[iHoy].mm) + "–" + mesAno(FIN));   // mismo periodo y mismo total que «Todos los meses»
     const eur = R47.milesP47 ? mil47 : window.eur || ((v) => miles(v) + (" " + MS));
     const pie = metProy === "saldo" ? [fl("Saldo hoy", eur(ini[V]))]   // r11a · H-5: sin «Al final (…)», que repetía la frase de arriba
       : metProy === "ingresos" ? [fl("Previsto" + finTxt, "+" + eur(sum((x) => x.e)), "var(--verde)")]
@@ -10972,13 +10985,15 @@ function hoja38(o, de) {
       n: mesesHasta(P0.ini, P0.fin).length, hasta: P0.fin, abre: null}
     : {de: hg0 ? "hogar" : "mio", tipo: "ahorro", cat: null, modo: "llegar", importe: 0, desde: MES_HOY, term: "dura", n: 12, hasta: mesMas(MES_HOY, 11), abre: null};
   if (R50.anual50) { st.term = "dura"; st.n = 12; if (!opciones50().includes(st.desde) && nuevo) st.desde = MES_HOY; }
+  if (R58.anyo58) { st.desde = anyo58(); st.term = "dura"; st.n = 12; st.hasta = mesMas(st.desde, 11); }
   const velo = h("div", {class: "velaj", style: "z-index:60"}), hoja = h("div", {class: "hcat28 hv36 hv38"});
   const cerrar = () => { velo.remove(); hoja.remove(); };
   velo.onclick = cerrar;
   const fin = () => st.term === "dura" ? mesMas(st.desde, st.n - 1) : (st.hasta < st.desde ? st.desde : st.hasta);
   const proponer = () => st.de === "hogar" && vinc38();
   const leeImp = () => { const i = hoja.querySelector(".fin"); if (i) st.importe = leeCifra(i.value) || 0; };
-  const nota = () => { const f = fin(), n = mesesHasta(st.desde, f).length;
+  const nota = () => { if (R58.anyo58) return "Es tu año de Proyección." + (proponer() ? " La otra persona del hogar tendrá que aprobarlo." : "");
+    const f = fin(), n = mesesHasta(st.desde, f).length;
     let t = "De " + corto38(st.desde) + " a " + corto38(f) + (st.importe > 0 && n > 1 ? ": " + miles(Math.round(st.importe / n)) + " " + MS + " al mes" + (st.de === "hogar" ? " entre los dos" : "") : "") + ".";
     if (proponer()) t += " La otra persona del hogar tendrá que aprobarlo.";
     return t; };
@@ -11007,9 +11022,10 @@ function hoja38(o, de) {
         h("label", {class: "frow", style: nuevo && hayHg38() ? "" : "border-top:0"}, h("span", {class: "fl", style: "flex:1"}, "Sobre"), sel(st.tipo, tipos, (v) => { st.tipo = v; st.modo = v === "gasto" || v === "gasto_cat" ? "max" : "llegar"; })),
         st.tipo === "gasto_cat" ? h("label", {class: "frow"}, h("span", {class: "fl", style: "flex:1"}, "Categoría"), sel(st.cat, cats.map((k) => [k, (ICONO[k] || "") + " " + catCorta(k)]), (v) => { st.cat = v; })) : null,
         h("div", {class: "frow"}, h("span", {class: "fl", style: "flex:1"}, "Quiero"), seg(st.modo, [["llegar", "Llegar a"], ["max", "No pasar de"]], (k) => { st.modo = k; })),
-        h("label", {class: "frow"}, h("span", {class: "fl", style: "flex:1"}, "Cantidad"), imp)),
-      h("div", {class: "hcap38"}, R50.anual50 ? "Un año" : "Periodo"),
-      h("div", {class: "hcat28c"},
+        h("label", {class: "frow"}, h("span", {class: "fl", style: "flex:1"}, "Cantidad"), imp),
+        R58.anyo58 ? h("div", {class: "frow ay58"}, h("span", {class: "fl", style: "flex:1"}, "Año"), h("span", {class: "fv", style: "color:var(--te)"}, txtAnyo58(st.desde, true))) : null),
+      R58.anyo58 ? null : h("div", {class: "hcap38"}, R50.anual50 ? "Un año" : "Periodo"),
+      R58.anyo58 ? null : h("div", {class: "hcat28c"},
         h("div", {class: "frow", style: "border-top:0"}, h("span", {class: "fl", style: "flex:1"}, R50.anual50 ? "Empieza en" : "Empieza"), mesBoton("desde", st.desde)),
         st.abre === "desde" ? (R50.anual50 ? rueda50 : rueda38)(st.desde, (v) => { st.desde = v; refresca(); }) : null,
         R50.anual50 ? null : h("div", {class: "frow"}, h("span", {class: "fl", style: "flex:1"}, "Termina"), seg(st.term, [["dura", "Dura"], ["hasta", "Hasta"]], (k) => { if (k === "hasta") st.hasta = f; else st.n = mesesHasta(st.desde, f).length; st.term = k; st.abre = null; })),
@@ -11934,7 +11950,7 @@ if (R50.tit50) EN_RE.unshift([/^([A-ZÁÉÍÓÚÑ]+ \d{4})( · AL ACABAR EL MES|
 const DEFS50 = () => `<defs><pattern id="ry50" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><rect width="3.4" height="6" fill="rgba(255,255,255,.38)"/></pattern></defs>`;
 function primer50() { const L = MESES_LISTA.filter((m) => m !== MES_PARCIAL && m < MES_HOY); return L[0] || MES_HOY; }
 function opciones50() { const ini = [primer50(), mesMas(MES_HOY, -11)].sort()[1]; return mesesHasta(ini, MES_HOY); }
-const anual50 = (desde) => { let d = /^\d{4}-\d\d$/.test(desde || "") ? desde : primer50(); if (d < primer50()) d = primer50(); return {desde: d, hasta: mesMas(d, 11), term: "dura"}; };
+const anual50 = (desde) => { if (R58.anyo58) { const a = anyo58(); return {desde: a, hasta: mesMas(a, 11), term: "dura"}; } let d = /^\d{4}-\d\d$/.test(desde || "") ? desde : primer50(); if (d < primer50()) d = primer50(); return {desde: d, hasta: mesMas(d, 11), term: "dura"}; };
 // el mes de inicio del objetivo de esa sub-pestaña (en Hogar, el del hogar)
 function ini50(met, hg) {
   if (met === "saldo") return null; const tipo = met === "gastos" ? "gasto" : met === "ingresos" ? "ingresos" : "ahorro";
@@ -11958,7 +11974,7 @@ if (R50.anual50) {
   document.head.append(h("style", {}, `.rd50{width:260px;text-align:center}`));
   addEN36({"Empieza en": "Starts in", "Un año": "One year"});
   // los que ya había, a anuales: se queda el mes de inicio (o el primer mes completo si no lo tenían o era anterior); no se pierde ninguno
-  if (Array.isArray(AJ.objetivos) && AJ.objetivos.some((o) => o && !(o.periodo === "r38" && o.term === "dura" && o.n === 12 && o.hasta === mesMas(o.desde || "", 11) && o.desde >= primer50()))) {
+  if (Array.isArray(AJ.objetivos) && AJ.objetivos.some((o) => o && !(o.periodo === "r38" && o.term === "dura" && o.n === 12 && o.hasta === mesMas(o.desde || "", 11) && o.desde >= primer50() && (!R58.anyo58 || o.desde === anyo58())))) {
     AJ.objetivos = AJ.objetivos.map((o) => { if (!o || typeof o !== "object") return o; let ini = null; try { ini = periodoObj36(o).ini; } catch (e) {}
       const a = anual50(o.periodo === "mes" || o.periodo === "ano" || o.periodo === "ano1" || o.desde ? ini : null);
       return Object.assign({}, o, {periodo: "r38", desde: a.desde, hasta: a.hasta, term: "dura", n: 12}); });
@@ -12052,7 +12068,7 @@ if (R52.vacio52 && R43.mesHg43) {
 if (R52.obj28_52 && R50.anual50) {
   const m0 = migraObj40; migraObj40 = function () { const habia = !!AJ.objetivo28; const r = m0.apply(this, arguments);
     try { if (habia && !AJ.objetivo28 && Array.isArray(AJ.objetivos)) { let cambio = false;
-        AJ.objetivos = AJ.objetivos.map((o) => { if (!o || o.id !== "obj28" || (o.term === "dura" && o.n === 12 && o.hasta === mesMas(o.desde || "", 11) && o.desde >= primer50())) return o;
+        AJ.objetivos = AJ.objetivos.map((o) => { if (!o || o.id !== "obj28" || (o.term === "dura" && o.n === 12 && o.hasta === mesMas(o.desde || "", 11) && o.desde >= primer50() && (!R58.anyo58 || o.desde === anyo58()))) return o;
           cambio = true; const a = anual50(o.desde); return Object.assign({}, o, {periodo: "r38", desde: a.desde, hasta: a.hasta, term: "dura", n: 12}); });
         if (cambio) setTimeout(() => guardar(), 0); } } catch (e) { console.error(e); }
     return r; };
@@ -12351,6 +12367,61 @@ if (R57.prev57 || R57.hace57 || R57.proy57) {
       if (p.c53) for (const k of ["m", "e", "h"]) while (JSON.stringify(p).length > 42000 && p.c53[k] && p.c53[k].length) p.c53[k] = p.c53[k].slice(Math.ceil(p.c53[k].length / 4));
     } catch (e) { console.error(e); }
     return p; };
+}
+
+// ================= r58 =================
+// Año de seguimiento (AY-c). AJ.anyo58 = «aaaa-mm», el mes en que empieza tu año (cada móvil el suyo). Solo se elige un mes con datos
+// completos de los últimos 12 (el en curso también). Sin elegir, el primer mes completo. Cuando el año acaba, pasa solo al mismo mes del año siguiente
+const MES_EN58 = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const nomMes58 = (mm) => enIngles() ? MES_EN58[+mm.slice(5) - 1] : nomMes(mm);
+const corto58 = (mm) => enIngles() ? MES_EN58[+mm.slice(5) - 1].slice(0, 3) : corto(mm);
+function okMes58(mm) { try { return mm === MES_HOY || (mm >= primer50() && mm !== MES_PARCIAL && !mesInc23(mm)); } catch (e) { return mm >= primer50(); } }
+// la lista de la pantalla: los últimos 12 meses; delante del primero que vale, como mucho 3 en gris
+function opc58() { const L = mesesHasta(mesMas(MES_HOY, -11), MES_HOY).map((mm) => ({mm, ok: okMes58(mm)})), i = L.findIndex((x) => x.ok); return i > 3 ? L.slice(i - 3) : L; }
+function anyo58() {
+  const ok = opc58().filter((x) => x.ok).map((x) => x.mm);
+  let a = typeof AJ.anyo58 === "string" && /^\d{4}-\d\d$/.test(AJ.anyo58) ? AJ.anyo58 : primer50();
+  if (a > MES_HOY) a = MES_HOY;
+  while (mesMas(a, 11) < MES_HOY) a = mesMas(a, 12);
+  if (!ok.includes(a)) a = ok.find((x) => x > a) || ok[0] || MES_HOY;
+  return a;
+}
+// «sep 2026 – ago 2027» (corto) o «Septiembre 2026 – agosto 2027» (largo)
+function txtAnyo58(a, cortoT) { a = a || anyo58(); const b = mesMas(a, 11);
+  if (cortoT) return corto58(a) + " " + a.slice(0, 4) + " – " + corto58(b) + " " + b.slice(0, 4);
+  return nomMes58(a) + " " + a.slice(0, 4) + " – " + (enIngles() ? nomMes58(b) : nomMes58(b).toLowerCase()) + " " + b.slice(0, 4) + "."; }
+// los objetivos propios, en el año (el importe no se toca)
+function mig58() {
+  if (!R58.anyo58 || !Array.isArray(AJ.objetivos)) return false; const a = anyo58(), b = mesMas(a, 11); let cambio = false;
+  AJ.objetivos = AJ.objetivos.map((o) => { if (!o || typeof o !== "object" || (o.desde === a && o.hasta === b && o.term === "dura" && o.n === 12 && o.periodo === "r38")) return o;
+    cambio = true; return Object.assign({}, o, {periodo: "r38", desde: a, hasta: b, term: "dura", n: 12}); });
+  return cambio;
+}
+if (R58.anyo58) {
+  if (mig58()) setTimeout(() => { try { guardar(); } catch (e) {} }, 0);
+  { const p0 = pintar; pintar = function () { try { if (mig58()) setTimeout(() => { try { guardar(); } catch (e) {} }, 0); } catch (e) { console.error(e); } return p0.apply(this, arguments); }; }
+  // Ajustes › Proyección (entre Reembolsos y Datos)
+  { const a0 = vAjustes; vAjustes = function () { const out = a0.apply(this, arguments);
+      try { const i = out.findIndex((x) => x && x.classList && x.classList.contains("sec") && x.textContent === "Datos");
+        const fila = h("div", {class: "row ay58f", onclick: () => abrir({t: "anyo58"})}, h("span", {style: "flex:1"}, "Año de seguimiento"),
+          h("span", {class: "mu", style: "margin-right:8px"}, enIngles() ? nomMes58(anyo58()) : nomMes58(anyo58()).toLowerCase()), h("span", {class: "chev"}, "›"));
+        out.splice(i < 0 ? out.length : i, 0, h("div", {class: "sec"}, h("span", {}, "Proyección")), h("div", {class: "card", style: "padding:0 14px"}, fila)); } catch (e) { console.error(e); }
+      return out; }; }
+  const vAnyo58 = () => { const a = anyo58();
+    return [h("div", {class: "sec"}, h("span", {}, "Tu año empieza en")),
+      h("div", {class: "card ay58l", style: "padding:0 14px"}, ...opc58().map((x) => h("div", {class: "row", style: x.ok ? "" : "cursor:default", "data-mm": x.mm,
+          onclick: x.ok ? () => { if (x.mm === a) return; AJ.anyo58 = x.mm; mig58(); selProy = null; PROY_SC = null; guardar(); pintar(); } : null},
+        h("span", {class: "ay58c"}, x.mm === a ? "✓" : ""), h("span", {style: "flex:1" + (x.ok ? "" : ";color:var(--te)")}, nomMes58(x.mm) + " " + x.mm.slice(0, 4)),
+        x.ok ? null : h("span", {class: "ay58g"}, "sin datos completos")))),
+      h("div", {class: "xs mu", style: "margin:8px 4px 0;line-height:1.35"}, txtAnyo58(a))]; };
+  const c0 = construye; construye = function () {
+    const v = pila[pila.length - 1]; if (!(v && v.t === "anyo58")) return c0.apply(this, arguments);
+    pila[pila.length - 1] = {t: "ajidioma", y: v.y}; let c; try { c = c0.apply(this, arguments); } finally { pila[pila.length - 1] = v; }
+    c.titulo = "Año de seguimiento"; c.cabN = [h("h1", {}, "Año de seguimiento")]; c.cuerpo = vAnyo58(); return c; };
+  const t0 = tituloDe; tituloDe = function (v) { return v && v.t === "anyo58" ? "Año de seguimiento" : t0.apply(this, arguments); };
+  document.head.append(h("style", {}, `.ay58c{width:26px;flex:none;color:var(--ac);font-weight:600;font-size:17px}.ay58g{font-size:13px;color:var(--te);white-space:nowrap}`));
+  addEN36({"Año de seguimiento": "Tracking year", "Tu año empieza en": "Your year starts in", "sin datos completos": "incomplete data", "Año": "Year", "Es tu año de Proyección.": "It's your Forecast year.",
+    "Es tu año de Proyección. La otra persona del hogar tendrá que aprobarlo.": "It's your Forecast year. The other person in the household will need to approve it."});
 }
 //FIN-R7-JS
 if (ONB) BIENVENIDA.iniciar(); else { if (window.ONB_EVENTO) inicioBancoAj(); pintar(); }
