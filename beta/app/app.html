@@ -865,9 +865,12 @@ var R54 = {
 var R54b = {
   marca54: true,      // 1 · manda el móvil con la marca AJ.conj_manda54 (no el rol); el otro sigue si ve la marca en el paquete; sin marca, nada
 };
+var R56 = {
+  prev56: true,       // 1 · Previstos (PV-b): sin «Al mes, previsto»; 12 mini barras por fila; ficha con 12 barras, «Copiar a los meses siguientes»
+};
 var YA38b = [];   // lo que antes se hacía en el siguiente fotograma (colocar barras, desplazar al mes en curso): se hace antes de pintar
 function ya38b() { const L = YA38b.splice(0); for (const f of L) { try { f(); } catch (e) { console.error(e); } } }
-const VERSION = "Overa 2026.12.25-21";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
+const VERSION = "Overa 2026.12.26-1";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
 // Orden dentro de un mismo día (el banco solo manda la fecha): 1) la hora, si la hay; 2) en Revolut, su identificador,
 // que crece con el tiempo (comprobado: nunca contradice las fechas); 3) cuándo apareció al actualizar («visto»):
 // si refrescas y salen 2 nuevos, esos van por encima de los que ya estaban.
@@ -10633,14 +10636,15 @@ function hojaViene37(x, hg) {
   const cerrar = () => { velo.remove(); hoja.remove(); };
   velo.onclick = cerrar;
   const selTxt = () => { const s = [...st.sel].sort((a, b) => a - b); if (!s.length) return ""; const n = s.length;
+    if (R56.prev56) return (n === 1 ? nomMes(ms[s[0]]) : s[n - 1] - s[0] === n - 1 ? corto(ms[s[0]]) + " – " + corto(ms[s[n - 1]]) : n + " meses").toUpperCase();
     return (n === 1 ? nomMes(ms[s[0]]) + " " + ms[s[0]].slice(0, 4) : n + " meses · " + corto(ms[s[0]]) + " – " + corto(ms[s[n - 1]])).toUpperCase(); };
   let barras, cajaSel, inpImp;
   const pintaBarras = () => {
     const mx = Math.max(1, ...st.vals), H = 130;
     barras.replaceChildren(...ms.map((mm, i) => { const v = st.vals[i], on = st.sel.has(i);
       return h("div", {class: "hv37c" + (on ? " on" : ""), "data-i": i},
-        h("span", {class: "hv37n" + (v > 0 ? "" : " z")}, v > 0 ? k37(v) : "0"),
-        h("i", {class: "hv37b" + (v > 0 ? "" : " z"), style: `height:${v > 0 ? Math.max(4, v / mx * H) : 0}px;background:${on ? "var(--ac)" : st.tipo === "ingreso" ? "#86D39C" : "#A9A6F0"}`}),
+        h("span", {class: "hv37n" + (v > 0 ? "" : " z")}, v > 0 ? (R56.prev56 ? lab56(v, mx) : k37(v)) : "0"),
+        h("i", {class: "hv37b" + (v > 0 ? "" : " z"), style: `height:${v > 0 ? Math.max(4, v / mx * H) : 0}px;background:${R56.prev56 ? col56(st.tipo, on) : on ? "var(--ac)" : st.tipo === "ingreso" ? "#86D39C" : "#A9A6F0"}`}),
         h("span", {class: "hv37m"}, corto(mm))); }));
     cajaSel.textContent = selTxt();
     const s = [...st.sel]; inpImp.disabled = !s.length; inpImp.value = s.length ? (new Set(s.map((i) => st.vals[i])).size === 1 ? (st.vals[s[0]] ? miles(st.vals[s[0]]) + " " + MS : "0 " + MS) : "") : "";
@@ -10663,11 +10667,14 @@ function hojaViene37(x, hg) {
       nuevo ? h("div", {class: "hcat28c", style: "margin-top:12px"}, h("div", {class: "frow", style: "border-top:0"}, h("span", {class: "fl", style: "flex:1"}, "Es"),
         h("div", {class: "seg segp"}, [["gasto", "Gasto"], ["ingreso", "Ingreso"]].map(([k, t]) => h("button", {class: st.tipo === k ? "on" : "", onclick: () => { st.nombre = nm.value; st.tipo = k; pinta(); }}, t))))) : null,
       h("div", {class: "hcat28c hv37g", style: "margin-top:12px"}, barras),
-      h("div", {class: "hv37at"}, atajo("Todos", () => { st.sel = new Set(ms.map((_, i) => i)); }), atajo("Desde aquí", () => { const a = st.sel.size ? Math.min(...st.sel) : 0; st.sel = new Set(ms.map((_, i) => i).filter((i) => i >= a)); }), atajo("Ninguno", () => { st.sel = new Set(); })),
+      R56.prev56 ? null : h("div", {class: "hv37at"}, atajo("Todos", () => { st.sel = new Set(ms.map((_, i) => i)); }), atajo("Desde aquí", () => { const a = st.sel.size ? Math.min(...st.sel) : 0; st.sel = new Set(ms.map((_, i) => i).filter((i) => i >= a)); }), atajo("Ninguno", () => { st.sel = new Set(); })),
       cajaSel,
-      h("div", {class: "hcat28c"}, h("label", {class: "frow", style: "border-top:0"}, h("span", {class: "fl", style: "flex:1"}, "Importe de cada mes"), inpImp)),
+      h("div", {class: "hcat28c"}, h("label", {class: "frow", style: "border-top:0"}, h("span", {class: "fl", style: "flex:1"}, "Importe de cada mes"), inpImp),
+        R56.prev56 ? h("div", {class: "frow", style: "color:var(--ac);cursor:pointer", onclick: () => { if (document.activeElement === inpImp) inpImp.dispatchEvent(new Event("change"));
+          const s2 = [...st.sel]; if (!s2.length) return; const u = Math.max(...s2), v = st.vals[u]; for (let i = u + 1; i < ms.length; i++) st.vals[i] = v; pintaBarras(); }},
+          h("span", {style: "flex:1"}, "Copiar a los meses siguientes"), h("span", {class: "chev"}, "›")) : null),
       h("div", {class: "hcat35e hv37r"}, ""),
-      h("div", {class: "hcat35e", style: "margin-top:2px"}, st.err || (R40.p4 && x ? "Están elegidos los 12 meses. Toca uno o desliza el dedo para elegir otros." : "Toca un mes o desliza el dedo por varios para elegirlos.")),
+      h("div", {class: "hcat35e", style: "margin-top:2px"}, st.err || (R56.prev56 ? "Toca un mes o desliza para elegir varios." : R40.p4 && x ? "Están elegidos los 12 meses. Toca uno o desliza el dedo para elegir otros." : "Toca un mes o desliza el dedo por varios para elegirlos.")),
       !nuevo ? h("div", {class: "hcat28c", style: "margin-top:12px"}, h("div", {class: "frow", style: "border-top:0"}, h("span", {class: "fl", style: "flex:1"}, "No tenerlo en cuenta"),
         h("button", {class: "sw" + (st.off ? " on" : ""), role: "switch", "aria-checked": st.off ? "true" : "false", onclick: () => { st.off = !st.off; pinta(); }}))) : null,
       R39.prev39 && x && x.__princ39 ? h("div", {class: "hcat28c hcat28del", onclick: () => { princ39(x.id, false); cerrar(); pintar(); }}, "Quitar de principales") : null,
@@ -12203,6 +12210,71 @@ if (soloA54()) {
   if (MODO === "app") setTimeout(() => { try { foto54(); } catch (e) {} }, 0);
   // el paso único, al abrir en A (aunque aún no haya nada que mandar)
   if (MODO === "app") setTimeout(() => { try { if (esA54() && !AJ.c54_desde && sella54()) { guardar(); SUBIDO24 = ""; subirHogar24(true); } } catch (e) { console.error(e); } }, 1800);
+}
+
+// ================= r56 =================
+// Proyección › Previstos (PV-b). Colores de Proyección: gastos, la serie principal (--per); ingresos, verde. El mes en curso, macizo; los
+// siguientes, claros (como «Estimado»). Las cifras de la ficha, como en Proyección: en miles con una decimal («1,6») si alguna pasa de 1.000.
+const colBase56 = (tipo) => tipo === "ingreso" ? "#34C759" : ((getComputedStyle(document.documentElement).getPropertyValue("--per") || "").trim() || "#4F6BED");
+const col56 = (tipo, fuerte) => fuerte ? colBase56(tipo) : `color-mix(in srgb, ${colBase56(tipo)} ${temaOscuro() ? 55 : 42}%, var(--card))`;
+const lab56 = (v, mx) => mx >= 999.5 ? mil47(v) : miles(Math.round(v));
+// los 12 importes de cada fila (los mismos meses que la ficha: del mes en curso a 11 meses después)
+function vals56(M, hg) {
+  const ms = meses37(), out = new Map();
+  const deItem = (r) => r.off ? ms.map(() => 0) : ms.map((mm) => valorMes37(Object.assign({}, r.item, {off: false}), mm) * factor36(r.item, hg));
+  if (hg) {
+    const P = proyeccionHogar20(), E = estima35("yo"), EC = estima35("conj");
+    const f = (mm) => P.filas.find((x) => x.mm === mm) || P.filas[P.filas.length - 1];
+    M.sec.forEach(([t, L], k) => L.forEach((r) => out.set(r, ms.map((mm) => { const tu = E.mes(mm), co = EC.mes(mm), v = f(mm).vida;
+      if (r.k === "tu") return k === 0 ? tu.e : tu.s; if (r.k === "con") return co.s; if (r.k === "par") return k === 0 ? v.e - tu.e - co.e : v.s - tu.s - co.s; return 0; }))));
+    (M.conj || []).forEach((r) => out.set(r, deItem(r)));
+    return out;
+  }
+  const E = estima35("yo");
+  M.sec.forEach(([t, L], k) => { const pr = L.filter((r) => !r.otros); pr.forEach((r) => out.set(r, r.item ? (r.k === "meta:uax" ? ms.map((mm) => metaDe39(mm)) : deItem(r)) : ms.map(() => r.m1)));
+    L.filter((r) => r.otros).forEach((r) => out.set(r, ms.map((mm, i) => { const t1 = E.mes(mm), tot = k === 0 ? t1.e : t1.s + metaDe39(mm); return tot - pr.reduce((a, q) => a + (out.get(q)[i] || 0), 0); }))); });
+  return out;
+}
+function mini56(vals, mx, tipo) {
+  const H = 22; return h("span", {class: "mn56", "aria-hidden": "true"}, ...vals.map((v, i) => h("i", {style: `height:${v > 0.5 ? Math.max(2, v / Math.max(1, mx) * H) : 2}px;background:${v > 0.5 ? col56(tipo, i === 0) : "rgba(118,118,128,.18)"}`})));
+}
+function fila56(r, cifra, vals, mx, onclick) {
+  const f = filaPrev39(Object.assign({}, r, {sub: r.otros || r.per ? r.sub : ""}), cifra, onclick);
+  const tx = f.querySelector(".tx"); if (tx && !(r.otros || r.per)) { const t2 = tx.querySelector(".t2"); if (t2) t2.remove(); }
+  const v = f.querySelector(".pv39v"); if (v && vals) v.before(mini56(vals, mx, r.ing || (r.per && r.__ing) ? "ingreso" : "gasto"));
+  return f;
+}
+// en el móvil que sigue en la conjunta, un previsto de la conjunta se ve pero no se cambia (igual que sus movimientos)
+const ro56 = () => typeof sigue54 === "function" && sigue54() && typeof soloA54 === "function" && soloA54();
+function hojaRO56(item) {
+  hojaViene36(Object.assign({}, item, {__princ39: 0}), true);
+  const hj = [...document.querySelectorAll(".hv37")].pop(); if (!hj) return;
+  const ok = hj.querySelector(".hcat28b .link:last-child"); if (ok) ok.style.visibility = "hidden";
+  const cab = hj.querySelector(".hv37h"); const aviso = h("div", {class: "xs mu aviso56", style: "margin:0 20px 12px;line-height:1.35"}, "Los previstos de la cuenta conjunta se gestionan desde el otro móvil del hogar.");
+  if (cab) cab.after(aviso); else hj.prepend(aviso);
+  for (const el of hj.children) if (!el.classList.contains("hcat28b") && el !== aviso && el !== cab) { el.style.pointerEvents = "none"; el.style.opacity = ".55"; }
+  traduce(hj);
+}
+function vPrev56(v) {
+  const hg = !!v.hg, M = modeloPrev39(hg), V = vals56(M, hg), out = [];
+  M.sec.forEach(([t, L], i) => {
+    const tot = i === 0 ? M.tot.e : M.tot.s, c = reparto38(L.map((r) => r.off ? 0 : r.m1), tot), mx = Math.max(1, ...L.flatMap((r) => V.get(r) || []));
+    const filas = L.map((r, j) => fila56(Object.assign(r, {__ing: i === 0}), c[j], V.get(r), mx, r.ed ? () => hojaViene36(Object.assign({}, r.item, {__princ39: 1}), hg) : null));
+    if (!hg && t === "Gastos") filas.push(h("div", {class: "row", style: R40.p10 ? "min-height:58px" : "min-height:52px", onclick: () => hojaAnadir39(M)}, h("span", {style: "flex:1;color:var(--ac)"}, "Añadir a principales")));
+    out.push(h("div", {class: "sec"}, h("span", {class: "st"}, t), i === 0 ? h("span", {class: "mu", style: "font-weight:400;font-size:15px"}, "al mes") : null), h("div", {class: "card", style: "padding:0 14px"}, filas));
+  });
+  if (hg && M.conj.length) { const mx = Math.max(1, ...M.conj.flatMap((r) => V.get(r) || [])), ro = ro56();
+    out.push(h("div", {class: "sec"}, h("span", {class: "st"}, "Lo principal de la cuenta conjunta")),
+      h("div", {class: "card", style: "padding:0 14px"}, M.conj.map((r) => fila56(r, Math.round(r.m1), V.get(r), mx, () => ro ? hojaRO56(r.item) : hojaViene36(Object.assign({}, r.item, {__princ39: 1}), true))))); }
+  return out;
+}
+if (R56.prev56 && R39.prev39) {
+  vViene36 = vPrev56;
+  document.head.append(h("style", {}, `.mn56{flex:none;display:inline-flex;align-items:flex-end;gap:2px;height:22px;margin-right:6px}.mn56 i{display:block;width:5px;border-radius:1.5px}
+.hv37r{display:none}.hv37b.z{height:0}`));
+  addEN36({"Copiar a los meses siguientes": "Copy to the following months", "Toca un mes o desliza para elegir varios.": "Tap a month or slide to pick several.",
+    "Los previstos de la cuenta conjunta se gestionan desde el otro móvil del hogar.": "The joint account's planned items are managed from the other phone in the household."});
+  EN_RE.push([/^(\d+) MESES$/, "$1 MONTHS"]);
 }
 //FIN-R7-JS
 if (ONB) BIENVENIDA.iniciar(); else { if (window.ONB_EVENTO) inicioBancoAj(); pintar(); }
