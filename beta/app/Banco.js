@@ -1920,7 +1920,8 @@ async function atender(url, fs, ctx) {
     out.recargar = orden === "guardarrecarga"; return out;
   }
   // r24 · Hogar (Ajustes › Hogar y los totales que sube la app): ctx.hogar = {http, llavero, azar} (hogarHost() en el iPhone)
-  if (orden === "hogar") { try { out.resp = await hogarOrden(fs, ctx && ctx.hogar, Object.assign(q, {ses: (ctx && ctx.hogarSes) || q.ses})); } catch (e) { errores.push("Hogar: " + (e.message || e)); out.resp = {ok: false, motivo: "otro"}; } return out; }
+  if (orden === "hogar") { try { out.resp = await hogarOrden(fs, ctx && ctx.hogar, Object.assign(q, {ses: (ctx && ctx.hogarSes) || q.ses})); } catch (e) { errores.push("Hogar: " + (e.message || e)); out.resp = {ok: false, motivo: "otro"}; }
+    if (C57B) errores.push(...FALLOS57.splice(0)); return out; }
   if (orden === "config") {   // bienvenida: pareja, presupuestos… (null borra la clave)
     const c = fusionar(cfg(), json(q.d, {})); if (ctx && ctx.simular) c.simulado = true;
     if (c.reglas_genericas == null) c.reglas_genericas = true;   // solo la bienvenida manda «config»: es una instalación nueva
@@ -2439,11 +2440,43 @@ function hogarPaquete(p) {
     meses[mm] = o; }
   // r27 C · PK-1 (regla 17): el color que cada uno elige para Hogar viaja con sus totales (un móvil de antes no lo manda ni lo lee)
   const color = p && ["azul", "rosa", "turquesa"].includes(p.color) ? {color: p.color, ...(COLOR30 && typeof p.color_fijo === "boolean" ? {color_fijo: p.color_fijo, color_ts: +p.color_ts || 0} : {})} : {};
-  return {v: 1, compartir: true, nombre: String((p && p.nombre) || "").slice(0, 40), moneda: (p && p.moneda) || "EUR", meses, ...color, ...marcasValidas(p && p.marcas), ...objValidos38(p && p.objetivos), ...pcValido42(p && p.pc42), ...hvValido42b(p && p.hv), ...limValido44(p && p.lim44), ...c53Valido53(p && p.c53), ...(C54B && p && p.manda54 === true ? {manda54: true} : {})};
+  return {v: 1, compartir: true, nombre: String((p && p.nombre) || "").slice(0, 40), moneda: (p && p.moneda) || "EUR", meses, ...color, ...marcasValidas(p && p.marcas), ...objValidos38(p && p.objetivos), ...pcValido42(p && p.pc42), ...hvValido42b(p && p.hv), ...limValido44(p && p.lim44), ...c53Valido53(p && p.c53), ...(C54B && p && p.manda54 === true ? {manda54: true} : {}), ...extra57(p)};
 }
 const huella = (o) => hex(sha256(utf8(JSON.stringify(o)))).slice(0, 32);
+// r57 · Proyección › Hogar (la estimación de cada uno y la de la conjunta), los previstos de la conjunta y la hora de bancos del otro
+const C57B = true;
+const ct57b = (v) => Math.round(v * 100) / 100, MM57 = /^\d{4}-\d\d$/;
+function proyValida57(x, n) {
+  if (!x || typeof x !== "object" || typeof x.mh !== "string" || !MM57.test(x.mh) || !x.f || typeof x.f !== "object" || Array.isArray(x.f)) return null;
+  const f = {}; for (const [k, v] of Object.entries(x.f).slice(0, 40)) if (MM57.test(k) && Array.isArray(v) && v.length === n && v.every((y) => typeof y === "number" && isFinite(y) && Math.abs(y) < 1e9)) f[k] = v.map(ct57b);
+  return Object.keys(f).length ? {mh: x.mh, f} : null;
+}
+function vieneValido57(x) {
+  if (!x || typeof x !== "object" || !Array.isArray(x.l)) return null;
+  const tx = (v, n) => typeof v === "string" && v.length > 0 && v.length <= n && !/[<>]/.test(v), mm = (v) => typeof v === "string" && MM57.test(v);
+  const me = (v) => typeof v === "string" && /^(\d{4}-)?\d\d$/.test(v), imp = (v) => typeof v === "number" && isFinite(v) && v >= 0 && v < 1e9, fr = (v) => ["mes", "año", "una"].includes(v);
+  const tr = (t) => t && typeof t === "object" && imp(t.importe) && fr(t.freq || "mes") && (t.desde == null || mm(t.desde)) && (t.hasta == null || mm(t.hasta)) && (t.mes == null || me(t.mes))
+    ? {importe: ct57b(t.importe), freq: t.freq || "mes", desde: t.desde || null, hasta: t.hasta || null, mes: t.mes || null} : null;
+  const l = x.l.filter((v) => v && typeof v === "object" && tx(v.id, 160)).slice(0, 60).map((v) => { const o = {id: v.id};
+    if (tx(v.nombre, 60)) o.nombre = v.nombre; if (v.tipo === "ingreso" || v.tipo === "gasto") o.tipo = v.tipo;
+    if (v.off) o.off = 1; if (v.conj) o.conj = 1; if (v.neto) o.neto = 1;
+    if (imp(v.importe)) o.importe = ct57b(v.importe); if (fr(v.freq)) o.freq = v.freq; if (me(v.mes)) o.mes = v.mes; if (mm(v.desde)) o.desde = v.desde; if (mm(v.hasta)) o.hasta = v.hasta;
+    if (Array.isArray(v.tramos)) o.tramos = v.tramos.map(tr).filter(Boolean).slice(0, 24);
+    return o; });
+  return {k: (Array.isArray(x.k) ? x.k : []).filter((v) => tx(v, 160)).slice(0, 200), l};
+}
+function extra57(p) {
+  if (!C57B || !p || typeof p !== "object") return {};
+  const o = {}, a = proyValida57(p.p57, 3), c = proyValida57(p.c57, 2), v = vieneValido57(p.v57);
+  if (a) o.p57 = a; if (c) o.c57 = c; if (v) o.v57 = v;
+  if (typeof p.ab57 === "number" && isFinite(p.ab57) && p.ab57 > 0 && p.ab57 < 1e13) o.ab57 = Math.round(p.ab57);
+  return o;
+}
+// r57 · 2: los fallos al subir (también los del widget) van a registro_errores.txt
+const FALLOS57 = [];
 async function hogarPut(H, ll, obj) {
   const r = await H.http("PUT", HOGAR_URL + ll.mio, JSON.stringify({data: hogarCifrar(ll.clave, obj, hogarIv(H))}), 8);
+  if (C57B && r.status !== 200) FALLOS57.push("Hogar: no se ha podido subir tu paquete (" + (r.status ? "HTTP " + r.status : "sin conexión") + ")");
   return r.status === 200;
 }
 // sube tus totales (si los compartes y han cambiado). paquete: {nombre, moneda, meses}; sin paquete, los últimos guardados
@@ -2451,7 +2484,7 @@ async function hogarSubir(fs, H, paquete, forzar) {
   const ll = hogarLlave(H), yo = fs.leer(HOGAR_R.yo, {}) || {};
   if (paquete) { yo.mio = hogarPaquete(paquete); fs.escribir(HOGAR_R.yo, yo); }
   if (!ll || ll.compartir === false || !yo.mio) return {subido: false, motivo: !ll ? "sin_vinculo" : "no_comparte"};
-  const h = huella(yo.mio); if (!forzar && yo.huella === h) return {subido: false, motivo: "igual"};
+  const h = huella(yo.mio); if (!forzar && yo.huella === h && !(C57B && Date.now() - (+yo.subido || 0) >= 36e5)) return {subido: false, motivo: "igual"};   // r57 · 2: sin cambios, cada hora
   const ok = await hogarPut(H, ll, Object.assign({}, yo.mio, {hecho: Date.now()}));
   if (ok) { const y2 = fs.leer(HOGAR_R.yo, {}) || {}; y2.huella = h; y2.subido = Date.now(); fs.escribir(HOGAR_R.yo, y2); }
   return {subido: ok, motivo: ok ? "ok" : "red"};
@@ -2508,7 +2541,7 @@ async function hogarLeer(fs, H, seg) {
   yo.pareja_estado = "ok"; fs.escribir(HOGAR_R.yo, yo);
   if (ll.compartir === false) return Object.assign({estado: "pausa_mia"}, pon(null));
   const x = {nombre: p.nombre || "", moneda: p.moneda || "EUR", meses: p.meses || {}, ts: d.ts || null, leido: Date.now(),
-    ...(["azul", "rosa", "turquesa"].includes(p.color) ? {color: p.color, ...colorFijo30(p)} : {}), ...marcasValidas(p.marcas), ...objValidos38(p.objetivos), ...pcValido42(p.pc42), ...hvValido42b(p.hv), ...limValido44(p.lim44), ...c53Valido53(p.c53), ...(C54B && p.manda54 === true ? {manda54: true} : {})};   // r27 C · PK-1: el color de la pareja (si lo manda)
+    ...(["azul", "rosa", "turquesa"].includes(p.color) ? {color: p.color, ...colorFijo30(p)} : {}), ...marcasValidas(p.marcas), ...objValidos38(p.objetivos), ...pcValido42(p.pc42), ...hvValido42b(p.hv), ...limValido44(p.lim44), ...c53Valido53(p.c53), ...(C54B && p.manda54 === true ? {manda54: true} : {}), ...extra57(p)};   // r27 C · PK-1: el color de la pareja (si lo manda)
   fs.escribir(HOGAR_R.pareja, x);
   const sinL = (o) => o ? JSON.stringify(Object.assign({}, o, {leido: 0})) : "";
   return {estado: "ok", hogar: x, cambio: sinL(antes) !== sinL(x)};
@@ -2607,10 +2640,13 @@ async function hogarWidget(opc) {
   const yo = fs.leer(HOGAR_R.yo, {}) || {}, tareas = [];
   if (opc && opc.nuevos && yo.mio) {
     const r = rutasDatos(fs), datos = fs.leer(r.movs, null), aj = fs.leer(r.aj, {}) || {};
-    if (datos) { const mes = hogarMesBanco(datos, aj, opc.hoy); const p = Object.assign({}, yo.mio, {meses: Object.assign({}, yo.mio.meses, mes)}); tareas.push(hogarSubir(fs, H, p)); }
+    if (datos) { const mes = hogarMesBanco(datos, aj, opc.hoy); const p = Object.assign({}, yo.mio, {meses: Object.assign({}, yo.mio.meses, mes)});
+      if (C57B && datos.actualizado) { const t = new Date(datos.actualizado).getTime(); if (isFinite(t) && t > 0) p.ab57 = t; }   // r57 · 3
+      tareas.push(hogarSubir(fs, H, p)); }
   } else tareas.push(hogarSubir(fs, H, null));
   tareas.push(hogarLeer(fs, H, 3));
   const [s, l] = await Promise.all(tareas);
+  if (C57B && FALLOS57.length && fs.anotar) { try { fs.anotar(FALLOS57.splice(0)); } catch (e) {} }
   return {subido: s.subido, estado: l.estado};
 }
 function discoScriptable() {
@@ -2620,6 +2656,9 @@ function discoScriptable() {
     escribir(r, datos) { const x = ruta(r), c = x.slice(0, x.lastIndexOf("/")); if (!fm.fileExists(c)) fm.createDirectory(c, true); fm.writeString(x, JSON.stringify(datos)); },
     borrar(r) { const x = ruta(r); if (fm.fileExists(x)) fm.remove(x); },
     existe(r) { return fm.fileExists(ruta(r)); },
+    // r57 · 2: como Gastos.js (lo último arriba, máx. 300 líneas)
+    anotar(lineas) { const x = ruta((INST.carpeta || "Gastos") + "/registro_errores.txt"), t = new Date().toISOString().replace("T", " ").slice(0, 16);
+      const antes = fm.fileExists(x) ? fm.readString(x).split("\n") : []; fm.writeString(x, [...lineas.map((l) => t + "  " + l), ...antes].slice(0, 300).join("\n")); },
   };
 }
 // órdenes de la app: gastos://hogar?o=estado|crear|unir|compartir|desvincular|subir|leer

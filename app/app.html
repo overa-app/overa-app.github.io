@@ -868,9 +868,14 @@ var R54b = {
 var R56 = {
   prev56: true,       // 1 · Previstos (PV-b): sin «Al mes, previsto»; 12 mini barras por fila; ficha con 12 barras, «Copiar a los meses siguientes»
 };
+var R57 = {
+  prev57: true,       // 1 · previstos de la conjunta: lo que cambia el móvil con la marca llega al otro (que sigue en solo lectura)
+  hace57: true,       // 3 · «Nombre, hace X»: la hora de actualización de bancos del otro (viaja en el paquete), no la del relevo
+  proy57: true,       // 4 · Proyección › Hogar igual en los dos: cada uno manda su estimación personal; la de la conjunta, el móvil con la marca
+};
 var YA38b = [];   // lo que antes se hacía en el siguiente fotograma (colocar barras, desplazar al mes en curso): se hace antes de pintar
 function ya38b() { const L = YA38b.splice(0); for (const f of L) { try { f(); } catch (e) { console.error(e); } } }
-const VERSION = "Overa 2026.12.26-1";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
+const VERSION = "Overa 2026.12.26-2";   // sale al tocar «Actualizado…», para saber si el iPhone tiene la última versión
 // Orden dentro de un mismo día (el banco solo manda la fecha): 1) la hora, si la hay; 2) en Revolut, su identificador,
 // que crece con el tiempo (comprobado: nunca contradice las fechas); 3) cuándo apareció al actualizar («visto»):
 // si refrescas y salen 2 nuevos, esos van por encima de los que ya estaban.
@@ -10104,7 +10109,7 @@ function farSet35() { return new Set(META ? Object.values(CUENTAS).filter((c) =>
 function estima35(quien) {
   if (EST35[quien]) return EST35[quien];
   const far = farSet35(), dm = diasMes(MES_HOY), resta = (dm - hoy.getDate()) / dm;
-  const incl = quien === "conj" ? (m) => m.grupo === "conjunta" && !far.has(m.cid) : (m) => !far.has(m.cid);
+  const incl = quien === "conj" ? (m) => m.grupo === "conjunta" && !far.has(m.cid) : quien === "pers" ? (m) => m.grupo !== "conjunta" && !far.has(m.cid) : (m) => !far.has(m.cid);
   const conIng = quien !== "conj";
   const C = cerrados35(), nC = C.length, setC = new Set(C), ult3 = C.slice(-3);
   const hace = (k) => mesMas(MES_HOY, -k);
@@ -10156,16 +10161,16 @@ function estima35(quien) {
   // 4 · las correcciones y lo añadido (AJ.viene)
   const vien = Array.isArray(AJ.viene) ? AJ.viene : [];
   const lista = items.map((x) => { const c = vien.find((v) => v.id === x.id); return c ? Object.assign({}, x, c, {auto: 1}) : Object.assign({auto: 1}, x); })
-    .concat(vien.filter((v) => !String(v.id || "").startsWith("auto:") && (quien === "yo" ? !v.conj : !!v.conj)));
+    .concat(vien.filter((v) => !String(v.id || "").startsWith("auto:") && (quien !== "conj" ? !v.conj : !!v.conj)));
   const tramo = (t, mm) => { if (!(+t.importe > 0)) return 0; if (t.desde && mm < t.desde) return 0; if (t.hasta && mm > t.hasta) return 0;
     if (t.freq === "una") return t.mes === mm ? +t.importe : 0; if (t.freq === "año") return mm.slice(5) === String(t.mes || "").slice(-2) ? +t.importe : 0; return +t.importe; };
   const cae = (x, mm) => x.off ? 0 : Array.isArray(x.tramos) ? x.tramos.reduce((a, t) => a + tramo(t, mm), 0) : tramo(x, mm);
   const ov38 = R38.prev38 ? lista.filter((x) => String(x.id || "").startsWith("var:")).reduce((a, x) => a + (varCat[x.id.slice(4)] || 0), 0) : 0;   // r38: lo habitual que has cambiado tú
-  const T38 = R38.prev38 && quien === "yo" ? lista.find((x) => x.todo && !x.off) : null;   // r38: «Gasto al mes» de Tus cifras (todo el gasto)
+  const T38 = R38.prev38 && quien !== "conj" ? lista.find((x) => x.todo && !x.off) : null;   // r38: «Gasto al mes» de Tus cifras (todo el gasto)
   const yaLlego = (x) => x.k && G.has(x.k) && G.get(x.k).movs.some((m) => mesDe(m) === MES_HOY);
   const p = AJ.proy || {};
   const ingFijo = conIng && !!AJ.proy && !AJ.proy.ingresoAuto;   // «Ingreso al mes» puesto a mano en Tus cifras
-  const gasFijo = quien === "yo" && (!!p.gastoManual || !!T38);
+  const gasFijo = quien !== "conj" && (!!p.gastoManual || !!T38);
   const mesFut = (mm) => { let e = 0, s = 0; for (const x of lista) { const v = cae(x, mm); if (x.tipo === "ingreso") e += v; else s += v; }
     if (ingFijo) e = mm <= (p.ingresoHasta || FIN_PROY) ? +p.ingreso || 0 : 0;
     s = gasFijo ? (T38 ? cae(T38, mm) : +p.gasto || 0) : s + varMes - ov38;
@@ -12275,6 +12280,77 @@ if (R56.prev56 && R39.prev39) {
   addEN36({"Copiar a los meses siguientes": "Copy to the following months", "Toca un mes o desliza para elegir varios.": "Tap a month or slide to pick several.",
     "Los previstos de la cuenta conjunta se gestionan desde el otro móvil del hogar.": "The joint account's planned items are managed from the other phone in the household."});
   EN_RE.push([/^(\d+) MESES$/, "$1 MONTHS"]);
+}
+
+// ================= r57 =================
+// «Que en los dos móviles esté siempre sincronizado». Todo viaja dentro del paquete cifrado de siempre (solo números y los previstos de la
+// conjunta; nada de lo personal en detalle).
+const ct57 = (v) => Math.round((+v || 0) * 100) / 100;
+// ---- 4 · tu estimación, partida en lo personal (f: [ingresos, gastos, apartado]) y la conjunta (c: [ingresos, gastos]), mes a mes; el mes en
+// curso, lo que falta (lo real hasta hoy va aparte, en «ya»). Suma exactamente lo que suma Proyección › Hogar en este móvil
+function mios57(P) {
+  P = P || proyeccion(); const EP = estima35("pers"), EC = estima35("conj"), f = {}, c = {};
+  for (const r of P.filas) { const mm = r.mm, ep = mm === MES_HOY ? EP.resto : EP.mes(mm), ec = mm === MES_HOY ? EC.resto : EC.mes(mm);
+    f[mm] = [ct57(ep.e), ct57(ep.s), ct57(r.far.s)]; c[mm] = [ct57(r.vida.e - ep.e), ct57(r.vida.s - ep.s + ec.s)]; }
+  return {mh: MES_HOY, f, c};
+}
+const parP57 = () => { const x = HOGAR20; return R57.proy57 && x && !x.ficticio && x.p57 && x.p57.mh === MES_HOY && x.p57.f && Object.keys(x.p57.f).length ? x.p57.f : null; };
+// Proyección › Hogar: lo personal de cada uno (lo suyo, como lo estima su móvil) + la conjunta (la del móvil con la marca), sumado siempre en
+// el mismo orden (primero el móvil con la marca) para que las cifras sean idénticas en los dos. Sin la estimación del otro, como antes
+{ const ph0 = proyeccionHogar20; proyeccionHogar20 = function () {
+    const R0 = ph0.apply(this, arguments), PF = parP57(); if (!PF) return R0;
+    try {
+      const P = proyeccion(), M = mios57(P), x = HOGAR20, sig = sigue54(), C = sig && x.c57 && x.c57.mh === MES_HOY && x.c57.f ? x.c57.f : M.c;
+      const ks = Object.keys(PF).sort(), de = (mm) => PF[mm] || PF[ks.filter((k) => k <= mm).pop() || ks[0]];
+      let acum = R0.ini.vida - P.ini.vida, accX = 0;
+      const filas = P.filas.map((f) => { const mm = f.mm, a = M.f[mm], b = de(mm), c = C[mm] || M.c[mm], [o1, o2] = sig ? [b, a] : [a, b];
+        const e = o1[0] + c[0] + o2[0], sg = o1[1] + c[1] + o2[1], xs = o1[2] + o2[2];
+        acum += (e - f.vida.e) - (sg - f.vida.s); accX += xs - f.far.s;
+        return {mm, vida: {e, s: sg, q: f.vida.q + acum}, far: {e: 0, s: xs, q: f.far.q - accX}, global: {e, s: sg + xs, q: f.global.q + acum - accX}}; });
+      return Object.assign({}, R0, {filas});
+    } catch (e) { console.error(e); return R0; } }; }
+// ---- 1 · los previstos de la conjunta: los manda el móvil con la marca (los que has puesto en Hogar y lo que has cambiado de lo detectado
+// en la conjunta); el otro los adopta tal cual (lo suyo de la conjunta queda anulado) y no los puede tocar (r56)
+const CLV57 = ["id", "nombre", "tipo", "off", "conj", "neto", "importe", "freq", "mes", "desde", "hasta"];
+function limpio57(v) { const o = {};
+  for (const k of CLV57) if (v[k] !== undefined && v[k] !== null && v[k] !== "") o[k] = k === "importe" ? ct57(v[k]) : k === "off" || k === "conj" || k === "neto" ? 1 : v[k];
+  if (Array.isArray(v.tramos)) o.tramos = v.tramos.slice(0, 24).map((t) => ({importe: ct57(t.importe), freq: t.freq || "mes", desde: t.desde || null, hasta: t.hasta || null, mes: t.mes || null}));
+  return o; }
+function idsConj57() { try { return estima35("conj").lista.filter((x) => String(x.id || "").startsWith("auto:")).map((x) => x.id); } catch (e) { return []; } }
+function pubV57() { const k = idsConj57(), ks = new Set(k), V = Array.isArray(AJ.viene) ? AJ.viene : [];
+  return {k: k.slice(0, 200), l: V.filter((v) => v && v.id && !v.todo && (v.conj || ks.has(v.id))).slice(0, 60).map(limpio57)}; }
+function aplicaV57() {
+  const X = HOGAR20 && HOGAR20.v57; if (!R57.prev57 || !X || !Array.isArray(X.l) || !sigue54()) return false;
+  const ks = new Set([...(Array.isArray(X.k) ? X.k : []), ...X.l.map((v) => v.id)]), V0 = Array.isArray(AJ.viene) ? AJ.viene : [];
+  const V1 = V0.filter((v) => !(v && (v.conj || ks.has(v.id)))).concat(X.l.map((v) => JSON.parse(JSON.stringify(v))));
+  if (JSON.stringify(V1) === JSON.stringify(V0)) return false;
+  AJ.viene = V1; EST35 = {}; return true;
+}
+if (R57.prev57) {
+  let ULT57 = null;
+  { const p0 = pintar; pintar = function () { try { if (HOGAR20 !== ULT57) { ULT57 = HOGAR20; if (aplicaV57()) setTimeout(() => { try { guardar(); } catch (e) {} }, 0); } } catch (e) { console.error(e); } return p0.apply(this, arguments); }; }
+}
+// ---- 3 · la hora de la otra persona: la de su última actualización de bancos (viaja en el paquete); sin ella, la del relevo, como antes
+function prep57(x) {
+  if (!x || typeof x !== "object" || x.ficticio || x.r57) return x;
+  const o = Object.assign({}, x, {r57: 1});
+  if (R57.hace57 && typeof x.ab57 === "number" && x.ab57 > 0) { o.ts0 = x.ts; o.ts = x.ab57; }
+  if (x.moneda && x.moneda !== MON) { const hoyF = new Date().toISOString().slice(0, 10), k = tasaDia(hoyF, x.moneda) / tasaDia(hoyF, MON);
+    for (const n of ["p57", "c57"]) if (x[n] && x[n].f) o[n] = {mh: x[n].mh, f: Object.fromEntries(Object.entries(x[n].f).map(([mm, v]) => [mm, v.map((y) => ct57(y * k))]))}; }
+  return o;
+}
+if (R57.hace57 || R57.proy57) { const pp0 = hogarPrep20; hogarPrep20 = function () { return prep57(pp0.apply(this, arguments)); }; HOGAR20 = prep57(HOGAR20); }
+// ---- lo que se manda
+if (R57.prev57 || R57.hace57 || R57.proy57) {
+  const t0 = totalesMios24; totalesMios24 = function () { const p = t0.apply(this, arguments); if (!p) return p;
+    try {
+      if (typeof p.hv === "number" && p.hv < 57) p.hv = 57;
+      if (R57.hace57 && D.actualizado) { const t = new Date(D.actualizado).getTime(); if (isFinite(t) && t > 0) p.ab57 = t; }
+      if (R57.proy57) { const M = mios57(); p.p57 = {mh: M.mh, f: M.f}; if (manda54()) p.c57 = {mh: M.mh, f: M.c}; }
+      if (R57.prev57 && manda54()) p.v57 = pubV57();
+      if (p.c53) for (const k of ["m", "e", "h"]) while (JSON.stringify(p).length > 42000 && p.c53[k] && p.c53[k].length) p.c53[k] = p.c53[k].slice(Math.ceil(p.c53[k].length / 4));
+    } catch (e) { console.error(e); }
+    return p; };
 }
 //FIN-R7-JS
 if (ONB) BIENVENIDA.iniciar(); else { if (window.ONB_EVENTO) inicioBancoAj(); pintar(); }
